@@ -1,5 +1,5 @@
 {
-  "version": "1.61.2",
+  "version": "1.61.3",
   "appNames": {
     "com.discovery.dplay": "discovery+ Android TV",
     "com.disney.disneyplus": "Disney+ Android TV",
@@ -41,6 +41,7 @@
           "packageName": "tv.twitch.android.app",
           "description": null,
           "appIconColor": 9521151,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "13.0.0.2",
@@ -69,6 +70,7 @@
           "packageName": "com.tubitv",
           "description": null,
           "appIconColor": 15276060,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "10.40.5000",
@@ -87,7 +89,8 @@
       "compatiblePackages": {
         "com.amazon.amazonvideo.livingroom": [
           "6.23.23+v15.5.0.70-armv7a",
-          "6.24.7+v16.0.0.332-allAbis"
+          "6.24.7+v16.0.0.332-allAbis",
+          "6.24.13+v16.0.1.93-allAbis"
         ]
       },
       "compatibility": [
@@ -96,6 +99,7 @@
           "packageName": "com.amazon.amazonvideo.livingroom",
           "description": null,
           "appIconColor": 1539022,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "6.23.23+v15.5.0.70-armv7a",
@@ -131,6 +135,7 @@
           "packageName": "com.google.android.youtube.tv",
           "description": null,
           "appIconColor": 16711680,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "7.31.300",
@@ -161,6 +166,7 @@
           "packageName": "com.espn.score_center",
           "description": null,
           "appIconColor": 13369344,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "6.11.1",
@@ -178,7 +184,9 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.netflix.ninja": [
-          "13.0.1 build 25028"
+          "13.0.1 build 25028",
+          "13.2.1 build 27207",
+          "13.2.2 build 27250"
         ]
       },
       "compatibility": [
@@ -187,6 +195,7 @@
           "packageName": "com.netflix.ninja",
           "description": null,
           "appIconColor": 15010068,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "13.0.1 build 25028",
@@ -222,6 +231,7 @@
           "packageName": "com.peacocktv.peacockandroid",
           "description": null,
           "appIconColor": 0,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "7.8.100",
@@ -252,6 +262,7 @@
           "packageName": "tv.pluto.android",
           "description": null,
           "appIconColor": 12103684,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "5.66.0-leanback",
@@ -270,7 +281,8 @@
       "compatiblePackages": {
         "com.amazon.amazonvideo.livingroom": [
           "6.23.23+v15.5.0.70-armv7a",
-          "6.24.7+v16.0.0.332-allAbis"
+          "6.24.7+v16.0.0.332-allAbis",
+          "6.24.13+v16.0.1.93-allAbis"
         ]
       },
       "compatibility": [
@@ -279,6 +291,7 @@
           "packageName": "com.amazon.amazonvideo.livingroom",
           "description": null,
           "appIconColor": 1539022,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "6.23.23+v15.5.0.70-armv7a",
@@ -314,6 +327,7 @@
           "packageName": "com.google.android.youtube.tv",
           "description": null,
           "appIconColor": 16711680,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "7.31.300",
@@ -335,7 +349,9 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.netflix.ninja": [
-          "13.0.1 build 25028"
+          "13.0.1 build 25028",
+          "13.2.1 build 27207",
+          "13.2.2 build 27250"
         ]
       },
       "compatibility": [
@@ -344,6 +360,7 @@
           "packageName": "com.netflix.ninja",
           "description": null,
           "appIconColor": 15010068,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "13.0.1 build 25028",
@@ -378,6 +395,7 @@
           "packageName": "com.espn.score_center",
           "description": null,
           "appIconColor": 13369344,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "6.11.1",
@@ -405,6 +423,7 @@
           "packageName": "com.peacocktv.peacockandroid",
           "description": null,
           "appIconColor": 0,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "7.8.100",
@@ -435,6 +454,7 @@
           "packageName": "tv.pluto.android",
           "description": null,
           "appIconColor": 12103684,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "5.66.0-leanback",
@@ -453,7 +473,8 @@
       "compatiblePackages": {
         "com.amazon.amazonvideo.livingroom": [
           "6.23.23+v15.5.0.70-armv7a",
-          "6.24.7+v16.0.0.332-allAbis"
+          "6.24.7+v16.0.0.332-allAbis",
+          "6.24.13+v16.0.1.93-allAbis"
         ]
       },
       "compatibility": [
@@ -462,6 +483,7 @@
           "packageName": "com.amazon.amazonvideo.livingroom",
           "description": null,
           "appIconColor": 1539022,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "6.23.23+v15.5.0.70-armv7a",
@@ -497,6 +519,7 @@
           "packageName": "com.future.moviesByFawesomeAndroidTV",
           "description": null,
           "appIconColor": 16757504,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "19.7",
@@ -518,6 +541,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.disney.disneyplus": [
+          "26.20.0+rc3-2026.11.02",
           "26.16.0+rc2-2026.09.08",
           "26.12.1+rc1-2026.07.15"
         ]
@@ -528,6 +552,7 @@
           "packageName": "com.disney.disneyplus",
           "description": null,
           "appIconColor": 1129679,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "26.20.0+rc3-2026.11.02",
@@ -562,6 +587,7 @@
           "packageName": "com.espn.score_center",
           "description": null,
           "appIconColor": 13369344,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "6.11.1",
@@ -590,6 +616,7 @@
           "packageName": "com.espn.score_center",
           "description": null,
           "appIconColor": 13369344,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "6.11.1",
@@ -617,6 +644,7 @@
           "packageName": "it.rainet.androidtv",
           "description": null,
           "appIconColor": 8007671,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "5.0.1",
@@ -648,6 +676,7 @@
           "packageName": "it.rainet.androidtv",
           "description": null,
           "appIconColor": 8007671,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "5.0.1",
@@ -681,6 +710,7 @@
           "packageName": "com.google.android.youtube.tv",
           "description": null,
           "appIconColor": 16711680,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "7.31.300",
@@ -714,6 +744,7 @@
           "packageName": "com.wbd.hbomax",
           "description": null,
           "appIconColor": 16777215,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "7.9.0.61",
@@ -743,6 +774,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.wbd.hbomax": [
+          "7.14.0.69",
           "7.9.0.61",
           "7.7.0.78",
           "7.5.0.73",
@@ -755,6 +787,7 @@
           "packageName": "com.wbd.hbomax",
           "description": null,
           "appIconColor": 16777215,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "7.14.0.69",
@@ -788,6 +821,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.wbd.hbomax": [
+          "7.14.0.69",
           "7.9.0.61",
           "7.7.0.78",
           "7.5.0.73",
@@ -800,6 +834,7 @@
           "packageName": "com.wbd.hbomax",
           "description": null,
           "appIconColor": 16777215,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "7.14.0.69",
@@ -833,6 +868,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.wbd.hbomax": [
+          "7.14.0.69",
           "7.9.0.61",
           "7.7.0.78",
           "7.5.0.73",
@@ -845,6 +881,7 @@
           "packageName": "com.wbd.hbomax",
           "description": null,
           "appIconColor": 16777215,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "7.14.0.69",
@@ -880,6 +917,7 @@
       ],
       "compatiblePackages": {
         "com.wbd.hbomax": [
+          "7.14.0.69",
           "7.9.0.61",
           "7.7.0.78",
           "7.5.0.73",
@@ -892,6 +930,7 @@
           "packageName": "com.wbd.hbomax",
           "description": null,
           "appIconColor": 16777215,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "7.14.0.69",
@@ -929,7 +968,8 @@
       "compatiblePackages": {
         "com.amazon.amazonvideo.livingroom": [
           "6.23.23+v15.5.0.70-armv7a",
-          "6.24.7+v16.0.0.332-allAbis"
+          "6.24.7+v16.0.0.332-allAbis",
+          "6.24.13+v16.0.1.93-allAbis"
         ]
       },
       "compatibility": [
@@ -938,6 +978,7 @@
           "packageName": "com.amazon.amazonvideo.livingroom",
           "description": null,
           "appIconColor": 1539022,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "6.23.23+v15.5.0.70-armv7a",
@@ -976,6 +1017,7 @@
           "packageName": "com.univision.prendetv",
           "description": null,
           "appIconColor": 41193,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "4.46.0_tv",
@@ -1018,6 +1060,7 @@
           "packageName": "com.bamnetworks.mobile.android.gameday.atbat",
           "description": null,
           "appIconColor": 11634,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "26.8.1.1",
@@ -1044,6 +1087,7 @@
           "packageName": "tv.pluto.android",
           "description": null,
           "appIconColor": 12103684,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "5.66.0-leanback",
@@ -1063,7 +1107,9 @@
       ],
       "compatiblePackages": {
         "com.netflix.ninja": [
-          "13.0.1 build 25028"
+          "13.0.1 build 25028",
+          "13.2.1 build 27207",
+          "13.2.2 build 27250"
         ]
       },
       "compatibility": [
@@ -1072,6 +1118,7 @@
           "packageName": "com.netflix.ninja",
           "description": null,
           "appIconColor": 15010068,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "13.0.1 build 25028",
@@ -1106,6 +1153,7 @@
           "packageName": "tv.pluto.android",
           "description": null,
           "appIconColor": 12103684,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "5.66.0-leanback",
@@ -1124,7 +1172,8 @@
       "compatiblePackages": {
         "com.amazon.amazonvideo.livingroom": [
           "6.23.23+v15.5.0.70-armv7a",
-          "6.24.7+v16.0.0.332-allAbis"
+          "6.24.7+v16.0.0.332-allAbis",
+          "6.24.13+v16.0.1.93-allAbis"
         ]
       },
       "compatibility": [
@@ -1133,6 +1182,7 @@
           "packageName": "com.amazon.amazonvideo.livingroom",
           "description": null,
           "appIconColor": 1539022,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "6.23.23+v15.5.0.70-armv7a",
@@ -1171,6 +1221,7 @@
           "packageName": "com.univision.prendetv",
           "description": null,
           "appIconColor": 41193,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "4.46.0_tv",
@@ -1204,6 +1255,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.cbs.ott": [
+          "17.3.0",
           "16.19.0",
           "16.17.0",
           "16.12.0",
@@ -1216,6 +1268,7 @@
           "packageName": "com.cbs.ott",
           "description": null,
           "appIconColor": 25855,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "17.3.0",
@@ -1260,6 +1313,7 @@
           "packageName": "tv.twitch.android.app",
           "description": null,
           "appIconColor": 9521151,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "13.0.0.2",
@@ -1278,7 +1332,8 @@
       "compatiblePackages": {
         "com.amazon.amazonvideo.livingroom": [
           "6.23.23+v15.5.0.70-armv7a",
-          "6.24.7+v16.0.0.332-allAbis"
+          "6.24.7+v16.0.0.332-allAbis",
+          "6.24.13+v16.0.1.93-allAbis"
         ]
       },
       "compatibility": [
@@ -1287,6 +1342,7 @@
           "packageName": "com.amazon.amazonvideo.livingroom",
           "description": null,
           "appIconColor": 1539022,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "6.23.23+v15.5.0.70-armv7a",
@@ -1312,7 +1368,9 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.netflix.ninja": [
-          "13.0.1 build 25028"
+          "13.0.1 build 25028",
+          "13.2.1 build 27207",
+          "13.2.2 build 27250"
         ]
       },
       "compatibility": [
@@ -1321,6 +1379,7 @@
           "packageName": "com.netflix.ninja",
           "description": null,
           "appIconColor": 15010068,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "13.0.1 build 25028",
@@ -1348,7 +1407,9 @@
       ],
       "compatiblePackages": {
         "com.netflix.ninja": [
-          "13.0.1 build 25028"
+          "13.0.1 build 25028",
+          "13.2.1 build 27207",
+          "13.2.2 build 27250"
         ]
       },
       "compatibility": [
@@ -1357,6 +1418,7 @@
           "packageName": "com.netflix.ninja",
           "description": null,
           "appIconColor": 15010068,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "13.0.1 build 25028",
@@ -1384,7 +1446,9 @@
       ],
       "compatiblePackages": {
         "com.netflix.ninja": [
-          "13.0.1 build 25028"
+          "13.0.1 build 25028",
+          "13.2.1 build 27207",
+          "13.2.2 build 27250"
         ]
       },
       "compatibility": [
@@ -1393,6 +1457,7 @@
           "packageName": "com.netflix.ninja",
           "description": null,
           "appIconColor": 15010068,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "13.0.1 build 25028",
@@ -1427,6 +1492,7 @@
           "packageName": "com.fox.foxone",
           "description": null,
           "appIconColor": 199450,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "1.9.2",
@@ -1453,6 +1519,7 @@
           "packageName": "com.future.moviesByFawesomeAndroidTV",
           "description": null,
           "appIconColor": 16757504,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "19.7",
@@ -1479,6 +1546,7 @@
           "packageName": "de.prosiebensat1digital.seventv",
           "description": null,
           "appIconColor": 0,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "6.5.2-ATV-605282491",
@@ -1506,6 +1574,7 @@
           "packageName": "it.mediaset.infinitytv",
           "description": null,
           "appIconColor": 1731583,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "8.1.20",
@@ -1537,6 +1606,7 @@
           "packageName": "com.peacocktv.peacockandroid",
           "description": null,
           "appIconColor": 0,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "7.8.100",
@@ -1567,6 +1637,7 @@
           "packageName": "tv.pluto.android",
           "description": null,
           "appIconColor": 12103684,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "5.66.0-leanback",
@@ -1587,7 +1658,8 @@
       "compatiblePackages": {
         "com.amazon.amazonvideo.livingroom": [
           "6.23.23+v15.5.0.70-armv7a",
-          "6.24.7+v16.0.0.332-allAbis"
+          "6.24.7+v16.0.0.332-allAbis",
+          "6.24.13+v16.0.1.93-allAbis"
         ]
       },
       "compatibility": [
@@ -1596,6 +1668,7 @@
           "packageName": "com.amazon.amazonvideo.livingroom",
           "description": null,
           "appIconColor": 1539022,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "6.23.23+v15.5.0.70-armv7a",
@@ -1631,6 +1704,7 @@
           "packageName": "it.rainet.androidtv",
           "description": null,
           "appIconColor": 8007671,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "5.0.1",
@@ -1661,6 +1735,7 @@
           "packageName": "com.twentyfouri.tvbridge.rte",
           "description": null,
           "appIconColor": 41050,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "3.160.3",
@@ -1687,6 +1762,7 @@
           "packageName": "com.tubitv",
           "description": null,
           "appIconColor": 15276060,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "10.40.5000",
@@ -1717,6 +1793,7 @@
           "packageName": "com.univision.prendetv",
           "description": null,
           "appIconColor": 41193,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "4.46.0_tv",
@@ -1759,6 +1836,7 @@
           "packageName": "com.xumo.xumo.tv",
           "description": null,
           "appIconColor": 29670,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "4.9.147",
@@ -1789,6 +1867,7 @@
           "packageName": "com.google.android.youtube.tv",
           "description": null,
           "appIconColor": 16711680,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "7.31.300",
@@ -1819,6 +1898,7 @@
           "packageName": "tv.pluto.android",
           "description": null,
           "appIconColor": 12103684,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "17.3.0",
@@ -1845,6 +1925,7 @@
           "packageName": "com.disney.disneyplus",
           "description": null,
           "appIconColor": 1129679,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "26.12.1+rc1-2026.07.15",
@@ -1864,7 +1945,9 @@
       ],
       "compatiblePackages": {
         "com.netflix.ninja": [
-          "13.0.1 build 25028"
+          "13.0.1 build 25028",
+          "13.2.1 build 27207",
+          "13.2.2 build 27250"
         ]
       },
       "compatibility": [
@@ -1873,6 +1956,7 @@
           "packageName": "com.netflix.ninja",
           "description": null,
           "appIconColor": 15010068,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "13.0.1 build 25028",
@@ -1907,6 +1991,7 @@
           "packageName": "com.formulaone.production",
           "description": null,
           "appIconColor": 14747136,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "3.0.49.4-SP166.4.1-release-R54.2-tv",
@@ -1933,6 +2018,7 @@
           "packageName": "com.discovery.dplay",
           "description": null,
           "appIconColor": 663132,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "22.1.0.71",
@@ -1959,6 +2045,7 @@
           "packageName": "com.discovery.dplay",
           "description": null,
           "appIconColor": 663132,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "22.1.0.71",
@@ -1985,6 +2072,7 @@
           "packageName": "com.discovery.dplay",
           "description": null,
           "appIconColor": 663132,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "22.1.0.71",
@@ -2011,6 +2099,7 @@
           "packageName": "com.discovery.dplay",
           "description": null,
           "appIconColor": 663132,
+          "formFactor": "TV",
           "targets": [
             {
               "version": "22.1.0.71",

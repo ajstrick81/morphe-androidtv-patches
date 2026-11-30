@@ -1,3 +1,10 @@
+## [1.61.3](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.61.2...v1.61.3) (2026-11-30)
+
+
+### Bug Fixes
+
+* Declare the Android TV form factor on every app ([f5eb801](https://github.com/ajstrick81/morphe-androidtv-patches/commit/f5eb801c55145facd7a2118d4db9e01300b27d2f)), closes [#353](https://github.com/ajstrick81/morphe-androidtv-patches/issues/353)
+
 ## [1.61.2](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.61.1...v1.61.2) (2026-11-25)
 
 
