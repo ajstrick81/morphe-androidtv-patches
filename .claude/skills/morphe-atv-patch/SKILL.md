@@ -5,7 +5,7 @@ description: "Use when writing, fixing or re-targeting a Morphe patch in ajstric
 
 # Morphe Android TV patch workflow
 
-For work in `ajstrick81/morphe-androidtv-patches` (Morphe patcher 1.3.x, Kotlin, GPL-3.0). Read `.claude/CLAUDE.md` first: it holds the project philosophy (growth mindset, ownership) and repo conventions, and it wins over this skill if they ever disagree.
+For work in `ajstrick81/morphe-androidtv-patches` (Morphe patcher 2.x, Kotlin, GPL-3.0). Read `.claude/CLAUDE.md` first: it holds the project philosophy (growth mindset, ownership) and repo conventions, and it wins over this skill if they ever disagree.
 
 ## Pick the path
 
@@ -54,6 +54,7 @@ For work in `ajstrick81/morphe-androidtv-patches` (Morphe patcher 1.3.x, Kotlin,
 ## Compatibility rules
 
 - Targets go in the app's `shared/Constants.kt` or `shared/compat/AppCompatibilities.kt`, **newest first**.
+- Every `Compatibility` sets `formFactor = FormFactor.TV`. Left out, it defaults to `MOBILE`, and Morphe Manager 2.9.0 then drops these patches for a TV APK whenever a phone source patches the same package (#353). APK download helpers also use it to fetch the TV build instead of the phone one.
 - A new build is `AppTarget("<ver>", isExperimental = true)` until device-tested. The comment above it records: device (onn 4K Plus, armeabi-v7a, unless a user tested elsewhere, credit them), date, what was verified, and what was not.
 - Remove builds the service has cut off server-side rather than leaving them listed (Disney #302).
 - If one patch misbehaves on a build the others support, give that patch its own `Compatibility` excluding the build (see `HBO_TV_ORIGIN_BLOCK_SAFE`).

@@ -2,11 +2,13 @@ package ajstrick81.morphe.patches.future.shared
 
 import app.morphe.patcher.patch.AppTarget
 import app.morphe.patcher.patch.Compatibility
+import app.morphe.patcher.patch.FormFactor
 
 object Constants {
     val COMPATIBILITY = Compatibility(
         name = "Fawesome Movies & TV (Android TV)",
         packageName = "com.future.moviesByFawesomeAndroidTV",
+        formFactor = FormFactor.TV,
         appIconColor = 0xFFB300,
         targets = listOf(AppTarget("19.7"))
     )
@@ -18,6 +20,7 @@ object Constants {
     val UPDATE_COMPATIBILITY = Compatibility(
         name = "Fawesome Movies & TV (Android TV)",
         packageName = "com.future.moviesByFawesomeAndroidTV",
+        formFactor = FormFactor.TV,
         appIconColor = 0xFFB300,
         targets = listOf(AppTarget("19.7"), AppTarget("20.1"))
     )

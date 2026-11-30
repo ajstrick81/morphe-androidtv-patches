@@ -2,11 +2,13 @@ package ajstrick81.morphe.patches.pluto.shared
 
 import app.morphe.patcher.patch.AppTarget
 import app.morphe.patcher.patch.Compatibility
+import app.morphe.patcher.patch.FormFactor
 
 object Constants {
     val COMPATIBILITY = Compatibility(
         name = "Pluto TV Android TV",
         packageName = "tv.pluto.android",
+        formFactor = FormFactor.TV,
         // accent_color from APKMirror bundle metadata (info.json)
         appIconColor = 0xB8B004,
         // Tested against 5.66.0-leanback (versionCode 510400248)
@@ -23,6 +25,7 @@ object Constants {
     val COMPATIBILITY_V17 = Compatibility(
         name = "Pluto TV Android TV",
         packageName = "tv.pluto.android",
+        formFactor = FormFactor.TV,
         appIconColor = 0xB8B004,
         targets = listOf(AppTarget("17.3.0"))
     )
