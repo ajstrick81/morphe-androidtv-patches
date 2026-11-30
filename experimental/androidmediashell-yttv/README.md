@@ -35,6 +35,22 @@ casts gets the ad-free leanback web app.
 > (suggests `ajstrick81/morphe/receiver/yttv/…`) — the receiver dex has no ProGuard map to
 > conflict with, but consistency with the repo's namespace is welcome.
 
+## End-user limitations (honest scope)
+
+- **DIY by construction:** root + `/product` remount + re-signing + adb. There is no Manager
+  flow for this route; it is not usable on locked-bootloader stock firmware or Fire TV.
+- **Client-fetched ads only:** the payload strips what arrives in InnerTube JSON responses
+  (ad schedule, sponsored feed items). Server-stitched SSAI / broadcast-style live bumpers are
+  outside the reach of a JS boundary hook.
+- **Version pinning:** the hook is validated against one receiver build (`3.72.503698`); a
+  receiver OTA update means re-flashing (rollback + md5 verification in `TESTING.md`).
+- **Server-side drift:** InnerTube protocol/key changes can degrade the strip silently — the
+  title-probe (`hook:OK`, `ads: removed N…`) makes degradation observable, but it is
+  maintenance-by-observation, same as the other targets here.
+
+If this is ever productized for Manager users (receiver fingerprints or otherwise), all of the
+above still applies — it changes the delivery route, not the physics of client-side ad stripping.
+
 ## License
 
 GPLv3 (same as the repo). The payload is this repo's `TvScriptsPayload` JavaScript, reproduced
