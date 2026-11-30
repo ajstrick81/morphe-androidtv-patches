@@ -37,7 +37,7 @@ val bbcIPlayerStreamerCompatibilityPatch = bytecodePatch(
         // Report the BBC TV feature as present.
         BbcFeatureCheckFingerprint.instructionMatches.last().let { match ->
             val register = match.getInstruction<OneRegisterInstruction>().registerA
-            BbcFeatureCheckFingerprint.method.replaceInstruction(match.index, "const/4 v$register, 0x1")
+            BbcFeatureCheckFingerprint.method.replaceInstruction(match.index, "const/16 v$register, 0x1")
         }
 
         // Treat the TV as a Google TV board, not a certified model, so the app builds its own
@@ -46,8 +46,8 @@ val bbcIPlayerStreamerCompatibilityPatch = bytecodePatch(
         val method = WebViewUserAgentFingerprint.method
         fun register(i: Int) = matches[i].getInstruction<OneRegisterInstruction>().registerA
 
-        method.replaceInstruction(matches[1].index, "const/4 v${register(1)}, 0x0")
-        method.replaceInstruction(matches[4].index, "const/4 v${register(4)}, 0x1")
+        method.replaceInstruction(matches[1].index, "const/16 v${register(1)}, 0x0")
+        method.replaceInstruction(matches[4].index, "const/16 v${register(4)}, 0x1")
         for (i in 6..8) {
             method.replaceInstruction(matches[i].index, "const-string v${register(i)}, \"$modelCode\"")
         }
