@@ -43,6 +43,8 @@
 
 package ajstrick81.morphe.patches.mlbtv
 
+import app.morphe.patcher.StringComparisonType
+import app.morphe.patcher.string
 import app.morphe.patcher.Fingerprint
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
@@ -98,7 +100,7 @@ internal object VodStreamRequest4ArgFingerprint : Fingerprint(
 
 internal object SsaiMediaSourceStartupFingerprint : Fingerprint(
     returnType = "V",
-    strings = listOf("ImaServerSideAdInsertionMediaSource"),
+    filters = listOf(string("ImaServerSideAdInsertionMediaSource", StringComparisonType.CONTAINS)),
     custom = { method, _ ->
         method.parameterTypes.size == 1 &&
             method.parameterTypes[0] == "Lq5/w;"
@@ -143,7 +145,7 @@ internal object DaiStreamManagerHandlerFingerprint : Fingerprint(
 
 internal object ExoMediaPlayerMetadataFingerprint : Fingerprint(
     returnType = "V",
-    strings = listOf("[ExoMediaPlayer] metadata received from stream"),
+    filters = listOf(string("[ExoMediaPlayer] metadata received from stream", StringComparisonType.CONTAINS)),
     custom = { method, _ ->
         method.name == "onMetadata" &&
             method.parameterTypes.size == 1 &&

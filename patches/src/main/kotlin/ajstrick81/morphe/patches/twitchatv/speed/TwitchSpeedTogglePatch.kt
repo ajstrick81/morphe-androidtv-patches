@@ -3,6 +3,7 @@ package ajstrick81.morphe.patches.twitchatv.speed
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.AppTarget
 import app.morphe.patcher.patch.Compatibility
+import app.morphe.patcher.patch.FormFactor
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import ajstrick81.morphe.patches.twitchatv.ads.SetWebViewClientFingerprint
@@ -46,6 +47,7 @@ val twitchSpeedTogglePatch = bytecodePatch(
         Compatibility(
             name = "Twitch",
             packageName = "tv.twitch.android.app",
+            formFactor = FormFactor.TV,
             appIconColor = 0x9147FF,
             targets = listOf(AppTarget("13.0.0.2")),
         ),

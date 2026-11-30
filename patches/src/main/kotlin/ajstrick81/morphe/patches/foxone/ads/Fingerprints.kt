@@ -1,5 +1,7 @@
 package ajstrick81.morphe.patches.foxone.ads
 
+import app.morphe.patcher.StringComparisonType
+import app.morphe.patcher.string
 import app.morphe.patcher.Fingerprint
 import com.android.tools.smali.dexlib2.AccessFlags
 
@@ -37,7 +39,7 @@ import com.android.tools.smali.dexlib2.AccessFlags
 object FoxImaAdEventListenerFingerprint : Fingerprint(
     definingClass = "Lcom/fox/android/video/player/api/ima/listeners/FoxImaAdListeners;",
     name = "adEventListener_delegate\$lambda\$0\$0",
-    strings = listOf("adEvent"),
+    filters = listOf(string("adEvent", StringComparisonType.CONTAINS)),
     accessFlags = listOf(AccessFlags.PRIVATE, AccessFlags.STATIC, AccessFlags.FINAL)
 )
 
@@ -50,7 +52,7 @@ object FoxImaAdEventListenerFingerprint : Fingerprint(
 object FoxImaAdsLoadedListenerFingerprint : Fingerprint(
     definingClass = "Lcom/fox/android/video/player/api/ima/listeners/FoxImaAdListeners;",
     name = "adsLoadedListener_delegate\$lambda\$0\$0",
-    strings = listOf("onAdsManagerLoaded"),
+    filters = listOf(string("onAdsManagerLoaded", StringComparisonType.CONTAINS)),
     accessFlags = listOf(AccessFlags.PRIVATE, AccessFlags.STATIC, AccessFlags.FINAL)
 )
 
@@ -67,7 +69,7 @@ object FoxPlayerClearVodAdsFingerprint : Fingerprint(
 object FoxImaVodStreamRequestFingerprint : Fingerprint(
     definingClass = "Lcom/fox/android/video/player/api/ima/loaders/FoxImaStreamIdLoader;",
     name = "requestVODDAIUrl",
-    strings = listOf("requestVODDAIUrl() BEGIN..."),
+    filters = listOf(string("requestVODDAIUrl() BEGIN...", StringComparisonType.CONTAINS)),
     parameters = listOf(
         "Ljava/lang/String;",
         "Ljava/lang/Boolean;",
@@ -82,7 +84,7 @@ object FoxImaVodStreamRequestFingerprint : Fingerprint(
 object FoxImaLiveStreamRequestFingerprint : Fingerprint(
     definingClass = "Lcom/fox/android/video/player/api/ima/loaders/FoxImaStreamIdLoader;",
     name = "requestImaStreamId",
-    strings = listOf("requestImaStreamId BEGIN..."),
+    filters = listOf(string("requestImaStreamId BEGIN...", StringComparisonType.CONTAINS)),
     parameters = listOf(
         "Ljava/lang/String;",
         "Ljava/lang/Boolean;",

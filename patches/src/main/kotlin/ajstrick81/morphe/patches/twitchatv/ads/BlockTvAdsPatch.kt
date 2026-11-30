@@ -9,6 +9,7 @@ package ajstrick81.morphe.patches.twitchatv.ads
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.AppTarget
 import app.morphe.patcher.patch.Compatibility
+import app.morphe.patcher.patch.FormFactor
 import app.morphe.patcher.patch.bytecodePatch
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
@@ -29,6 +30,7 @@ val blockTvAdsPatch = bytecodePatch(
         Compatibility(
             name = "Twitch",
             packageName = "tv.twitch.android.app",
+            formFactor = FormFactor.TV,
             appIconColor = 0x9147FF,
             targets = listOf(AppTarget("13.0.0.2")),
         ),

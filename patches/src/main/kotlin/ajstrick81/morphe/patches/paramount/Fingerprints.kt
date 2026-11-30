@@ -23,6 +23,8 @@
 
 package ajstrick81.morphe.patches.paramount
 
+import app.morphe.patcher.StringComparisonType
+import app.morphe.patcher.string
 import app.morphe.patcher.Fingerprint
 
 // ---------------------------------------------------------------------------
@@ -56,7 +58,7 @@ internal object ShouldPlayAdFingerprint : Fingerprint(
 
 internal object PauseAdOverlayFingerprint : Fingerprint(
     returnType = "V",
-    strings = listOf(" not updating overlay."),
+    filters = listOf(string(" not updating overlay.", StringComparisonType.CONTAINS)),
     custom = { method, _ ->
         method.definingClass.endsWith("CbsPauseWithAdsOverlay;")
     },

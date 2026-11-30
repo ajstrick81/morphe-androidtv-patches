@@ -1,5 +1,7 @@
 package ajstrick81.morphe.patches.vix.ads
 
+import app.morphe.patcher.StringComparisonType
+import app.morphe.patcher.string
 import app.morphe.patcher.Fingerprint
 import com.android.tools.smali.dexlib2.AccessFlags
 
@@ -58,7 +60,7 @@ import com.android.tools.smali.dexlib2.AccessFlags
 // ─────────────────────────────────────────────────────────────────────────────
 object InnovidStartAdFingerprint : Fingerprint(
     definingClass = "Lcom/univision/descarga/videoplayer/utilities/innovid/InnovidHelper;",
-    strings = listOf("innovidAd"),
+    filters = listOf(string("innovidAd", StringComparisonType.CONTAINS)),
     returnType = "V",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     custom = { method, _ ->

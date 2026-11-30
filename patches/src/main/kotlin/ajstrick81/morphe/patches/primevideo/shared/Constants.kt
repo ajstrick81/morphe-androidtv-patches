@@ -2,11 +2,13 @@ package ajstrick81.morphe.patches.primevideo.shared
 
 import app.morphe.patcher.patch.AppTarget
 import app.morphe.patcher.patch.Compatibility
+import app.morphe.patcher.patch.FormFactor
 
 object Constants {
     val COMPATIBILITY = Compatibility(
         name = "Prime Video Android TV",
         packageName = "com.amazon.amazonvideo.livingroom",
+        formFactor = FormFactor.TV,
         appIconColor = 0x177BCE,
         // Target strings must equal the APK's ACTUAL versionName or Morphe
         // Manager flags the download as a version mismatch. All three below were

@@ -1,5 +1,7 @@
 package ajstrick81.morphe.patches.netflix.misc.security
 
+import app.morphe.patcher.StringComparisonType
+import app.morphe.patcher.string
 import app.morphe.patcher.Fingerprint
 import com.android.tools.smali.dexlib2.AccessFlags
 
@@ -28,5 +30,5 @@ import com.android.tools.smali.dexlib2.AccessFlags
 internal object DexGuardCertCheckFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC),
     returnType = "V",
-    strings = listOf("CertCheck failed, crash!!!"),
+    filters = listOf(string("CertCheck failed, crash!!!", StringComparisonType.CONTAINS)),
 )

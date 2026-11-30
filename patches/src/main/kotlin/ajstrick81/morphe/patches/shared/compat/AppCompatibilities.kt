@@ -2,12 +2,14 @@ package ajstrick81.morphe.patches.shared.compat
 
 import app.morphe.patcher.patch.AppTarget
 import app.morphe.patcher.patch.Compatibility
+import app.morphe.patcher.patch.FormFactor
 
 object AppCompatibilities {
 
     val PARAMOUNT_TV = Compatibility(
     name = "Paramount+ Android TV",
     packageName = "com.cbs.ott",
+    formFactor = FormFactor.TV,
     appIconColor = 0x0064FF,
     targets = listOf(
         // 17.3.0 (experimental): device-tested 2026-11-12 on an onn 4K Plus. VOD movies
@@ -26,6 +28,7 @@ object AppCompatibilities {
     val DISNEY_PLUS_TV = Compatibility(
         name = "Disney+ Android TV",
         packageName = "com.disney.disneyplus",
+        formFactor = FormFactor.TV,
         appIconColor = 0x113CCF,
         // Newest first, like every other app here. Disney enforces a minimum
         // client version server-side: an older build installs and launches
@@ -57,6 +60,7 @@ object AppCompatibilities {
     val DISNEY_PLUS_TV_HOUSEHOLD_PINNED = Compatibility(
         name = "Disney+ Android TV",
         packageName = "com.disney.disneyplus",
+        formFactor = FormFactor.TV,
         appIconColor = 0x113CCF,
         targets = listOf(AppTarget("26.12.1+rc1-2026.07.15", isExperimental = true)),
     )
@@ -64,6 +68,7 @@ object AppCompatibilities {
     val HBO_TV = Compatibility(
     name = "HBO Max Android TV",
     packageName = "com.wbd.hbomax",
+    formFactor = FormFactor.TV,
     appIconColor = 0xFFFFFF,
     targets = listOf(
         // 7.14.0.69 (experimental): device-tested on-device by @Joker4Life12 (Shield TV).
@@ -87,6 +92,7 @@ object AppCompatibilities {
     val HBO_TV_ORIGIN_BLOCK_SAFE = Compatibility(
     name = "HBO Max Android TV",
     packageName = "com.wbd.hbomax",
+    formFactor = FormFactor.TV,
     appIconColor = 0xFFFFFF,
     targets = listOf(
         AppTarget("7.9.0.61"),
@@ -99,6 +105,7 @@ object AppCompatibilities {
     val ESPN_TV = Compatibility(
         name = "ESPN Android TV",
         packageName = "com.espn.score_center",
+        formFactor = FormFactor.TV,
         appIconColor = 0xCC0000,
         targets = listOf(
             AppTarget("6.11.1"),
@@ -108,6 +115,7 @@ object AppCompatibilities {
     val MLB_TV = Compatibility(
     name = "MLB.tv Android TV",
     packageName = "com.bamnetworks.mobile.android.gameday.atbat",
+    formFactor = FormFactor.TV,
     appIconColor = 0x002D72,
     targets = listOf(AppTarget("26.8.1.1"),
         ),

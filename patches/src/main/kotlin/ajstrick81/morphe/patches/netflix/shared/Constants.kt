@@ -2,6 +2,7 @@ package ajstrick81.morphe.patches.netflix.shared
 
 import app.morphe.patcher.patch.AppTarget
 import app.morphe.patcher.patch.Compatibility
+import app.morphe.patcher.patch.FormFactor
 
 // Netflix Android TV (com.netflix.ninja). Target verified from a re-pulled
 // base.apk (androguard, 2026-08-07); 13.2.2 (27250) re-verified 2026-10-30:
@@ -19,6 +20,7 @@ object Constants {
     val COMPATIBILITY = Compatibility(
         name = "Netflix Android TV",
         packageName = "com.netflix.ninja",
+        formFactor = FormFactor.TV,
         appIconColor = 0xE50914,
         // Must equal the APK's ACTUAL versionName so Morphe Manager recognizes
         // the download as Recommended (not "Unsupported — proceed anyway"). The

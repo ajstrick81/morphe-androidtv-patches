@@ -27,6 +27,8 @@
 
 package ajstrick81.morphe.patches.disney
 
+import app.morphe.patcher.StringComparisonType
+import app.morphe.patcher.string
 import app.morphe.patcher.Fingerprint
 
 // ---------------------------------------------------------------------------
@@ -108,7 +110,7 @@ internal object DmpInsertionGetRangesFingerprint : Fingerprint(
 
 internal object PauseAdStartedFingerprint : Fingerprint(
     returnType = "V",
-    strings = listOf("pauseData"),
+    filters = listOf(string("pauseData", StringComparisonType.CONTAINS)),
     custom = { method, _ ->
         method.name == "started" &&
             method.definingClass ==
