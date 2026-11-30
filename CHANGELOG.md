@@ -1,3 +1,10 @@
+# [1.62.0](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.61.3...v1.62.0) (2026-11-30)
+
+
+### Features
+
+* **bbciplayer:** Add BBC iPlayer 1.0.1 for Android TV ([787a74d](https://github.com/ajstrick81/morphe-androidtv-patches/commit/787a74dc8fb5febc25b72c36fdb4b29075ea0376))
+
 ## [1.61.3](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.61.2...v1.61.3) (2026-11-30)
 
 

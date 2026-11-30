@@ -1,6 +1,7 @@
 {
-  "version": "1.61.3",
+  "version": "1.62.0",
   "appNames": {
+    "bbc.iplayer.android": "BBC iPlayer (Android TV)",
     "com.discovery.dplay": "discovery+ Android TV",
     "com.disney.disneyplus": "Disney+ Android TV",
     "com.espn.score_center": "ESPN Android TV",
@@ -1070,6 +1071,47 @@
         }
       ],
       "options": []
+    },
+    {
+      "name": "Make iPlayer work on more TVs",
+      "description": "Lets iPlayer start on Android TVs without the BBC TV feature and reports a Google TV model in its web player's user agent, so iPlayer stops saying the TV is unsupported. For use in the UK. BBC sign-in, geographic checks and DRM still apply.",
+      "use": false,
+      "dependencies": [],
+      "compatiblePackages": {
+        "bbc.iplayer.android": [
+          "1.0.1"
+        ]
+      },
+      "compatibility": [
+        {
+          "name": "BBC iPlayer (Android TV)",
+          "packageName": "bbc.iplayer.android",
+          "description": null,
+          "appIconColor": 16731288,
+          "formFactor": "TV",
+          "targets": [
+            {
+              "version": "1.0.1",
+              "experimental": true
+            }
+          ]
+        }
+      ],
+      "options": [
+        {
+          "key": "modelCode",
+          "title": "TV model code",
+          "description": "Model code iPlayer puts in its user agent. Change it if BBC stops accepting the default.",
+          "required": true,
+          "type": "kotlin.String",
+          "default": "X3",
+          "values": {
+            "Chromecast with Google TV 4K (P1)": "P1",
+            "Chromecast with Google TV HD (X2)": "X2",
+            "Google TV Streamer (X3)": "X3"
+          }
+        }
+      ]
     },
     {
       "name": "Mask live ad breaks (black screen + mute)",
