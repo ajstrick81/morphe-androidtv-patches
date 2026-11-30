@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/readme/banner.svg" alt="Morphe Patches for Android TV: ad-free streaming, patched on your own TV" width="100%">
+  <img src="docs/readme/banner.png" alt="Morphe Patches for Android TV: ad-free streaming for your enjoyment" width="100%">
 </p>
 
 <p align="center">
