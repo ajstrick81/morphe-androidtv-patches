@@ -1,5 +1,7 @@
 package ajstrick81.morphe.patches.peacock.ads
 
+import app.morphe.patcher.StringComparisonType
+import app.morphe.patcher.string
 import app.morphe.patcher.Fingerprint
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
@@ -27,7 +29,7 @@ internal object MediaTailorProxyHostFingerprint : Fingerprint(
 internal object MediaTailorAdServiceMethodFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC),
     returnType = "Ljava/lang/Object;",
-    strings = listOf("Could not build MT Advertising service"),
+    filters = listOf(string("Could not build MT Advertising service", StringComparisonType.CONTAINS)),
 )
 
 // ── Layer 4 ──────────────────────────────────────────────────────────────────

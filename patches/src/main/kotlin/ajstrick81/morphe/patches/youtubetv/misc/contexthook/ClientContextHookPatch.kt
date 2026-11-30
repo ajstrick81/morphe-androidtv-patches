@@ -1,5 +1,7 @@
 package ajstrick81.morphe.patches.youtubetv.misc.contexthook
 
+import app.morphe.patcher.StringComparisonType
+import app.morphe.patcher.string
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.bytecodePatch
@@ -9,7 +11,7 @@ import ajstrick81.morphe.patches.youtubetv.shared.Constants
 // Returns true if the device is Android Automotive. Making it always return true
 // spoofs the OS name to "Android Automotive" in Lffr.<init>, suppressing YouTube ads.
 private val automotiveCheckFingerprint = Fingerprint(
-    strings = listOf("android.hardware.type.automotive"),
+    filters = listOf(string("android.hardware.type.automotive", StringComparisonType.CONTAINS)),
     returnType = "Z",
     custom = { method, _ ->
         method.name == "c" &&

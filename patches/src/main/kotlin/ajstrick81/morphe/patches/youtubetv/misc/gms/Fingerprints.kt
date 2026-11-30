@@ -1,5 +1,7 @@
 package ajstrick81.morphe.patches.youtubetv.misc.gms
 
+import app.morphe.patcher.StringComparisonType
+import app.morphe.patcher.string
 import app.morphe.patcher.Fingerprint
 import com.android.tools.smali.dexlib2.AccessFlags
 
@@ -57,7 +59,7 @@ internal object ServiceCheckFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
     returnType = "V",
     parameters = listOf("Landroid/content/Context;", "I"),
-    strings = listOf("Google Play Services not available"),
+    filters = listOf(string("Google Play Services not available", StringComparisonType.CONTAINS)),
 )
 
 /**

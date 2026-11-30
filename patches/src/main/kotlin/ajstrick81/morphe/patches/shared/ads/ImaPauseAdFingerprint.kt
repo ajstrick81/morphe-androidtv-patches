@@ -1,5 +1,7 @@
 package ajstrick81.morphe.patches.shared.ads
 
+import app.morphe.patcher.StringComparisonType
+import app.morphe.patcher.string
 import app.morphe.patcher.Fingerprint
 
 // ===========================================================================
@@ -20,5 +22,5 @@ import app.morphe.patcher.Fingerprint
 internal object ImaPauseAdDisplayFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf("Lcom/google/ads/interactivemedia/v3/impl/data/JavaScriptMsgData;"),
-    strings = listOf("No pause ad slot in display container."),
+    filters = listOf(string("No pause ad slot in display container.", StringComparisonType.CONTAINS)),
 )

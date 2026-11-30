@@ -77,10 +77,10 @@ internal fun main() {
 /**
  * Emits `version`, root-level `appNames` (package → label), and `patches` with
  * `compatiblePackages`, **`compatibility`** (full `Compatibility` metadata for Manager UI),
- * and options. Requires morphe-patcher 1.3.x and `compatibleWith(Compatibility(...))` in patches.
+ * and options. Requires morphe-patcher 2.x and `compatibleWith(Compatibility(...))` in patches.
  */
 @Suppress("DEPRECATION")
-private fun generatePatchList(version: String, patches: Set<Patch<*>>) {
+private fun generatePatchList(version: String, patches: Set<Patch>) {
     val listJson = File("../patches-list.json")
 
     val appNames = patches
@@ -97,9 +97,13 @@ private fun generatePatchList(version: String, patches: Set<Patch<*>>) {
         JsonPatch(
             it.name!!,
             it.description,
-            it.use,
+            it.default,
             it.dependencies.map { dependency -> dependency.javaClass.simpleName },
-            it.compatiblePackages?.associate { (packageName, versions) -> packageName to versions },
+            // Patcher 2.x hides compatiblePackages; derive the same package → versions map
+            // (null versions = any version) from the Compatibility entries.
+            it.compatibility?.associate { c ->
+                c.packageName!! to c.targets.mapNotNull { t -> t.version }.toSet().takeUnless { s -> s.isEmpty() }
+            },
             it.compatibility.orEmpty().map { c -> c.toJsonCompatibility() },
             it.options.values.map { option ->
                 JsonPatch.Option(
@@ -136,6 +140,7 @@ private fun Compatibility.toJsonCompatibility() = JsonCompatibility(
     packageName = packageName ?: "",
     description = description?.takeUnless { it.isBlank() },
     appIconColor = appIconColor,
+    formFactor = formFactor?.name,
     targets = targets?.map { t -> t.toJsonAppTarget() },
 )
 
@@ -150,6 +155,7 @@ private class JsonCompatibility(
     val packageName: String,
     val description: String? = null,
     val appIconColor: Int?,
+    val formFactor: String?,
     val targets: List<JsonAppTarget>?,
 )
 

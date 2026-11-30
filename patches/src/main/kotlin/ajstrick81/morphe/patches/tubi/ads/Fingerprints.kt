@@ -1,5 +1,7 @@
 package ajstrick81.morphe.patches.tubi.ads
 
+import app.morphe.patcher.StringComparisonType
+import app.morphe.patcher.string
 import app.morphe.patcher.Fingerprint
 import com.android.tools.smali.dexlib2.AccessFlags
 
@@ -7,7 +9,7 @@ import com.android.tools.smali.dexlib2.AccessFlags
 object FoxImaAdEventListenerFingerprint : Fingerprint(
     definingClass = "Lcom/fox/android/video/player/api/ima/listeners/FoxImaAdListeners;",
     name = "adEventListener_delegate\$lambda\$10\$lambda\$9",
-    strings = listOf("adEvent"),
+    filters = listOf(string("adEvent", StringComparisonType.CONTAINS)),
     accessFlags = listOf(AccessFlags.PRIVATE, AccessFlags.STATIC, AccessFlags.FINAL)
 )
 
@@ -15,7 +17,7 @@ object FoxImaAdEventListenerFingerprint : Fingerprint(
 object FoxImaAdsLoadedListenerFingerprint : Fingerprint(
     definingClass = "Lcom/fox/android/video/player/api/ima/listeners/FoxImaAdListeners;",
     name = "adsLoadedListener_delegate\$lambda\$4\$lambda\$3",
-    strings = listOf("onAdsManagerLoaded"),
+    filters = listOf(string("onAdsManagerLoaded", StringComparisonType.CONTAINS)),
     accessFlags = listOf(AccessFlags.PRIVATE, AccessFlags.STATIC, AccessFlags.FINAL)
 )
 
@@ -46,7 +48,7 @@ object TubiPauseAdsFingerprint : Fingerprint(
 object FoxImaVodStreamRequestFingerprint : Fingerprint(
     definingClass = "Lcom/fox/android/video/player/api/ima/loaders/FoxImaStreamIdLoader;",
     name = "requestVODDAIUrl",
-    strings = listOf("requestVODDAIUrl() BEGIN..."),
+    filters = listOf(string("requestVODDAIUrl() BEGIN...", StringComparisonType.CONTAINS)),
     parameters = listOf(
         "Ljava/lang/String;",
         "Ljava/lang/Boolean;",
@@ -60,7 +62,7 @@ object FoxImaVodStreamRequestFingerprint : Fingerprint(
 object FoxImaLiveStreamRequestFingerprint : Fingerprint(
     definingClass = "Lcom/fox/android/video/player/api/ima/loaders/FoxImaStreamIdLoader;",
     name = "requestImaStreamId",
-    strings = listOf("requestImaStreamId BEGIN..."),
+    filters = listOf(string("requestImaStreamId BEGIN...", StringComparisonType.CONTAINS)),
     parameters = listOf(
         "Ljava/lang/String;",
         "Ljava/lang/Boolean;",
@@ -159,6 +161,6 @@ object TubiPauseAdsManagerShowImageFingerprint : Fingerprint(
         "Ljava/lang/String;"
     ),
     returnType = "V",
-    strings = listOf("show image ad, altText:"),
+    filters = listOf(string("show image ad, altText:", StringComparisonType.CONTAINS)),
     accessFlags = listOf(AccessFlags.PRIVATE, AccessFlags.FINAL)
 )

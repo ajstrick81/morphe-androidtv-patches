@@ -1,5 +1,7 @@
 package ajstrick81.morphe.patches.joyn.ads
 
+import app.morphe.patcher.StringComparisonType
+import app.morphe.patcher.string
 import app.morphe.patcher.Fingerprint
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
@@ -31,7 +33,7 @@ import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 // ─────────────────────────────────────────────────────────────────────────────
 
 internal object AdsDisabledLogFingerprint : Fingerprint(
-    strings = listOf("Ads are disabled; skipping Ad SDK setup on the player"),
+    filters = listOf(string("Ads are disabled; skipping Ad SDK setup on the player", StringComparisonType.CONTAINS)),
 )
 
 internal fun Iterable<com.android.tools.smali.dexlib2.iface.instruction.Instruction>.newInstanceIndexOf(
