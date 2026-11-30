@@ -334,6 +334,7 @@ They work inside the patched app only. The TV's own operating system can still w
 
 ## Credits
 
+Code made with help from [Claude](https://github.com/apps/claude).
 This patch template is based on the prior work of [ReVanced](https://github.com/ReVanced/revanced-patches-template). All modifications made by Morphe, along with their dates, can be found in the Git history.
 
 ### Community contributions
