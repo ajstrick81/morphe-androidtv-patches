@@ -63,6 +63,28 @@ object MlbManifestRewriter {
 
     private const val TAG_DISCONTINUITY = "#EXT-X-DISCONTINUITY"
 
+    /**
+     * DataSpec handed over by [setPendingDataSpec] for the very next [wrap] call
+     * on the same thread. The injected smali passes the two values in two
+     * one-register `invoke-static/range` calls, because a two-register
+     * `invoke-static` can't reach the high registers MLB 26.8.1.1 uses (#361).
+     */
+    private val pendingDataSpec = ThreadLocal<Any?>()
+
+    /** First half of the hand-off: called from injected smali right before [wrap]. */
+    @JvmStatic
+    fun setPendingDataSpec(dataSpec: Any?) {
+        pendingDataSpec.set(dataSpec)
+    }
+
+    /** Second half of the hand-off: consumes the DataSpec stored by [setPendingDataSpec]. */
+    @JvmStatic
+    fun wrap(stream: InputStream): InputStream {
+        val dataSpec = pendingDataSpec.get() ?: return stream
+        pendingDataSpec.remove()
+        return wrap(dataSpec, stream)
+    }
+
     @JvmStatic
     fun wrap(dataSpec: Any, stream: InputStream): InputStream {
         val uri = extractUri(dataSpec) ?: return stream

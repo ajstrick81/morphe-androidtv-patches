@@ -61,6 +61,8 @@ import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
+private const val MLB_MANIFEST_REWRITER = "Lajstrick81/morphe/extension/mlbtv/ads/MlbManifestRewriter;"
+
 @Suppress("unused")
 val atbatPatch = bytecodePatch(
     name = "MLB At Bat Android TV",
@@ -248,6 +250,15 @@ val atbatPatch = bytecodePatch(
         // The extension method itself uses reflection to pull the Uri out of
         // the DataSpec rather than requiring its obfuscated type at the
         // smali call site.
+        //
+        // Register *range* (#361): a plain `invoke-static {a, b}` can only
+        // name v0–v15. On 26.8.1.1 the stream is in v19 and `p1` maps above
+        // v15 too, so the old two-argument call could not be assembled, and
+        // Morphe left a dangling `move-result-object` behind while reporting
+        // success. The values are now handed over in two one-register
+        // `invoke-static/range` calls, which reach any register: first the
+        // DataSpec (held in a ThreadLocal), then the stream. Both calls run
+        // back to back on the same thread, so the hand-off can't be crossed.
         // ------------------------------------------------------------------
         OkHttpDataSourceOpenFingerprint.method.apply {
             val instructions = implementation!!.instructions
@@ -268,10 +279,25 @@ val atbatPatch = bytecodePatch(
             addInstructions(
                 iputStreamIndex,
                 """
-                    invoke-static {p1, $streamRegister}, Lajstrick81/morphe/extension/mlbtv/ads/MlbManifestRewriter;->wrap(Ljava/lang/Object;Ljava/io/InputStream;)Ljava/io/InputStream;
+                    invoke-static/range {p1 .. p1}, $MLB_MANIFEST_REWRITER->setPendingDataSpec(Ljava/lang/Object;)V
+                    invoke-static/range {$streamRegister .. $streamRegister}, $MLB_MANIFEST_REWRITER->wrap(Ljava/io/InputStream;)Ljava/io/InputStream;
                     move-result-object $streamRegister
                 """.trimIndent(),
             )
+
+            // Fail loud if the splice didn't assemble (#361): check that both
+            // calls landed, followed by the move-result, rather than trusting
+            // the patch run's success message.
+            val injectedNames = (0..1).map { offset ->
+                ((implementation!!.instructions[iputStreamIndex + offset] as? ReferenceInstruction)
+                    ?.reference as? MethodReference)?.name
+            }
+            check(
+                injectedNames == listOf("setPendingDataSpec", "wrap") &&
+                    implementation!!.instructions[iputStreamIndex + 2].opcode == Opcode.MOVE_RESULT_OBJECT,
+            ) {
+                "MlbManifestRewriter splice did not assemble at index $iputStreamIndex (found $injectedNames)"
+            }
         }
     }
 }
