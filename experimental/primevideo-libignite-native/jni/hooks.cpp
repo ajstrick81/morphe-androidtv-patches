@@ -93,6 +93,7 @@ std::atomic<uint64_t> g_pvkill_tv{0};     // ad entries emptied (TV regolith, PA
 std::atomic<uint64_t> g_rego_trunc_salvaged{0};  // truncated-preroll buffers whose media.urls we blanked
 std::atomic<uint64_t> g_rego_reassembled{0};     // #260 playlists emptied across contiguous chunks
 std::atomic<uint64_t> g_rego_split{0};           // #260 playlists closed in front of the truncated tail (location-independent)
+std::atomic<uint64_t> g_rego_split_first{0};     // #352 same, when the truncated tail is the first item (room borrowed from its blanked urls)
 
 // ── #260 cross-chunk reassembly state (per-thread) ───────────────────────────
 // When the regolith "playlist":[ array is truncated inside a chunk, the salvage
@@ -344,6 +345,23 @@ void maybe_empty_regolith(void* vbuf, size_t n) {
             g_rego_cont_base = nullptr;                         // split is complete; no reassembly needed
             return;
         }
+        // #352: same split when the unclosed tail is the FIRST item, so there
+        // is no blanked gap in front of it. The room for the splice comes from
+        // inside the tail instead: the media.urls interior that step (2) just
+        // blanked. Field capture (Italy, Fire TV 4K Max, 2026-12-01): a mid-roll
+        // response cut at n=9244 inside its first ad left one media-less ad, the
+        // player waited 45 s and failed PlaybackWaitingTimeout /
+        // InsufficientInMemoryBuffer. Refuses (writes nothing) when no run of
+        // blank space was found before the cut, leaving the fallback below.
+        if (tail_obj != static_cast<size_t>(-1) &&
+            pvfilter::split_off_first_tail(buf, n, open, tail_obj, /*apply=*/kApplyWrites)) {
+            g_rego_split_first.fetch_add(1, std::memory_order_relaxed);
+            g_pvkill_tv.fetch_add(1, std::memory_order_relaxed);
+            LOGI("[rego] TRUNCATED playlist closed before first (tail) item using its blanked space n=%zu", n);
+            LOGI("PVKILL path=tv-split-first n=%zu", n);        // self-stamp (oracle)
+            g_rego_cont_base = nullptr;                         // split is complete; no reassembly needed
+            return;
+        }
         // #260: arm the cross-chunk reassembler. The partial salvage above stays
         // as the fallback; if the finishing bytes arrive contiguously in a later
         // copy, rego_try_reassemble() empties the WHOLE playlist so no ghost tail
@@ -580,7 +598,7 @@ void* worker_thread(void*) {
         LOGI("[hb] skipchunk=%llu malloc=%llu | cpy=%llu mov=%llu cpy_chk=%llu mov_chk=%llu | "
              "total=%llu in_gate=%llu max_n=%llu marker=%llu complete=%llu "
              "trunc=%llu trunc_rem=%llu modified=%llu blanked=%llu rego_trunc=%llu rego_trunc_salv=%llu "
-             "rego_reasm=%llu rego_split=%llu",
+             "rego_reasm=%llu rego_split=%llu rego_split_first=%llu",
              (unsigned long long)g_skipped_chunk.load(std::memory_order_relaxed),
              (unsigned long long)g_malloc_calls.load(std::memory_order_relaxed),
              (unsigned long long)g_n_memcpy.load(std::memory_order_relaxed),
@@ -599,14 +617,16 @@ void* worker_thread(void*) {
              (unsigned long long)g_rego_trunc.load(std::memory_order_relaxed),
              (unsigned long long)g_rego_trunc_salvaged.load(std::memory_order_relaxed),
              (unsigned long long)g_rego_reassembled.load(std::memory_order_relaxed),
-             (unsigned long long)g_rego_split.load(std::memory_order_relaxed));
+             (unsigned long long)g_rego_split.load(std::memory_order_relaxed),
+             (unsigned long long)g_rego_split_first.load(std::memory_order_relaxed));
         // Self-stamp summary (oracle): total ads removed since load, both paths.
-        LOGI("PVOBS movieBlanked=%llu tvEmptied=%llu tvTruncSalvaged=%llu tvReassembled=%llu tvSplit=%llu",
+        LOGI("PVOBS movieBlanked=%llu tvEmptied=%llu tvTruncSalvaged=%llu tvReassembled=%llu tvSplit=%llu tvSplitFirst=%llu",
              (unsigned long long)g_pvkill_movie.load(std::memory_order_relaxed),
              (unsigned long long)g_pvkill_tv.load(std::memory_order_relaxed),
              (unsigned long long)g_rego_trunc_salvaged.load(std::memory_order_relaxed),
              (unsigned long long)g_rego_reassembled.load(std::memory_order_relaxed),
-             (unsigned long long)g_rego_split.load(std::memory_order_relaxed));
+             (unsigned long long)g_rego_split.load(std::memory_order_relaxed),
+             (unsigned long long)g_rego_split_first.load(std::memory_order_relaxed));
     }
     return nullptr;
 }

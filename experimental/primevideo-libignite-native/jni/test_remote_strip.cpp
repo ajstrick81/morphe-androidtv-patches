@@ -441,6 +441,83 @@ int main() {
         CHECK(cases > 0 && ok == cases, "split-e2e: every cut inside the tail reassembles to valid empty-playlist JSON");
     }
 
+    // ── #352 SPLIT-FIRST: the unclosed tail is the FIRST playlist item, so there ──
+    // is no blanked gap in front of it (split_off_truncated_tail refuses). The
+    // room for the splice is borrowed from inside the tail: the media.urls
+    // interior that blank_complete_media_urls() blanks first, as in hooks.cpp.
+    {
+        std::string s = "{\"playlist\":[{\"type\":\"Ad\",\"media\":{\"urls\":[{\"url\":\"a/interstitial/1.mpd\"}]},\"dur";
+        size_t open = s.find("\"playlist\":[") + 11;
+        size_t tail = open + 1;
+        std::string b = s;
+        CHECK(pvfilter::blank_complete_media_urls(&b[0], b.size(), open) == 1, "split-first: urls blanked first");
+        CHECK(!pvfilter::split_off_truncated_tail(&b[0], b.size(), open, tail), "split-first: #260 split refuses");
+        CHECK(pvfilter::split_off_first_tail(&b[0], b.size(), open, tail), "split-first: spliced using the tail's blanked space");
+        CHECK(b.size() == s.size(), "split-first: length unchanged");
+        CHECK(b.find("\"playlist\":[],\"_\":[{\"type\":\"Ad\",\"media\":{\"urls\":[") != std::string::npos,
+              "split-first: playlist closed as [], tail shifted intact into \"_\"");
+        CHECK(b.compare(b.size() - 7, 7, "]},\"dur") == 0, "split-first: bytes after the blanked run untouched");
+    }
+    {
+        // Cut before the tail's urls array closes: nothing blanked, no run of
+        // spaces -> must refuse and write nothing (today's fallback stays).
+        std::string s = "{\"playlist\":[{\"type\":\"Ad\",\"media\":{\"urls\":[{\"url\":\"a/inter";
+        size_t open = s.find("\"playlist\":[") + 11;
+        std::string b = s;
+        CHECK(pvfilter::blank_complete_media_urls(&b[0], b.size(), open) == 0, "split-first-nourls: nothing to blank");
+        CHECK(!pvfilter::split_off_first_tail(&b[0], b.size(), open, open + 1), "split-first-nourls: refuses");
+        CHECK(b == s, "split-first-nourls: buffer unchanged");
+    }
+    {
+        // Spaces INSIDE a string are data, not room: must not be used.
+        std::string s = "{\"playlist\":[{\"title\":\"a        b\",\"x\":1";
+        size_t open = s.find("\"playlist\":[") + 11;
+        std::string b = s;
+        CHECK(!pvfilter::split_off_first_tail(&b[0], b.size(), open, open + 1), "split-first-instring: refuses");
+        CHECK(b == s, "split-first-instring: buffer unchanged");
+    }
+    {
+        // Dry-run writes nothing.
+        std::string s = "{\"playlist\":[{\"media\":{\"urls\":[          ]},\"x\":1";
+        size_t open = s.find("\"playlist\":[") + 11;
+        std::string b = s;
+        CHECK(pvfilter::split_off_first_tail(&b[0], b.size(), open, open + 1, /*apply=*/false), "split-first-dryrun: reports");
+        CHECK(b == s, "split-first-dryrun: apply=false writes nothing");
+    }
+    {
+        // End-to-end: the first ad is the tail. For EVERY cut after its urls
+        // array closes, run the hook's steps (2) blank urls, then the #352
+        // split, append the UNMODIFIED remainder, and the reassembled body must
+        // balance with an empty playlist and keep the trailing fields.
+        std::string full =
+          "{\"description\":{\"adDeliverySessionId\":\"x_PBP_EXPL_1\",\"adMarkerId\":\"MID_ROLL\"},"
+          "\"playlist\":["
+          "{\"type\":\"Ad\",\"duration\":30000,\"media\":{\"urls\":[{\"url\":\"a/interstitial/1.mpd?q=1\"}]},"
+          "\"tracking\":{\"impression\":\"https://t.invalid/i?a=\\\"q\\\"\"}},"
+          "{\"type\":\"Ad\",\"media\":{\"urls\":[{\"url\":\"b/interstitial/2.mpd\"}]}}"
+          "],\"measurement\":{\"m\":1}}";
+        size_t open = full.find("\"playlist\":[") + 11;
+        size_t tail = open + 1;
+        size_t urls_close = full.find("]}", full.find("interstitial/1.mpd")) + 1;   // first urls ']' + 1
+        size_t tail_end = pvfilter::json_match_bracket(&full[0], full.size(), tail) + 1;
+        int cases = 0, ok = 0;
+        for (size_t cut = urls_close; cut < tail_end; ++cut) {
+            ++cases;
+            std::string prefix = full.substr(0, cut);
+            if (pvfilter::blank_complete_media_urls(&prefix[0], prefix.size(), open) < 1) continue;
+            if (!pvfilter::split_off_first_tail(&prefix[0], prefix.size(), open, tail)) continue;
+            std::string reasm = prefix + full.substr(cut);
+            bool pass = true;
+            pass &= reasm.size() == full.size();
+            pass &= reasm.find("\"playlist\":[],\"_\":[") != std::string::npos;
+            pass &= reasm.find("interstitial/1.mpd") == std::string::npos;      // first ad's media gone
+            pass &= reasm.find("\"measurement\":{\"m\":1}") != std::string::npos;
+            pass &= pvfilter::json_match_bracket(&reasm[0], reasm.size(), 0) == reasm.size() - 1;
+            if (pass) ++ok;
+        }
+        CHECK(cases > 0 && ok == cases, "split-first-e2e: every cut after the first ad's urls reassembles to valid empty-playlist JSON");
+    }
+
     std::printf(g_fail == 0 ? "ALL TESTS PASSED (0 failure(s))\n" : "%d FAILURE(S)\n", g_fail);
     return g_fail == 0 ? 0 : 1;
 }
