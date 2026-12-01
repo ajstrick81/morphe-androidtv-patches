@@ -1,3 +1,10 @@
+## [1.62.1](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.62.0...v1.62.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* **bbciplayer:** Use const/16 and point to Morphe Helper for the APK ([#360](https://github.com/ajstrick81/morphe-androidtv-patches/issues/360)) ([061c912](https://github.com/ajstrick81/morphe-androidtv-patches/commit/061c9123be4123c82d283be35c667368191eaec2))
+
 # [1.62.0](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.61.3...v1.62.0) (2026-11-30)
 
 
