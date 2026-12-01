@@ -1,3 +1,10 @@
+## [1.62.2](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.62.1...v1.62.2) (2026-12-01)
+
+
+### Bug Fixes
+
+* **mlbtv:** make the manifest rewrite assemble and load on 26.8.1.1 ([#362](https://github.com/ajstrick81/morphe-androidtv-patches/issues/362)) ([0f9746a](https://github.com/ajstrick81/morphe-androidtv-patches/commit/0f9746aa7677aaaed422ed19b70fc7b42d027da7))
+
 ## [1.62.1](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.62.0...v1.62.1) (2026-12-01)
 
 
