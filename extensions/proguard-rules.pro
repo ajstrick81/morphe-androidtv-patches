@@ -1,4 +1,16 @@
-# ProGuard rules for Prime Video ATV extensions.
+# ProGuard rules for the extension (all apps).
+#
+# Keep R8's renamed classes inside our own package (#361). The default
+# proguard-android-optimize.txt turns on -allowaccessmodification, and in that
+# mode R8 moves every class it renames into the top-level package as `a`, `b`,
+# ... `j2`. Our extension is merged into each app's dex, and obfuscated apps
+# have their own top-level `a`, `b`, `g` ... classes, so the two collide: in
+# MLB 26.8.1.1 the app's `Lg;` won over our renamed Kotlin `listOf` helper and
+# MlbManifestRewriter failed with NoSuchMethodError. A package only we use
+# can't collide with anything in the target app.
+-repackageclasses 'ajstrick81.morphe.extension.r8'
+
+# Prime Video ATV:
 #
 # All three methods are called directly from patched smali via invoke-static.
 # Without these rules R8 may inline or remove them since they appear
@@ -80,6 +92,8 @@
 # from injected smali via invoke-static {} in Lr5/a;.f(Lq5/i;)J, right after
 # the network response InputStream is obtained.
 -keep class ajstrick81.morphe.extension.mlbtv.ads.MlbManifestRewriter {
+    public static void setPendingDataSpec(java.lang.Object);
+    public static java.io.InputStream wrap(java.io.InputStream);
     public static java.io.InputStream wrap(java.lang.Object, java.io.InputStream);
 }
 
