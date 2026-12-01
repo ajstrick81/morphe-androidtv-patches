@@ -48,13 +48,16 @@
 
 ## 📥 Install
 
-Every patch uses the same workflow in **Morphe Manager**:
+Every patch uses the same workflow in **Morphe Manager** (version **2.5.0 or newer**):
 
 1. Open the app's **version link** in the table above and download the **`.apkm`** bundle (for iPlayer, see its [app notes](#bbc-iplayer)). If a release lists more than one, pick the one whose architecture includes **`armeabi-v7a`**.
 2. In Morphe Manager, check that **Optimize for device architecture** is **off**.
 3. Select the `.apkm` file and apply the patch.
 
 Then read the app's entry under [App notes](#apps). Most apps have one thing that trips people up.
+
+> [!NOTE]
+> **Morphe Manager 2.5.0 or newer is required** since v1.61.3, which moved the bundle to Morphe Patcher 2.3.0. An older Manager will say the bundle needs a newer patcher. Updating Manager fixes it.
 
 > [!WARNING]
 > **Get the Android TV build, at the exact version listed.** Several of these apps ship a separate phone or Fire TV build under the *same* package name, and those patch incorrectly or not at all. Download the `.apkm` (App Bundle), not a single-arch `.apk`.
