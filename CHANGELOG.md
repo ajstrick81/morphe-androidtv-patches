@@ -1,3 +1,10 @@
+## [1.62.3](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.62.2...v1.62.3) (2026-12-02)
+
+
+### Bug Fixes
+
+* **primevideo:** close a truncated mid-roll playlist when its first ad is the cut-off one ([#363](https://github.com/ajstrick81/morphe-androidtv-patches/issues/363)) ([94e9d16](https://github.com/ajstrick81/morphe-androidtv-patches/commit/94e9d16f190b9d7b4ca77ce933898c9ef2f0cd24)), closes [#352](https://github.com/ajstrick81/morphe-androidtv-patches/issues/352) [#260](https://github.com/ajstrick81/morphe-androidtv-patches/issues/260)
+
 ## [1.62.2](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.62.1...v1.62.2) (2026-12-01)
 
 
