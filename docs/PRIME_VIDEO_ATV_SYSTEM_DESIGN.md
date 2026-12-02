@@ -345,6 +345,8 @@ When the regolith `playlist` array doesn't close within a buffer (§6.2), the wh
 1. **Mid-rolls (v1.37.4):** blank each **complete** ad object `{…}` (and its trailing comma) that closes inside the chunk. The truncated tail object is left intact so the JSON stays valid when reassembled.
 2. **Pre-rolls (v1.37.2):** within that tail, blank every **complete** `media.urls` array, the interstitial `.mpd` URLs the player fetches to start the ad. Stop at the first `urls` array that is itself cut mid-body.
 
+3. **Closing the playlist in front of the tail (#260, #352):** layers 1 and 2 leave the cut-off tail ad in the playlist, and once the body reassembles Prime builds an ad period from it with nothing to fetch, which stalls. So the hook also closes the playlist as an empty `[]` right in front of the tail, splicing `],"_":[` into the blanked gap that layer 1 left, so the tail lands in a dummy `"_"` array the app ignores (`PVKILL path=tv-split`). When the tail is the **first** ad there is no blanked gap, so the room is borrowed from the tail's own `media.urls` interior that layer 2 just blanked: the start of the tail shifts 7 bytes into those spaces (`PVKILL path=tv-split-first`, #352). Either way the length never changes, and if no room exists before the cut nothing is written.
+
 Layer 2 came from a tester's logcat. A pre-roll's response arrived truncated, but its `media.urls` list was complete well before the cut, so the player had everything it needed to play the ad. Verified byte-for-byte against the captured 10,274-byte payload: the URLs are emptied, the length is unchanged, and the truncated tail is identical.
 
 ### 8.5 Net effect
@@ -414,6 +416,7 @@ Diagnostic builds (`-DPV_DIAG=1`, `-DPV_DRY_RUN=1` parse-and-count only) exist f
 In heavy-ad regions an occasional mid-roll carries an unusually **large** ad list that the native engine assembles and reads **in place**, so the complete list never passes the copy boundary where the hook can see it. The player reserves an ad slot it can't fill, goes `PAUSED → BUFFERING` with `buffered position=0`, and shows a spinner or "Something went wrong."
 
 *   **Workaround (verified by testers):** press **Back** to leave the episode, then **Resume**. On resume, the app fetches the ad decision again through a path the hook fully handles, and playback continues ad-free.
+*   One form of this freeze was traced to a fixable cause in #352: an Italian tester's v16 logcat showed a mid-roll response cut off inside its **first** ad (`PVKILL path=tv-trunc urls=1`, `rego_split=0`), which left one ad with no media; the player failed with `PlaybackWaitingTimeout` / `InsufficientInMemoryBuffer` about 45 s later. §8.4 layer 3 now closes the playlist in that case too.
 *   The freeze is **rare, intermittent, and fully recoverable**. A complete fix isn't reachable at the `memcpy` layer: the data never crosses it. That would need deeper native work inside the engine.
 
 ### 11.2 v16 (`6.24.x`, engine `v16.0.x`): the Java ad surface went native — the strip followed it

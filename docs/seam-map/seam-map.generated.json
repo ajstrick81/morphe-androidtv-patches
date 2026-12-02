@@ -1,6 +1,87 @@
 {
   "generatedFrom": "scripts/seam-map/extract.mjs — do not edit by hand",
   "apps": {
+    "bbciplayer": {
+      "app": "bbciplayer",
+      "sourceRoots": [
+        "patches/src/main/kotlin/ajstrick81/morphe/patches/bbciplayer"
+      ],
+      "fingerprints": [
+        {
+          "id": "BbcFeatureCheckFingerprint",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/bbciplayer/compatibility/Fingerprints.kt",
+          "line": 15,
+          "definingClass": "Landroid/content/pm/PackageManager;",
+          "name": "bbcFeature",
+          "returnType": "Z",
+          "parameters": [
+            "Landroid/content/Context;"
+          ],
+          "accessFlags": [
+            "PUBLIC",
+            "STATIC"
+          ],
+          "hasCustomMatcher": false,
+          "note": "The app's BBC TV feature check: it reads the `bbcFeature` string resource (com.google.android.feature.tv.BBC) and returns PackageManager.hasSystemFeature for it.",
+          "usedBy": [
+            "Make iPlayer work on more TVs"
+          ]
+        },
+        {
+          "id": "WebViewUserAgentFingerprint",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/bbciplayer/compatibility/Fingerprints.kt",
+          "line": 29,
+          "definingClass": "Ljava/lang/String;",
+          "name": "onCreate",
+          "returnType": "V",
+          "parameters": [
+            "Landroid/os/Bundle;"
+          ],
+          "hasCustomMatcher": false,
+          "note": "Where the WebView user agent is chosen. Certified models get a generic user agent. Google TV boards get the app's own Google TV template with a model code: sabrina → P1, boreal → X2, kirkwood* → X3.",
+          "usedBy": [
+            "Make iPlayer work on more TVs"
+          ]
+        }
+      ],
+      "patches": [
+        {
+          "id": "bbcIPlayerStreamerCompatibilityPatch",
+          "kind": "bytecodePatch",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/bbciplayer/compatibility/StreamerCompatibilityPatch.kt",
+          "line": 13,
+          "name": "Make iPlayer work on more TVs",
+          "description": "Lets iPlayer start on Android TVs without the BBC TV feature and reports a Google TV model in its web player's user agent, so iPlayer stops saying the TV is unsupported. For use in the UK. BBC sign-in, geographic checks and DRM still apply.",
+          "default": false,
+          "uses": [
+            {
+              "fingerprint": "BbcFeatureCheckFingerprint",
+              "call": "replaceInstruction",
+              "smali": "const/16 v$register, 0x1"
+            },
+            {
+              "fingerprint": "WebViewUserAgentFingerprint",
+              "call": "replaceInstruction",
+              "smali": "const/16 v${register(1)}, 0x0"
+            }
+          ]
+        }
+      ],
+      "runtime": {
+        "tags": [],
+        "messages": []
+      },
+      "packages": [
+        "bbc.iplayer.android"
+      ],
+      "targets": [],
+      "summary": {
+        "patches": 1,
+        "fingerprints": 2,
+        "unusedFingerprints": [],
+        "runtimeMessages": 0
+      }
+    },
     "discoveryplus": {
       "app": "discoveryplus",
       "sourceRoots": [
@@ -187,7 +268,7 @@
         {
           "id": "InsertionGetPointsFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/disney/Fingerprints.kt",
-          "line": 37,
+          "line": 39,
           "returnType": "Ljava/util/List",
           "hasCustomMatcher": true,
           "usedBy": [
@@ -197,7 +278,7 @@
         {
           "id": "InsertionGetRangesFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/disney/Fingerprints.kt",
-          "line": 45,
+          "line": 47,
           "returnType": "Ljava/util/List",
           "hasCustomMatcher": true,
           "usedBy": [
@@ -207,7 +288,7 @@
         {
           "id": "DmpInsertionGetPointsFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/disney/Fingerprints.kt",
-          "line": 65,
+          "line": 67,
           "returnType": "Ljava/util/List",
           "hasCustomMatcher": true,
           "usedBy": [
@@ -217,7 +298,7 @@
         {
           "id": "DmpInsertionGetRangesFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/disney/Fingerprints.kt",
-          "line": 73,
+          "line": 75,
           "returnType": "Ljava/util/List",
           "hasCustomMatcher": true,
           "usedBy": [
@@ -227,11 +308,8 @@
         {
           "id": "PauseAdStartedFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/disney/Fingerprints.kt",
-          "line": 109,
+          "line": 111,
           "returnType": "V",
-          "strings": [
-            "pauseData"
-          ],
           "hasCustomMatcher": true,
           "usedBy": [
             "Disney+ Android TV"
@@ -240,7 +318,7 @@
         {
           "id": "OutOfHouseholdCheckFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/disney/Fingerprints.kt",
-          "line": 169,
+          "line": 171,
           "returnType": "Ljava/lang/Object;",
           "hasCustomMatcher": true,
           "usedBy": [
@@ -912,16 +990,13 @@
         {
           "id": "FoxImaAdEventListenerFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/foxone/ads/Fingerprints.kt",
-          "line": 37,
+          "line": 39,
           "definingClass": "Lcom/fox/android/video/player/api/ima/listeners/FoxImaAdListeners;",
           "name": "adEventListener_delegate$lambda$0$0",
           "accessFlags": [
             "PRIVATE",
             "STATIC",
             "FINAL"
-          ],
-          "strings": [
-            "adEvent"
           ],
           "hasCustomMatcher": false,
           "note": "Hook 1 — FoxImaAdListeners.adEventListener_delegate$lambda$0$0 Inner nested lambda that receives every Google IMA ad event (AD_BREAK_STARTED, AD_STARTED, AD_PROGRESS, AD_COMPLETED, etc.) before dispatching to FoxPlayer. Confirmed via \"adEvent\" string in body. Lambda numbering changed from lambda$10$lambda$9 in v1.9.2.",
@@ -932,16 +1007,13 @@
         {
           "id": "FoxImaAdsLoadedListenerFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/foxone/ads/Fingerprints.kt",
-          "line": 50,
+          "line": 52,
           "definingClass": "Lcom/fox/android/video/player/api/ima/listeners/FoxImaAdListeners;",
           "name": "adsLoadedListener_delegate$lambda$0$0",
           "accessFlags": [
             "PRIVATE",
             "STATIC",
             "FINAL"
-          ],
-          "strings": [
-            "onAdsManagerLoaded"
           ],
           "hasCustomMatcher": false,
           "note": "Hook 2 — FoxImaAdListeners.adsLoadedListener_delegate$lambda$0$0 Inner nested lambda that fires when the IMA AdsManager finishes loading. Only place that calls imaStreamManager.init() to prime the ad timeline. Confirmed via \"onAdsManagerLoaded\" and stream ID strings in body. Lambda numbering changed from lambda$4$lambda$3 in v1.9.2.",
@@ -952,7 +1024,7 @@
         {
           "id": "FoxPlayerClearVodAdsFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/foxone/ads/Fingerprints.kt",
-          "line": 60,
+          "line": 62,
           "definingClass": "Lcom/fox/android/video/player/FoxPlayer;",
           "name": "clearVodAds",
           "hasCustomMatcher": false,
@@ -964,7 +1036,7 @@
         {
           "id": "FoxImaVodStreamRequestFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/foxone/ads/Fingerprints.kt",
-          "line": 67,
+          "line": 69,
           "definingClass": "Lcom/fox/android/video/player/api/ima/loaders/FoxImaStreamIdLoader;",
           "name": "requestVODDAIUrl",
           "returnType": "V",
@@ -976,9 +1048,6 @@
           "accessFlags": [
             "PUBLIC"
           ],
-          "strings": [
-            "requestVODDAIUrl() BEGIN..."
-          ],
           "hasCustomMatcher": false,
           "note": "Hook 4 — FoxImaStreamIdLoader.requestVODDAIUrl Verified in classes6.dex with exact parameter types.",
           "usedBy": [
@@ -988,7 +1057,7 @@
         {
           "id": "FoxImaLiveStreamRequestFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/foxone/ads/Fingerprints.kt",
-          "line": 82,
+          "line": 84,
           "definingClass": "Lcom/fox/android/video/player/api/ima/loaders/FoxImaStreamIdLoader;",
           "name": "requestImaStreamId",
           "returnType": "V",
@@ -1000,9 +1069,6 @@
           "accessFlags": [
             "PUBLIC"
           ],
-          "strings": [
-            "requestImaStreamId BEGIN..."
-          ],
           "hasCustomMatcher": false,
           "note": "Hook 5 — FoxImaStreamIdLoader.requestImaStreamId Verified in classes6.dex with exact parameter types.",
           "usedBy": [
@@ -1012,7 +1078,7 @@
         {
           "id": "YospaceDispatchAdEventFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/foxone/ads/Fingerprints.kt",
-          "line": 97,
+          "line": 99,
           "definingClass": "Lcom/fox/android/video/player/yospace/listener/YospaceAnalyticEventObserver;",
           "name": "dispatchAdEvent",
           "returnType": "V",
@@ -1032,7 +1098,7 @@
         {
           "id": "YospaceDispatchSlateEventFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/foxone/ads/Fingerprints.kt",
-          "line": 107,
+          "line": 109,
           "definingClass": "Lcom/fox/android/video/player/yospace/listener/YospaceAnalyticEventObserver;",
           "name": "dispatchSlateEvent",
           "returnType": "V",
@@ -1052,7 +1118,7 @@
         {
           "id": "YospaceSeekPolicyFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/foxone/ads/Fingerprints.kt",
-          "line": 118,
+          "line": 120,
           "definingClass": "Lcom/fox/android/video/player/yospace/handler/YospaceSeekablePlaybackPolicyHandler;",
           "name": "setHandleFastForwardSeek",
           "accessFlags": [
@@ -1693,10 +1759,7 @@
         {
           "id": "AdsDisabledLogFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/joyn/ads/Fingerprints.kt",
-          "line": 33,
-          "strings": [
-            "Ads are disabled; skipping Ad SDK setup on the player"
-          ],
+          "line": 35,
           "hasCustomMatcher": false,
           "usedBy": [
             "Skip ads"
@@ -1821,7 +1884,7 @@
         {
           "id": "VodStreamRequest3ArgFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/mlbtv/AtBatFingerprints.kt",
-          "line": 56,
+          "line": 58,
           "returnType": "Lcom/google/ads/interactivemedia/v3/api/StreamRequest;",
           "hasCustomMatcher": true,
           "usedBy": [
@@ -1831,7 +1894,7 @@
         {
           "id": "VodStreamRequest4ArgFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/mlbtv/AtBatFingerprints.kt",
-          "line": 71,
+          "line": 73,
           "returnType": "Lcom/google/ads/interactivemedia/v3/api/StreamRequest;",
           "hasCustomMatcher": true,
           "usedBy": [
@@ -1841,11 +1904,8 @@
         {
           "id": "SsaiMediaSourceStartupFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/mlbtv/AtBatFingerprints.kt",
-          "line": 99,
+          "line": 101,
           "returnType": "V",
-          "strings": [
-            "ImaServerSideAdInsertionMediaSource"
-          ],
           "hasCustomMatcher": true,
           "usedBy": [
             "MLB At Bat Android TV"
@@ -1854,7 +1914,7 @@
         {
           "id": "DaiStreamManagerHandlerFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/mlbtv/AtBatFingerprints.kt",
-          "line": 120,
+          "line": 122,
           "returnType": "V",
           "strings": [
             "IMA DAI Stream Event: ",
@@ -1868,11 +1928,8 @@
         {
           "id": "ExoMediaPlayerMetadataFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/mlbtv/AtBatFingerprints.kt",
-          "line": 144,
+          "line": 146,
           "returnType": "V",
-          "strings": [
-            "[ExoMediaPlayer] metadata received from stream"
-          ],
           "hasCustomMatcher": true,
           "usedBy": [
             "MLB At Bat Android TV"
@@ -1881,7 +1938,7 @@
         {
           "id": "SsaiDisplayContainerFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/mlbtv/AtBatFingerprints.kt",
-          "line": 184,
+          "line": 186,
           "hasCustomMatcher": true,
           "usedBy": [
             "MLB At Bat Android TV"
@@ -1890,7 +1947,7 @@
         {
           "id": "AdBreakStartedFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/mlbtv/AtBatFingerprints.kt",
-          "line": 194,
+          "line": 196,
           "returnType": "V",
           "hasCustomMatcher": true,
           "usedBy": [
@@ -1900,7 +1957,7 @@
         {
           "id": "AdBreakEndedFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/mlbtv/AtBatFingerprints.kt",
-          "line": 203,
+          "line": 205,
           "returnType": "V",
           "hasCustomMatcher": true,
           "usedBy": [
@@ -1910,7 +1967,7 @@
         {
           "id": "OkHttpDataSourceOpenFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/mlbtv/AtBatFingerprints.kt",
-          "line": 236,
+          "line": 238,
           "returnType": "J",
           "hasCustomMatcher": true,
           "usedBy": [
@@ -1923,7 +1980,7 @@
           "id": "atbatPatch",
           "kind": "bytecodePatch",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/mlbtv/AtBatPatch.kt",
-          "line": 65,
+          "line": 67,
           "name": "MLB At Bat Android TV",
           "description": "Removes VOD ads and shows a commercial-break overlay over live gambling ads while preserving live game playback.",
           "uses": [
@@ -2006,19 +2063,19 @@
             "level": "W",
             "text": "failed to read DataSpec uri via reflection",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/mlbtv/ads/MlbManifestRewriter.kt",
-            "line": 117
+            "line": 139
           },
           {
             "level": "D",
             "text": "manifest census: segments=… adSegments=… ",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/mlbtv/ads/MlbManifestRewriter.kt",
-            "line": 153
+            "line": 175
           },
           {
             "level": "D",
             "text": "stripped … ad segment(s) from manifest",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/mlbtv/ads/MlbManifestRewriter.kt",
-            "line": 205
+            "line": 227
           }
         ]
       },
@@ -2044,13 +2101,10 @@
         {
           "id": "DexGuardCertCheckFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/netflix/misc/security/Fingerprints.kt",
-          "line": 28,
+          "line": 30,
           "returnType": "V",
           "accessFlags": [
             "PUBLIC"
-          ],
-          "strings": [
-            "CertCheck failed, crash!!!"
           ],
           "hasCustomMatcher": false,
           "note": "───────────────────────────────────────────────────────────────────────────── DexGuard application CertCheck (anti-tamper). Netflix is protected by Guardsquare DexGuard, which injects a runtime check that reads the APK signing certificate and DELIBERATELY CRASHES the process when it isn't Netflix's official cert — so ANY re-signed build (clone or in place) dies ~2.5s after launch with, in logcat: E Loader: CertCheck failed, crash!!! and a \"DexGuardCertCheckException : DexGuard App CertCheck failed !\" handled exception. Verified on-device (Onn, 13.0.1-25028); see experimental/netflix-native-adstrip/HANDOFF.md. The check lives in an obfuscated Runnable whose run() method: - fetches the expected SHA-256 fingerprint (a hardcoded string literal), - calls an obfuscated verifier returning Z (true = cert matches), - on false: Log.e(\"Loader\", \"CertCheck failed, crash!!!\") then reflectively invokes a killer that tears the process down. Obfuscated names (class Lo/setReturnTransition$5;, verifier MoMD214, etc.) rotate every build, so we anchor on the ONE stable, unique artifact: the literal crash string. Confirmed the only method in the app referencing it. ─────────────────────────────────────────────────────────────────────────────",
@@ -2183,7 +2237,7 @@
         {
           "id": "ShouldPlayAdFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/paramount/Fingerprints.kt",
-          "line": 38,
+          "line": 40,
           "returnType": "Z",
           "hasCustomMatcher": true,
           "usedBy": [
@@ -2193,11 +2247,8 @@
         {
           "id": "PauseAdOverlayFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/paramount/Fingerprints.kt",
-          "line": 57,
+          "line": 59,
           "returnType": "V",
-          "strings": [
-            " not updating overlay."
-          ],
           "hasCustomMatcher": true,
           "usedBy": [
             "Paramount+ Android TV"
@@ -2206,7 +2257,7 @@
         {
           "id": "AviaNetworkInterceptorFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/paramount/Fingerprints.kt",
-          "line": 80,
+          "line": 82,
           "returnType": "Lokhttp3/Response;",
           "hasCustomMatcher": true,
           "usedBy": [
@@ -2270,7 +2321,7 @@
         {
           "id": "MediaTailorProxyHostFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/peacock/ads/Fingerprints.kt",
-          "line": 11,
+          "line": 13,
           "returnType": "Ljava/lang/String;",
           "accessFlags": [
             "PUBLIC"
@@ -2284,13 +2335,10 @@
         {
           "id": "MediaTailorAdServiceMethodFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/peacock/ads/Fingerprints.kt",
-          "line": 27,
+          "line": 29,
           "returnType": "Ljava/lang/Object;",
           "accessFlags": [
             "PUBLIC"
-          ],
-          "strings": [
-            "Could not build MT Advertising service"
           ],
           "hasCustomMatcher": false,
           "note": "── Layer 3 ────────────────────────────────────────────────────────────────── Target: MediaTailorAdvertServiceFactoryImpl — method containing unique error string \"Could not build MT Advertising service\". Returning null aborts service construction. Confirmed matching v7.5.102 and v7.6.100 (string anchor only — defining class is now MediaTailorAddon rather than MediaTailorAdvertServiceFactoryImpl, which doesn't affect matching since this fingerprint has no class guard).",
@@ -2301,7 +2349,7 @@
         {
           "id": "SsaiConfigurationProviderFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/peacock/ads/Fingerprints.kt",
-          "line": 38,
+          "line": 40,
           "returnType": "Lcom/sky/core/player/sdk/addon/SSAIConfigurationProvider;",
           "accessFlags": [
             "PUBLIC",
@@ -2316,7 +2364,7 @@
         {
           "id": "HandleAdBreakStartedFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/peacock/ads/Fingerprints.kt",
-          "line": 64,
+          "line": 66,
           "returnType": "V",
           "parameters": [
             "Lcom/comcast/helio/subscription/AdBreakStartedEvent;"
@@ -2334,7 +2382,7 @@
         {
           "id": "GetOkHttpClientFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/peacock/ads/Fingerprints.kt",
-          "line": 91,
+          "line": 93,
           "returnType": "Lokhttp3/OkHttpClient;",
           "parameters": [],
           "hasCustomMatcher": true,
@@ -2346,7 +2394,7 @@
         {
           "id": "XtvClientWrapFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/peacock/ads/Fingerprints.kt",
-          "line": 128,
+          "line": 130,
           "hasCustomMatcher": true,
           "note": "── Layer 7 ────────────────────────────────────────────────────────────────── Target: XTVWebView's three <init> overloads. PCAP/GREASE fingerprinting confirmed all ad segment delivery and FreeWheel traffic travels through the Chromium/WebView stack, bypassing OkHttp. xtvClient (XTVWebView$xtvClient$1) extends WebViewClient but does NOT override shouldInterceptRequest. PeacockWebViewHelper.wrapClient() delegates all existing xtvClient callbacks and adds shouldInterceptRequest() with randomized responses to avoid FreeWheel fraud detection fingerprinting. XTVWebView has three constructors, and the app does NOT exclusively use the 1-arg Context-only one: activity_main.xml declares com.peacock.peacocktv.web.VirtualDpadXTVWebView (a subclass), which Android instantiates via LayoutInflater using the 2-arg (Context, AttributeSet) constructor — VirtualDpadXTVWebView's own 2-arg <init> delegates straight to XTVWebView's 2-arg <init>. Wrapping only the 1-arg constructor (as the original single-fingerprint version of this patch did) meant the wrap never ran at all in practice, since the 2-arg constructor sets xtvClient unwrapped. All three overloads now get their own fingerprint + injection so every instantiation path is covered. Confirmed matching v7.5.102 and v7.6.100.",
           "usedBy": [
@@ -2356,7 +2404,7 @@
         {
           "id": "XtvClientWrapTwoArgFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/peacock/ads/Fingerprints.kt",
-          "line": 144,
+          "line": 146,
           "hasCustomMatcher": true,
           "note": "Target: XTVWebView.<init>(Context, AttributeSet) — the constructor Android actually invokes when inflating VirtualDpadXTVWebView from activity_main.xml. The setWebViewClient(...) call and its holding register are located dynamically (see wrapXtvClientSetter in SkipAdsPatch.kt) since the instruction offset has already been confirmed to drift across versions (index 56 on v7.5.102, 52 on v7.6.100 after a field-init removal upstream). Confirmed matching v7.5.102 and v7.6.100 via direct smali inspection.",
           "usedBy": [
@@ -2366,7 +2414,7 @@
         {
           "id": "XtvClientWrapThreeArgFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/peacock/ads/Fingerprints.kt",
-          "line": 160,
+          "line": 162,
           "hasCustomMatcher": true,
           "note": "Target: XTVWebView.<init>(Context, AttributeSet, int) — the 3-arg style- attribute constructor overload. The setWebViewClient(...) call and its holding register are located dynamically (see wrapXtvClientSetter in SkipAdsPatch.kt) rather than via a fixed offset, since that offset is confirmed to drift across versions (index 57 on v7.5.102, 53 on v7.6.100). Confirmed matching v7.5.102 and v7.6.100 via direct smali inspection.",
           "usedBy": [
@@ -2376,7 +2424,7 @@
         {
           "id": "FreewheelModuleSkipFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/peacock/ads/Fingerprints.kt",
-          "line": 193,
+          "line": 195,
           "hasCustomMatcher": true,
           "note": "── Layer 8 ────────────────────────────────────────────────────────────────── Target: AddonInjectorImpl.di$lambda$0(AddonInjectorImpl, DI$MainBuilder) This is the Sky SDK dependency injection wiring method that imports all addon modules into the player's DI container. At instruction indices 16-17: idx=16: iget-object v0, v4, AddonInjectorImpl->freewheelModule DI$Module idx=17: invoke-static v5,v0,v1,v2,v3, DI$Builder$DefaultImpls->import$default(...) Skipping these two instructions prevents FreeWheel from ever being registered in the DI container. The player has no FreeWheel addon — no ad requests, no VMAP fetches, no tracking pixels. This is the Sky SDK equivalent of returning null from getSsaiConfigurationProvider() (Layer 4) but targeting CSAI/FreeWheel rather than SSAI/MediaTailor. Anchor: \"FreewheelModule\" is unique across the entire APK and sits at instruction 92 in AddonInjectorImpl.<init>, same class as di$lambda$0. customFingerprint guards on both method name and defining class. Confirmed matching v7.5.102 and v7.6.100 — the freewheelModule iget-object/import$default pair remains at the same indices 16-17 in v7.6.100 (this method's body wasn't touched by the field-init removal that shifted Layer 7's setWebViewClient offsets in this release).",
           "usedBy": [
@@ -2386,7 +2434,7 @@
         {
           "id": "NativeNetworkApiConstructorFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/peacock/ads/Fingerprints.kt",
-          "line": 214,
+          "line": 216,
           "hasCustomMatcher": true,
           "note": "── Layer 9 ────────────────────────────────────────────────────────────────── Target: NativeNetworkApi.<init>(DeviceContext, OkHttpClient) The Sky Core Player SDK's addon network stack (FreeWheel ad decisioning, Conviva/Comscore/Nielsen measurement — delivered dynamically via the ad-config response rather than hardcoded, so no literal domain strings for them exist anywhere in the dex) is entirely independent from the app's main NetworkingKt.getOkHttpClient() client that Layer 6 patches. This constructor derives its own child OkHttpClient via newBuilder()/build() and was the unfiltered gap: AdGuard Home DNS logs showed sas.peacocktv.com and fwmrm.net still being requested with the patched APK installed, even though both hostnames were already in AdBlockInterceptor's lists — the interceptor just wasn't wired into this client. Confirmed matching v7.6.100 via direct smali inspection.",
           "usedBy": [
@@ -3341,169 +3389,181 @@
             "level": "N",
             "text": "CALLER …: libignite+0x… n=… remotes=…",
             "file": "experimental/primevideo-libignite-native/jni/hooks.cpp",
-            "line": 154
+            "line": 155
           },
           {
             "level": "N",
             "text": "CALLER …: … (no dladdr) n=… remotes=…",
             "file": "experimental/primevideo-libignite-native/jni/hooks.cpp",
-            "line": 157
+            "line": 158
           },
           {
             "level": "N",
             "text": "PVDIAG rego cont dst=… prev_end=… contiguous=… n=…",
             "file": "experimental/primevideo-libignite-native/jni/hooks.cpp",
-            "line": 223
+            "line": 224
           },
           {
             "level": "N",
             "text": "PVKILL path=tv-reassembled playlist emptied across chunks (span=… close=…)",
             "file": "experimental/primevideo-libignite-native/jni/hooks.cpp",
-            "line": 250
+            "line": 251
           },
           {
             "level": "N",
             "text": "PVDIAG rego TRUNCATED (mid-roll suspect) n=… open=… head=[…]",
             "file": "experimental/primevideo-libignite-native/jni/hooks.cpp",
-            "line": 289
+            "line": 290
           },
           {
             "level": "N",
             "text": "PVKILL path=tv-trunc blanked=… complete ad item(s) in truncated chunk (n=…)",
             "file": "experimental/primevideo-libignite-native/jni/hooks.cpp",
-            "line": 313
+            "line": 314
           },
           {
             "level": "N",
             "text": "[rego] TRUNCATED playlist: blanked … complete media.urls ",
             "file": "experimental/primevideo-libignite-native/jni/hooks.cpp",
-            "line": 322
+            "line": 323
           },
           {
             "level": "N",
             "text": "PVKILL path=tv-trunc urls=… n=…",
             "file": "experimental/primevideo-libignite-native/jni/hooks.cpp",
-            "line": 324
+            "line": 325
           },
           {
             "level": "N",
             "text": "[rego] TRUNCATED playlist closed before tail item (tail at …) n=…",
             "file": "experimental/primevideo-libignite-native/jni/hooks.cpp",
-            "line": 341
+            "line": 342
           },
           {
             "level": "N",
             "text": "PVKILL path=tv-split n=…",
             "file": "experimental/primevideo-libignite-native/jni/hooks.cpp",
-            "line": 343
+            "line": 344
+          },
+          {
+            "level": "N",
+            "text": "[rego] TRUNCATED playlist closed before first (tail) item using its blanked space n=…",
+            "file": "experimental/primevideo-libignite-native/jni/hooks.cpp",
+            "line": 360
+          },
+          {
+            "level": "N",
+            "text": "PVKILL path=tv-split-first n=…",
+            "file": "experimental/primevideo-libignite-native/jni/hooks.cpp",
+            "line": 361
           },
           {
             "level": "N",
             "text": "PVDIAG rego trunc dst=… n=… end=… (armed for reassembly)",
             "file": "experimental/primevideo-libignite-native/jni/hooks.cpp",
-            "line": 357
+            "line": 375
           },
           {
             "level": "N",
             "text": "PVDIAG rego already-empty n=…",
             "file": "experimental/primevideo-libignite-native/jni/hooks.cpp",
-            "line": 364
+            "line": 382
           },
           {
             "level": "N",
             "text": "[rego] emptied playlist (~… ad(s), interior … bytes blanked) n=…",
             "file": "experimental/primevideo-libignite-native/jni/hooks.cpp",
-            "line": 380
+            "line": 398
           },
           {
             "level": "N",
             "text": "PVKILL path=tv ads=… n=…",
             "file": "experimental/primevideo-libignite-native/jni/hooks.cpp",
-            "line": 383
+            "line": 401
           },
           {
             "level": "N",
             "text": "PVMANIFEST […] n=…: …",
             "file": "experimental/primevideo-libignite-native/jni/hooks.cpp",
-            "line": 407
+            "line": 425
           },
           {
             "level": "N",
             "text": "TRUNCATED array: blanked …/… COMPLETE Remote item(s) before cut, ",
             "file": "experimental/primevideo-libignite-native/jni/hooks.cpp",
-            "line": 452
+            "line": 470
           },
           {
             "level": "N",
             "text": "marker found but array TRUNCATED (not touched) n=…",
             "file": "experimental/primevideo-libignite-native/jni/hooks.cpp",
-            "line": 457
+            "line": 475
           },
           {
             "level": "N",
             "text": "PVSKIP path=movie gvaRemotesLeftForPath2=… n=…",
             "file": "experimental/primevideo-libignite-native/jni/hooks.cpp",
-            "line": 464
+            "line": 482
           },
           {
             "level": "N",
             "text": "blanked …/… Remote item(s) in complete array (n=…)",
             "file": "experimental/primevideo-libignite-native/jni/hooks.cpp",
-            "line": 469
+            "line": 487
           },
           {
             "level": "N",
             "text": "PVKILL path=movie blanked=…/… n=…",
             "file": "experimental/primevideo-libignite-native/jni/hooks.cpp",
-            "line": 472
+            "line": 490
           },
           {
             "level": "N",
             "text": "marker found, array complete, 0 Remote items (n=… total=…)",
             "file": "experimental/primevideo-libignite-native/jni/hooks.cpp",
-            "line": 475
+            "line": 493
           },
           {
             "level": "N",
             "text": "worker: libignite present, …/4 copy imports hooked after … attempt(s)",
             "file": "experimental/primevideo-libignite-native/jni/hooks.cpp",
-            "line": 561
+            "line": 579
           },
           {
             "level": "N",
             "text": "worker: chapteringAdBreak inline patch applied after … attempt(s)",
             "file": "experimental/primevideo-libignite-native/jni/hooks.cpp",
-            "line": 566
+            "line": 584
           },
           {
             "level": "N",
             "text": "worker: libignite never appeared within cap — no strip installed",
             "file": "experimental/primevideo-libignite-native/jni/hooks.cpp",
-            "line": 572
+            "line": 590
           },
           {
             "level": "N",
             "text": "worker: ready (v15 SGAI strip=…, v16 adbreak patch=…)",
             "file": "experimental/primevideo-libignite-native/jni/hooks.cpp",
-            "line": 575
+            "line": 593
           },
           {
             "level": "N",
             "text": "[hb] skipchunk=… malloc=… | cpy=… mov=… cpy_chk=… mov_chk=… | ",
             "file": "experimental/primevideo-libignite-native/jni/hooks.cpp",
-            "line": 580
+            "line": 598
           },
           {
             "level": "N",
-            "text": "PVOBS movieBlanked=… tvEmptied=… tvTruncSalvaged=… tvReassembled=… tvSplit=…",
+            "text": "PVOBS movieBlanked=… tvEmptied=… tvTruncSalvaged=… tvReassembled=… tvSplit=… tvSplitFirst=…",
             "file": "experimental/primevideo-libignite-native/jni/hooks.cpp",
-            "line": 604
+            "line": 623
           },
           {
             "level": "N",
             "text": "JNI_OnLoad: pvhook loaded (GOT import hook on libignite memcpy/memmove) — writes=…",
             "file": "experimental/primevideo-libignite-native/jni/hooks.cpp",
-            "line": 625
+            "line": 645
           },
           {
             "level": "N",
@@ -3639,7 +3699,7 @@
         "patches": 7,
         "fingerprints": 5,
         "unusedFingerprints": [],
-        "runtimeMessages": 64
+        "runtimeMessages": 66
       }
     },
     "raiplay": {
@@ -3865,16 +3925,13 @@
         {
           "id": "FoxImaAdEventListenerFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/tubi/ads/Fingerprints.kt",
-          "line": 7,
+          "line": 9,
           "definingClass": "Lcom/fox/android/video/player/api/ima/listeners/FoxImaAdListeners;",
           "name": "adEventListener_delegate$lambda$10$lambda$9",
           "accessFlags": [
             "PRIVATE",
             "STATIC",
             "FINAL"
-          ],
-          "strings": [
-            "adEvent"
           ],
           "hasCustomMatcher": false,
           "note": "Hook 1 — FoxImaAdListeners.adEventListener_delegate$lambda$10$lambda$9",
@@ -3885,16 +3942,13 @@
         {
           "id": "FoxImaAdsLoadedListenerFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/tubi/ads/Fingerprints.kt",
-          "line": 15,
+          "line": 17,
           "definingClass": "Lcom/fox/android/video/player/api/ima/listeners/FoxImaAdListeners;",
           "name": "adsLoadedListener_delegate$lambda$4$lambda$3",
           "accessFlags": [
             "PRIVATE",
             "STATIC",
             "FINAL"
-          ],
-          "strings": [
-            "onAdsManagerLoaded"
           ],
           "hasCustomMatcher": false,
           "note": "Hook 2 — FoxImaAdListeners.adsLoadedListener_delegate$lambda$4$lambda$3",
@@ -3905,7 +3959,7 @@
         {
           "id": "FoxPlayerClearVodAdsFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/tubi/ads/Fingerprints.kt",
-          "line": 23,
+          "line": 25,
           "definingClass": "Lcom/fox/android/video/player/FoxPlayer;",
           "name": "clearVodAds",
           "hasCustomMatcher": false,
@@ -3917,7 +3971,7 @@
         {
           "id": "TubiPauseAdsFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/tubi/ads/Fingerprints.kt",
-          "line": 34,
+          "line": 36,
           "definingClass": "Lcom/tubitv/features/player/presenters/pauseads/ImagePauseAds;",
           "name": "n",
           "returnType": "V",
@@ -3938,7 +3992,7 @@
         {
           "id": "FoxImaVodStreamRequestFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/tubi/ads/Fingerprints.kt",
-          "line": 46,
+          "line": 48,
           "definingClass": "Lcom/fox/android/video/player/api/ima/loaders/FoxImaStreamIdLoader;",
           "name": "requestVODDAIUrl",
           "returnType": "V",
@@ -3950,9 +4004,6 @@
           "accessFlags": [
             "PUBLIC"
           ],
-          "strings": [
-            "requestVODDAIUrl() BEGIN..."
-          ],
           "hasCustomMatcher": false,
           "note": "Hook 5 — FoxImaStreamIdLoader.requestVODDAIUrl",
           "usedBy": [
@@ -3962,7 +4013,7 @@
         {
           "id": "FoxImaLiveStreamRequestFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/tubi/ads/Fingerprints.kt",
-          "line": 60,
+          "line": 62,
           "definingClass": "Lcom/fox/android/video/player/api/ima/loaders/FoxImaStreamIdLoader;",
           "name": "requestImaStreamId",
           "returnType": "V",
@@ -3974,9 +4025,6 @@
           "accessFlags": [
             "PUBLIC"
           ],
-          "strings": [
-            "requestImaStreamId BEGIN..."
-          ],
           "hasCustomMatcher": false,
           "note": "Hook 6 — FoxImaStreamIdLoader.requestImaStreamId",
           "usedBy": [
@@ -3986,7 +4034,7 @@
         {
           "id": "TubiWebClientInterceptFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/tubi/ads/Fingerprints.kt",
-          "line": 84,
+          "line": 86,
           "definingClass": "LFp/C$c;",
           "name": "shouldInterceptRequest",
           "returnType": "Landroid/webkit/WebResourceResponse;",
@@ -4007,7 +4055,7 @@
         {
           "id": "TubiWebClientPageFinishedFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/tubi/ads/Fingerprints.kt",
-          "line": 108,
+          "line": 110,
           "definingClass": "LFp/C$c;",
           "name": "onPageFinished",
           "returnType": "V",
@@ -4027,7 +4075,7 @@
         {
           "id": "QfcSuspendGetAdBreaksFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/tubi/ads/Fingerprints.kt",
-          "line": 129,
+          "line": 131,
           "definingClass": "LOf/c;",
           "name": "suspendGetAdBreaks",
           "returnType": "Ljava/lang/Object;",
@@ -4050,7 +4098,7 @@
         {
           "id": "TubiPauseAdsManagerShowImageFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/tubi/ads/Fingerprints.kt",
-          "line": 156,
+          "line": 158,
           "returnType": "V",
           "parameters": [
             "Landroid/graphics/Bitmap;",
@@ -4059,9 +4107,6 @@
           "accessFlags": [
             "PRIVATE",
             "FINAL"
-          ],
-          "strings": [
-            "show image ad, altText:"
           ],
           "hasCustomMatcher": false,
           "note": "Hook 10 — PauseAdsManager.A(Bitmap, String): image pause-ad render funnel 10.40 split the pause-ad system: the legacy ImagePauseAds presenter (Hook 4) no longer drives the on-pause image overlay. A separate controller (PauseAdsManager, R8 class name `a` in …/player/presenters/pauseads/) now requests (u/C) and renders every image pause ad — both third-party creatives and Tubi house promos — through one private funnel: A(Bitmap, String). That method posts show=true + the bitmap to the two LiveData fields the player fragment observes to raise PauseAdsView, so neutering it suppresses all image pause ads regardless of entry point or source. Anchored on the stable log literal \"show image ad, altText:\" (unique to this method), NOT the obfuscated class/method name `a.A`, which churns per release.",
@@ -4287,7 +4332,7 @@
           "id": "blockTvAdsPatch",
           "kind": "bytecodePatch",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/twitchatv/ads/BlockTvAdsPatch.kt",
-          "line": 18,
+          "line": 19,
           "name": "Block TV ads",
           "description": "Blocks live ads on the Twitch ANDROID TV app (tv.twitch.android.app v13.0.0.2, the \\\"Starshot\\\" living-room build — NOT the phone app). That app runs the Twitch web player (laserarray/hls.js) in a WebView, and live ads are server-stitched into the video-weaver HLS playlist. This wraps the app's WebViewClient so a native shouldInterceptRequest override re-fetches the weaver playlist and strips the twitch-stitched-ad segments before hls.js sees them — timing-independent, no proxy, Twitch's own servers only.",
           "uses": [
@@ -4302,7 +4347,7 @@
           "id": "twitchSpeedTogglePatch",
           "kind": "bytecodePatch",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/twitchatv/speed/TwitchSpeedTogglePatch.kt",
-          "line": 33,
+          "line": 34,
           "name": "Playback speed controls",
           "description": "Adds playback-speed controls to the Twitch Android TV (Starshot) WebView player. Press the blue colour key to open a 0.5x-2x list, pick with the D-pad, OK applies (hold OK also works on remotes without colour keys). The chosen speed stays until it is picked again - nothing changes it automatically. No button is added and no existing control is modified: the page only ever gets <video>.playbackRate written, so Twitch's own controls and gear/quality menu keep working exactly as before. Uses the same WebView hook as Block TV ads (selecting this also installs that hook). Opt-in.",
           "default": false,
@@ -4479,15 +4524,12 @@
         {
           "id": "InnovidStartAdFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/vix/ads/Fingerprints.kt",
-          "line": 59,
+          "line": 61,
           "definingClass": "Lcom/univision/descarga/videoplayer/utilities/innovid/InnovidHelper;",
           "returnType": "V",
           "accessFlags": [
             "PUBLIC",
             "FINAL"
-          ],
-          "strings": [
-            "innovidAd"
           ],
           "hasCustomMatcher": true,
           "note": "───────────────────────────────────────────────────────────────────────────── InnovidHelper — ad overlay mount entry point com/univision/descarga/videoplayer/utilities/innovid/InnovidHelper Method `h(boolean, WebView, VideoModel, Flow)` is the call that mounts the Innovid SSAI ad WebView overlay. Its sole call site in the player's ad-event switch dispatches it; returning void at index 0 stops the overlay before any WebView is attached or network request fires. Anchored on the \"innovidAd\" string constant, which appears only inside this mount method within InnovidHelper — so definingClass + that string uniquely identify it. The method name (`h`) is R8-obfuscated and NOT matched on. Version note (4.46.0_tv → 4.47.2_tv): the earlier fingerprint pinned the full parameter list, but R8 renamed the obfuscated VideoModel param type (…/models/video/v → …/models/video/t) between builds, which broke the exact match. The string anchor is immune to that obfuscation drift and matches both builds, so it replaces the parameter list. returnType + [PUBLIC, FINAL] are kept as cheap extra constraints (the other public-final-void methods — the a/b accessors and c(DisposeReason) teardown — don't carry this string). Version note (4.47.2_tv → 4.50.1_tv): the mount method was renamed h → u, and a SECOND public-final-void method (t(WebView, VideoModel)) in the same class now also carries the \"innovidAd\" string — so string + [PUBLIC, FINAL] + V is no longer unique and binds ambiguously. The mount method is the 4-arg overload whose first parameter is the boolean gate and last is the coroutine Flow; the decoy t() takes 2 params starting with the WebView. A custom predicate pins parameter count == 4 with a leading boolean (Z) — both stable across the VideoModel (v→t) obfuscation drift — to select the mount method unambiguously. ─────────────────────────────────────────────────────────────────────────────",
@@ -4498,7 +4540,7 @@
         {
           "id": "DashManifestParseFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/vix/ads/Fingerprints.kt",
-          "line": 122,
+          "line": 124,
           "hasCustomMatcher": true,
           "note": "───────────────────────────────────────────────────────────────────────────── LuraPlayer interstitials (ad-break) schedule — client-VMAP ad source com/akta/luraplayer/api/event/LuraEventData$InterstitialsData->getBreaks() ViX serves its VOD ads client-side (provider = \"generic\", VMAP from the GAM ad unit /6881/vix.tv/viewer/vod/androidtv/ondemand, confirmed on-device by the LuraAdPingExecutor AD_BREAK_START trace). After the VMAP is fetched and parsed, the ad engine emits a LuraEvent carrying an InterstitialsData payload whose getBreaks() is the List<LuraAdBreak> schedule. The player state machine (c5) ingests it — getData() → instanceof InterstitialsData → getBreaks() — and stores it into its schedule holder (j4 fields G/J, read back via c5.x() / getGetIntersititals()); the media3 layer (f5) then inserts those breaks as timeline ad-periods and plays the VAST creatives. Returning an EMPTY list (java.util.Collections.emptyList — NOT null: the ingestion site skips on a null but ingests-empty on an empty list) empties the schedule at its single ingestion point. With no breaks the player inserts no ad-periods → content plays through, seamless, no pre/mid-roll. This is the \"empty the ad DATA, never the flow the player waits on\" rule (RTE/Tubi/FoxOne IMA precedent): content playback runs on a separate path and is untouched. Why this seam and not the earlier attempts: the 4.51.0 ad IMPLEMENTATION was R8-flattened into com/akta/lura/<short>, so every impl-side anchor drifted or hit the wrong seam — d3.a→g$g is the MEDIA-FRAME producer (crashed content), m2 (LuraAdPingExecutor) and the quartile reporters fire DOWNSTREAM of delivery (device-proven: ad still played), and the LuraGam*.getAdTagUrl() config getters are never read at request time (device-proven: emptied to \"\" and the VMAP still fetched). getBreaks() lives in the RETAINED public `api/event` package — class + method names survive R8 — and sits UPSTREAM of the schedule store, so it is both obfuscation-proof and the true data source. Anchored on returnType + method name + enclosing class suffix (smallest unique set). The `$` in the nested class name is escaped for the Kotlin string. ───────────────────────────────────────────────────────────────────────────── ───────────────────────────────────────────────────────────────────────────── media3 DashManifestParser.parse(Uri, InputStream) — server-stitched VOD ads On-demand ads are stitched by the Lura platform into a multi-period DASH manifest (clear ad periods around the Widevine content periods), so the manifest itself is the ad source. The injected AdPeriodFilter rewrites the manifest text before this method parses it (see Hook 1b in SkipAdsPatch). Device-proven dead end this replaces: emptying LuraGenericConfiguration.getBreaks() (the app-supplied \"preroll\" GAM tag) changed nothing — the pre-roll is not requested by the client at all. The parser class is R8-renamed (dash/manifest/d on 4.52.0) but keeps its overridable method names, so: the public non-synthetic parse(Uri, InputStream) on the class in media3's dash.manifest package. The bridge overload returning Object is excluded by the synthetic flag check. ─────────────────────────────────────────────────────────────────────────────",
           "usedBy": [
@@ -4508,7 +4550,7 @@
         {
           "id": "InterstitialsDataGetBreaksFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/vix/ads/Fingerprints.kt",
-          "line": 132,
+          "line": 134,
           "returnType": "Ljava/util/List;",
           "hasCustomMatcher": true,
           "usedBy": [
@@ -4672,7 +4714,7 @@
         {
           "id": "GooglePlayUtilityFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/youtubetv/misc/gms/Fingerprints.kt",
-          "line": 32,
+          "line": 34,
           "returnType": "I",
           "parameters": [
             "Landroid/content/Context;",
@@ -4691,7 +4733,7 @@
         {
           "id": "ServiceCheckFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/youtubetv/misc/gms/Fingerprints.kt",
-          "line": 56,
+          "line": 58,
           "returnType": "V",
           "parameters": [
             "Landroid/content/Context;",
@@ -4701,9 +4743,6 @@
             "PUBLIC",
             "STATIC"
           ],
-          "strings": [
-            "Google Play Services not available"
-          ],
           "hasCustomMatcher": false,
           "usedBy": [
             "GmsCore support"
@@ -4712,7 +4751,7 @@
         {
           "id": "PrimeMethodFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/youtubetv/misc/gms/Fingerprints.kt",
-          "line": 76,
+          "line": 78,
           "returnType": "Z",
           "strings": [
             "com.android.vending",
@@ -4726,7 +4765,7 @@
         {
           "id": "CobaltActivityOnCreateFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/youtubetv/misc/gms/Fingerprints.kt",
-          "line": 98,
+          "line": 100,
           "definingClass": "Ldev/cobalt/coat/CobaltActivity;",
           "name": "onCreate",
           "returnType": "V",
@@ -4797,7 +4836,7 @@
           "id": "clientContextHookPatch",
           "kind": "bytecodePatch",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/youtubetv/misc/contexthook/ClientContextHookPatch.kt",
-          "line": 22,
+          "line": 24,
           "name": "Client context hook",
           "description": "Spoofs the OS name to Android Automotive to suppress video ads.",
           "uses": [

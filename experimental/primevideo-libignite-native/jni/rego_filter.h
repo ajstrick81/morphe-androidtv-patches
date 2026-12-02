@@ -5,7 +5,7 @@
 // research-era manifest_filter.h / prs_filter.h, now kept in
 // experimental/native-adstrip-toolkit/examples/primevideo/jni/).
 //
-// Two operations, both same-length and string/escape aware:
+// All operations are same-length and string/escape aware:
 //   json_match_bracket()       — matched ']'/'}' for an opener, or -1 if the
 //                                buffer is truncated before it closes.
 //   blank_complete_media_urls()— blank every COMPLETE "urls":[ ... ] media array
@@ -106,7 +106,7 @@ inline int blank_complete_media_urls(char* buf, size_t n, size_t from) {
 inline bool split_off_truncated_tail(char* buf, size_t n, size_t open, size_t tail,
                                      bool apply = true) {
     static const char   kSplice[]  = "],\"_\":[";
-    static const size_t kSpliceLen = sizeof(kSplice) - 1;   // 6 bytes
+    static const size_t kSpliceLen = sizeof(kSplice) - 1;   // 7 bytes
     if (open >= n || tail >= n || tail <= open) return false;
     if (buf[open] != '[' || buf[tail] != '{') return false;
     if (tail - (open + 1) < kSpliceLen) return false;       // no room for the splice
@@ -116,6 +116,54 @@ inline bool split_off_truncated_tail(char* buf, size_t n, size_t open, size_t ta
     }
     if (apply) std::memcpy(buf + open + 1, kSplice, kSpliceLen);
     return true;
+}
+
+// #352: the same split when the unclosed tail is the FIRST playlist item, so there
+// is no blanked gap in front of it to splice into. Borrow the room from inside the
+// tail instead: find the first run of >= 7 whitespace bytes outside strings
+// within (tail, n) — normally the media.urls interior that
+// blank_complete_media_urls() just blanked — shift [tail, run) right by the
+// splice length into that run, and write `],"_":[` where the tail used to start:
+//     "playlist":[{…"urls":[      ]…     ->   "playlist":[],"_":[{…"urls":[]…
+// JSON whitespace is insignificant at any depth, so the shifted tail is unchanged
+// as data; it just ends up in the dummy "_" array. Same length; writes nothing and
+// returns false if no such run exists before the cut.
+inline bool split_off_first_tail(char* buf, size_t n, size_t open, size_t tail,
+                                 bool apply = true) {
+    static const char   kSplice[]  = "],\"_\":[";
+    static const size_t kSpliceLen = sizeof(kSplice) - 1;   // 7 bytes
+    if (open >= n || tail >= n || tail <= open) return false;
+    if (buf[open] != '[' || buf[tail] != '{') return false;
+    for (size_t i = open + 1; i < tail; ++i) {              // only whitespace may precede it
+        char c = buf[i];
+        if (c != ' ' && c != '\t' && c != '\n' && c != '\r') return false;
+    }
+    bool in_str = false, esc = false;
+    size_t run = 0, run_start = 0;
+    for (size_t i = tail; i < n; ++i) {
+        char c = buf[i];
+        if (in_str) {
+            if (esc) esc = false;
+            else if (c == '\\') esc = true;
+            else if (c == '"') in_str = false;
+            run = 0;
+            continue;
+        }
+        if (c == '"') { in_str = true; run = 0; continue; }
+        if (c == ' ' || c == '\t' || c == '\n' || c == '\r') {
+            if (run++ == 0) run_start = i;
+            if (run == kSpliceLen) {
+                if (apply) {
+                    std::memmove(buf + tail + kSpliceLen, buf + tail, run_start - tail);
+                    std::memcpy(buf + tail, kSplice, kSpliceLen);
+                }
+                return true;
+            }
+        } else {
+            run = 0;
+        }
+    }
+    return false;
 }
 
 } // namespace pvfilter
