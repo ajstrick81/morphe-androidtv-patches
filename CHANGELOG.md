@@ -1,3 +1,15 @@
+# [1.63.0](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.62.4...v1.63.0) (2026-12-03)
+
+
+### Bug Fixes
+
+* **build:** unignore toolkit build script and proof log (gitignore '*.log' and '**/build/' swallowed them — this is why they were missing from the PR) ([129f10e](https://github.com/ajstrick81/morphe-androidtv-patches/commit/129f10ec0efa42e355eb82a5970650b9d14947ad))
+
+
+### Features
+
+* **youtubetv:** receiver-side TvScripts injection toolkit for LineageOS AndroidMediaShell ([12c0256](https://github.com/ajstrick81/morphe-androidtv-patches/commit/12c0256f3f4e9c9c3d651bf6dd23d5a995ac07e8)), closes [#357](https://github.com/ajstrick81/morphe-androidtv-patches/issues/357)
+
 ## [1.62.4](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.62.3...v1.62.4) (2026-12-03)
 
 
