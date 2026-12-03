@@ -1,3 +1,10 @@
+## [1.62.4](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.62.3...v1.62.4) (2026-12-03)
+
+
+### Bug Fixes
+
+* **netflix:** Fire OS 7 / ARM32 snapshot scanner, gated to Amazon with direct-scan fallback ([#366](https://github.com/ajstrick81/morphe-androidtv-patches/issues/366)) ([1147650](https://github.com/ajstrick81/morphe-androidtv-patches/commit/114765048d8944f784911e3a303a722ea90ada13)), closes [#340](https://github.com/ajstrick81/morphe-androidtv-patches/issues/340) [#317](https://github.com/ajstrick81/morphe-androidtv-patches/issues/317)
+
 ## [1.62.3](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.62.2...v1.62.3) (2026-12-02)
 
 
