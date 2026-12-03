@@ -141,3 +141,8 @@ scratchmlb/
 
 # Playwright MCP output (browser logs, screenshots, snapshots)
 .playwright-mcp/
+
+# androidmediashell-yttv toolkit: build script lives under build/, and the proof log is intentional
+!experimental/androidmediashell-yttv/build/
+!experimental/androidmediashell-yttv/**/build/
+!experimental/androidmediashell-yttv/PROOF-2026-11-30.log

@@ -1,0 +1,37 @@
+# PROOF — receiver-side injection, 2026-11-30 (V1.1)
+
+Device: Android TV stick, LineageOS 17 + microG (cast receiver `com.google.android.apps.mediashell`,
+version 3.72.503698, flashed into /product/priv-app, v3-signed with a personal key).
+
+Log filter: `adb logcat -v time TvShim:V AMSShim:V *:S` (trimmed; pids removed).
+
+## Boot → hook arm → first cast session
+
+```
+11-30 14:28:52.885 W/TvShim: HOOK INSTALADO via Handler(main) - verificador superado
+11-30 14:28:52.886 W/TvShim: addWebContents sesion=<uuid>
+11-30 14:28:52.886 W/TvShim: start() re-llamado (ya corriendo), wc actualizado
+```
+
+## Cadence measurement (adaptive: 1.5 s → 10 s after 40 consecutive "hook:OK")
+
+Counter line is printed every 20 evals; the deltas give the cadence:
+
+```
+11-30 14:29:22.902 W/TvShim: evals enviados: 20      ← 20 evals / ~30 s   → 1.5 s
+11-30 14:29:52.916 W/TvShim: evals enviados: 40      ← 40 hook:OK reached
+11-30 14:33:04.427 W/TvShim: evals enviados: 60      ← 20 evals / ~192 s  → 10 s (adaptive kicks in)
+11-30 14:36:24.439 W/TvShim: evals enviados: 80      ← 20 evals / 200 s   → 10 s steady
+11-30 14:39:44.453 W/TvShim: evals enviados: 100
+11-30 14:43:04.464 W/TvShim: evals enviados: 120
+11-30 14:46:24.471 W/TvShim: evals enviados: 140
+```
+
+## Functional results (same day)
+
+- Cast playback: 0 ads across dozens of videos (this device saw ads on the same videos unpatched).
+- Two phones casting concurrently: both controllers join the same receiver session; still 0 ads.
+- Steady-state log: ~0 lines per hour (state-change-only logging; pre-fix the same loop
+  produced ~57,600/h).
+- No `eval failed` lines in ~8 h of cumulative runtime across two build cycles; rollback md5
+  verified both ways (original → patched → original).
