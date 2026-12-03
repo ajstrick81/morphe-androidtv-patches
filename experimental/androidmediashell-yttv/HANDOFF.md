@@ -14,14 +14,18 @@ self-contained RE/DIY material.
 - Log/noise discipline: state-change-only logging + adaptive cadence (1.5 s → 10 s after
   40 consecutive `hook:OK`).
 
-## Open design questions for maintainers (mirrors the issue discussion)
+## Decided (#357 / #358)
 
-1. Namespace: class names live under a personal placeholder `com.naddler.*` — rename before any
-   productization (suggestion in README).
-2. Payload sourcing: `script.js` embeds this repo's `TvScriptsPayload` verbatim + a 2-line
-   title-probe tail. If productized, referencing the extension payload (or generating the tail)
-   would avoid the fork.
-3. Productization shape (if ever wanted): a Kotlin `bytecodePatch` profile for the
+1. Namespace: the smali classes live under `ajstrick81/morphe/receiver/yttv/` (was the
+   placeholder `com.naddler.*`).
+2. Payload sourcing: keep a local copy with a note on where it came from. The copy that runs is
+   the `sSCRIPT` string in `TvShim$Task.smali`; `script.js` is the same text for reading. If this
+   is ever productized, referencing the extension payload (or generating the tail) would avoid
+   the fork.
+
+## Open
+
+1. Productization shape (if ever wanted): a Kotlin `bytecodePatch` profile for the
    AndroidMediaShell target could replace the hand-written smali with fingerprints + `addInstructions`
    — the seams to fingerprint are `WebContentsRegistry.addWebContents` (one call, one put) and the
    registry's holder field. Native/GEN_JNI work (as in `docs/analysis/youtube-tv`) is not needed
