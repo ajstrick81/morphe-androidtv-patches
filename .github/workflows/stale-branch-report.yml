@@ -26,7 +26,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 1
+          # Full commit history (blobs skipped) so `main..branch` can find the
+          # merge base. With depth 1, main was a single shallow commit and the
+          # ahead-count walked each branch's whole history (1000+ per branch).
+          fetch-depth: 0
+          filter: blob:none
 
       - name: Build report and update issue
         env:
