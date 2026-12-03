@@ -170,3 +170,33 @@ unique on the branch:
 | Tag `archive/…` | Tip SHA | Last commit | Notes |
 |---|---|---|---|
 | `feat/netflix-async-scan-scheduler` | `c4aee4b3` | 2026-10-11 | PR #240 (closed). Async-scan scheduler for the household prompt (#237). Household/ad-drift work shipped another way via #250/#261; #237 closed. Idea credited to @phly95 in project notes |
+
+## 2026-12-03: stale branch report #364
+
+Seven of the eight branches in the December report were archived + deleted
+with the **Archive branches** workflow (dry run, then execute). Each tip was
+confirmed as its tag before the branch was deleted. The eighth,
+`claude/jev-implementation-analysis-kwhty2` (PR #207, closed unmerged: docs
+link checker, guard-hook fixes, commit-secret CI job), was left live for a
+decision.
+
+The report showed these as "1000+ commits not on main". That was a bug in the
+report (a depth-1 checkout of `main`, so no merge base was found), fixed in the
+same change as this entry. The real counts were 0–4.
+
+**Already in `main`.** Merged PRs, or the same change landed another way:
+
+| Tag `archive/…` | Tip SHA | Last commit | Notes |
+|---|---|---|---|
+| `fix/pv-260-rego-reassembly` | `a531e13a` | 2026-10-28 | Merged #263 |
+| `fix/pluto-v17-pause-beacons` | `4a88cefc` | 2026-11-01 | Merged #294 |
+| `fix/pluto-v17-skipads-name` | `361f64da` | 2026-11-01 | Merged #281 (the "Skip ads (v17)" rename, #279) |
+| `ci/upload-mpp-artifact` | `c897030e` | 2026-11-01 | Merged #295 |
+| `hbo-remove-ad-periods-51` | `7f50782d` | 2026-10-28 | PR #270 (closed). Superseded by Joker4Life12's revised fork PR #285, which shipped `HBORemoveAdPeriodsPatch` with credit in NOTICE |
+
+**Abandoned or superseded code.** Nothing copied; the tag is the record:
+
+| Tag `archive/…` | Tip SHA | Last commit | Notes |
+|---|---|---|---|
+| `pluto17-support` | `4b89800e` | 2026-10-28 | PR #269 (closed). AllGray's Pluto 17.x ad removal. `main` shipped its own **Skip ads (v17)** for the same version (#251, #294, #319), so merging both would have shipped competing patches. Still open to a small PR making **Clone** work on both 5.66.0-leanback and 17.x |
+| `fix/pluto-v17-midroll-diagnostic` | `7e2bdff7` | 2026-10-31 | No PR. Debug logging of v17 DASH period classification to find the #284 mid-roll leak; #284 closed 2026-11-02 |
