@@ -12,7 +12,9 @@ receiver in `/product/priv-app/`. Verified on a Mi TV box running LineageOS 17 (
 
 ## Install
 
-1. Build `out/APK-name-aligned-signed.apk` with the build script.
+1. From this directory, run `build/build-receiver-apk.sh`. It writes the signed APK to
+   `out/signed/<name>-aligned-signed.apk` and prints its md5. Copy it to
+   `out/receiver-signed.apk` so the commands below work as written.
 2. Flash (adjust the dm device to yours — check `grep product /proc/mounts`):
 
 ```bash
@@ -35,6 +37,12 @@ TvShim: HOOK INSTALADO via Handler(main) - verificador superado
 TvShim: addWebContents sesion=<uuid>          ← one line per cast session
 TvShim: evals enviados: 20                    ← every 20 evals
 ```
+
+The hook's log strings are in Spanish, as validated on the device: "HOOK INSTALADO … verificador
+superado" = hook installed, passed the verifier; "sesion" = session; "evals enviados" = evals
+sent; "start() re-llamado (ya corriendo), wc actualizado" = start() called again (already running),
+WebContents updated; "start() lanzo excepcion, continuando put original" = start() threw,
+continuing with the original put.
 
 Steady state is **quiet by design**: the callback only logs on a state change
 (`hook:pending host=…` → `hook:OK`, or when the page navigates/hides). Before the adaptive
