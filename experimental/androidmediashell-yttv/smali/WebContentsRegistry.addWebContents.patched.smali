@@ -15,7 +15,7 @@
 
     .catch Ljava/lang/Throwable; {:ts .. :te} :errhook
     :ts
-    invoke-static {p1}, Lcom/naddler/TvShim;->start(Lorg/chromium/content_public/browser/WebContents;)V
+    invoke-static {p1}, Lajstrick81/morphe/receiver/yttv/TvShim;->start(Lorg/chromium/content_public/browser/WebContents;)V
     :te
 
     :resume_put

@@ -1,3 +1,10 @@
+// Attribution: verbatim copy of the ad-strip script in
+// extensions/extension/src/main/java/ajstrick81/morphe/extension/youtubetv/scripts/TvScriptsPayload.java
+// (upstream ajstrick81/morphe-androidtv-patches @ 965478a, current main ae97f06bcfb9), with the
+// trailing title probe ("hook:OK") appended for the receiver-side hook in this directory.
+// Kept locally on purpose so the toolkit is self-contained; re-diff against the upstream file
+// after receiver upgrades to catch InnerTube/server-side drift. Ported from farotv-patches
+// ads.js/runtime.js (GPLv3), itself based on DylanDuff/utv-runtime (MIT).
 // Strip YouTube TV ads at the JSON.parse boundary: every InnerTube response is parsed here
 // before the player/feed code reads it, so deleting the ad schedule and the sponsored feed
 // items takes effect without touching playback. Ported from farotv-patches ads.js/runtime.js

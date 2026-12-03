@@ -20,9 +20,9 @@ casts gets the ad-free leanback web app.
 
 | File | What it is |
 |---|---|
-| `smali/com/naddler/TvShim.smali` | Hook core: idempotent `start(WebContents)`; arms a `Handler(mainLooper)` loop (1.5 s, relaxing to 10 s after 40 consecutive `hook:OK` responses — adaptive cadence keeps ~40 CPU wakes/h instead of ~2400). |
-| `smali/com/naddler/TvShim$Task.smali` | The loop body: pulls the live WebContents list from the registry (`wcsVivos()`), skips destroyed contents, evaluates the payload, re-schedules itself. |
-| `smali/com/naddler/TvShim$Cb.smali` | `evaluateJavaScript` callback: state-change-only logging (`Log.d`, deduped by last-seen text = ~0 lines steady-state) + keeps the `hook:OK` streak. |
+| `smali/ajstrick81/morphe/receiver/yttv/TvShim.smali` | Hook core: idempotent `start(WebContents)`; arms a `Handler(mainLooper)` loop (1.5 s, relaxing to 10 s after 40 consecutive `hook:OK` responses — adaptive cadence keeps ~40 CPU wakes/h instead of ~2400). |
+| `smali/ajstrick81/morphe/receiver/yttv/TvShim$Task.smali` | The loop body: pulls the live WebContents list from the registry (`wcsVivos()`), skips destroyed contents, evaluates the payload, re-schedules itself. |
+| `smali/ajstrick81/morphe/receiver/yttv/TvShim$Cb.smali` | `evaluateJavaScript` callback: state-change-only logging (`Log.d`, deduped by last-seen text = ~0 lines steady-state) + keeps the `hook:OK` streak. |
 | `smali/WebContentsRegistry.addWebContents.patched.smali` | The one-line registry hook: log the session, call `TvShim.start(webContents)`; **on any exception the handler falls through to the original `HashMap.put`** — the receiver keeps working even if the hook dies. |
 | `smali/WebContentsRegistry.wcsVivos.smali` | Helper added *inside* `WebContentsRegistry` (same package) returning the list of live, non-destroyed WebContents — avoids cross-package access to the private session map. |
 | `script.js` | The payload: `TvScriptsPayload` verbatim (GPLv3; this repo's `extensions/…/TvScriptsPayload.java`) + a two-line tail probe that returns `hook:OK` (observable through the patched `titleWasSet`). |

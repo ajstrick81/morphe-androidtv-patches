@@ -1,4 +1,4 @@
-.class public Lcom/naddler/TvShim$Cb;
+.class public Lajstrick81/morphe/receiver/yttv/TvShim$Cb;
 .super Ljava/lang/Object;
 .implements Lorg/chromium/content_public/browser/JavaScriptCallback;
 
@@ -24,18 +24,18 @@
     move-result v0
     if-ltz v0, :reset
 
-    sget v0, Lcom/naddler/TvShim;->sOkStreak:I
+    sget v0, Lajstrick81/morphe/receiver/yttv/TvShim;->sOkStreak:I
     add-int/lit8 v0, v0, 0x1
-    sput v0, Lcom/naddler/TvShim;->sOkStreak:I
+    sput v0, Lajstrick81/morphe/receiver/yttv/TvShim;->sOkStreak:I
     goto :log_check
 
     :reset
     const/4 v0, 0x0
-    sput v0, Lcom/naddler/TvShim;->sOkStreak:I
+    sput v0, Lajstrick81/morphe/receiver/yttv/TvShim;->sOkStreak:I
 
     :log_check
     # M3: solo log si sLast es null o difiere de p1
-    sget-object v1, Lcom/naddler/TvShim$Cb;->sLast:Ljava/lang/String;
+    sget-object v1, Lajstrick81/morphe/receiver/yttv/TvShim$Cb;->sLast:Ljava/lang/String;
     if-eqz v1, :do_log
     invoke-virtual {v1, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
     move-result v0
@@ -43,7 +43,7 @@
     goto :ret
 
     :do_log
-    sput-object p1, Lcom/naddler/TvShim$Cb;->sLast:Ljava/lang/String;
+    sput-object p1, Lajstrick81/morphe/receiver/yttv/TvShim$Cb;->sLast:Ljava/lang/String;
     const-string v1, "TvShim"
     new-instance v2, Ljava/lang/StringBuilder;
     invoke-direct {v2}, Ljava/lang/StringBuilder;-><init>()V
