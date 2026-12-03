@@ -113,7 +113,7 @@ Pre-rolls, mid-rolls and the full-screen pause ad are removed in-app by a script
 - **An ad can occasionally reappear.** Netflix's ad logic is downloaded JavaScript, so Netflix can change ad delivery server-side with no app update. The strip covers several delivery paths and is kept updated. If you see an ad, update to the latest patch first; if it persists, open an issue.
 - **Not a subscription bypass.** You need a valid, paid Netflix account and you log in normally.
 
-Read more: [system design teardown](docs/NETFLIX_ATV_SYSTEM_DESIGN.md)
+Read more: [system design teardown](docs/NETFLIX_ATV_SYSTEM_DESIGN.md) · [Fire OS 7 / ARM32 scanner setup and verification](docs/NETFLIX_FIRE_OS_SCANNER.md)
 
 </details>
 
@@ -358,6 +358,7 @@ This patch template is based on the prior work of [ReVanced](https://github.com/
 **Community contributions** — code written by people who forked this repo, ported here with their authorship preserved. Thank you for your time and hard work:
 - [Michael Bompani](https://github.com/michaelbompani) — RaiPlay 5.0.1 support and the live-channel (Rai 2) 404 fix
 - [Joker4Life12](https://github.com/Joker4Life12) — HBO Max "Remove Ad Periods (keep 5.1)": keeps the PRIMARY 5.1 stream and strips its stitched ad periods instead of the stereo-only fallback
+- [AroNixBox](https://github.com/AroNixBox) — Netflix snapshot scanner that stops the Fire OS 7 / ARM32 launch crash (#317, PR #340)
 - [semicoloncolonel](https://github.com/semicoloncolonel) — Pluto TV v17 "Skip ads (v17)": the smaller hook set and content-id ad-period filter from [tv-morphe-patches](https://github.com/semicoloncolonel/tv-morphe-patches) that keep Continue Watching working (#300)
 
 <details>
