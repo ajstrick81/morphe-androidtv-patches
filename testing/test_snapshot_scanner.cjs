@@ -98,15 +98,41 @@ test('retains readable pages when a kernel rejects the whole cross-hole read', (
   const f = fixture([[0x1000, 'AB......'], [0x1010, '..AB....']], { rejectSpanningHole: true });
   assert.deepEqual(f.scan(0x1000, 24, '41 42'), [[0x1000, 2], [0x1012, 2]]);
 });
-test('an unavailable kernel reader is initialized once and reports one failure', () => {
+test('an unavailable kernel reader is initialized once, reports once and falls back to direct scanning', () => {
   assert.equal(typeof context.createLazySnapshotScanner, 'function');
   let initializations = 0;
+  let fallbackCalls = 0;
   const messages = [];
-  const scan = context.createLazySnapshotScanner(() => { initializations++; throw new Error('kernel reader unavailable'); }, message => messages.push(message));
-  for (let i = 0; i < 100; i++) assert.deepEqual(Array.from(scan(new Pointer(0x1000), 8, '41 42')), []);
+  const fallback = (base, size, pattern) => { fallbackCalls++; return [{ address: base, size: 2 }]; };
+  const scan = context.createLazySnapshotScanner(() => { initializations++; throw new Error('kernel reader unavailable'); }, message => messages.push(message), fallback);
+  for (let i = 0; i < 100; i++) {
+    const hits = Array.from(scan(new Pointer(0x1000), 8, '41 42'));
+    assert.equal(hits.length, 1, 'ad scans keep working through the fallback');
+    assert.equal(hits[0].address.n, 0x1000);
+  }
   assert.equal(initializations, 1);
+  assert.equal(fallbackCalls, 100);
   assert.equal(messages.length, 1);
   assert.match(messages[0], /kernel reader unavailable/);
+  assert.match(messages[0], /falling back/);
+});
+test('a working kernel reader is used and the fallback is never called', () => {
+  let fallbackCalls = 0;
+  const scanner = (base) => [{ address: base, size: 3 }];
+  const scan = context.createLazySnapshotScanner(() => scanner, () => {}, () => { fallbackCalls++; return []; });
+  assert.equal(Array.from(scan(new Pointer(0x2000), 8, '41 42 43')).length, 1);
+  assert.equal(fallbackCalls, 0);
+});
+test('only Amazon ARM32 selects the snapshot scanner', () => {
+  assert.equal(typeof context.wantSnapshotScan, 'function');
+  assert.equal(context.wantSnapshotScan('arm', 'Amazon'), true);
+  assert.equal(context.wantSnapshotScan('arm', 'amazon '), true);
+  assert.equal(context.wantSnapshotScan('arm64', 'Amazon'), false, 'Amazon 64-bit keeps the direct scanner');
+  assert.equal(context.wantSnapshotScan('arm', 'onn'), false, 'onn 4K Plus is ARM32 but not affected');
+  assert.equal(context.wantSnapshotScan('arm', 'NVIDIA'), false);
+  assert.equal(context.wantSnapshotScan('arm', ''), false, 'unknown manufacturer keeps the direct scanner');
+  assert.equal(context.wantSnapshotScan('arm', undefined), false);
+  assert.equal(context.wantSnapshotScan('ia32', 'Amazon'), false);
 });
 test('a large module can be searched without allocating a module-sized buffer', () => {
   const f = fixture([[0x1000, 'AB......']], { pageSize: 64 * 1024 * 1024 });

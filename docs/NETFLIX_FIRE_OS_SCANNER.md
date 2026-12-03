@@ -2,11 +2,17 @@
 
 This addresses the synchronous memory-scan crash investigated in [#317](https://github.com/ajstrick81/morphe-androidtv-patches/issues/317). It does not change the ad anchors, the ad edits, the subscription, or the household settings.
 
+## Which devices use it
+
+Only **Amazon devices running 32-bit ARM** (`Process.arch === 'arm'` and `ro.product.manufacturer` = `Amazon`) use the snapshot scanner. Every other device (onn, Google TV, Shield, 64-bit builds) keeps the direct `Memory.scanSync` path exactly as before: copying costs roughly 3.5–4.4 GB of reads per launch on the Sticks, and on devices that don't crash, scan speed decides whether the ad kill lands before Netflix fetches its ad list. The onn 4K Plus is also ARM32, which is why the manufacturer is checked too.
+
+The choice is logged once per launch: `snapshot-scan: on (Amazon arm)` or `snapshot-scan: off (arch=…); direct scan`.
+
 ## What changes
 
 The scanner copies memory through `process_vm_readv` into one private buffer (256 KiB plus up to 4095 overlap bytes), then calls `Memory.scanSync` only on that copy. An unmapped or protected source becomes a kernel read error rather than a native fault inside Frida's exception recovery. Matches are translated back to the original addresses for the existing patch code.
 
-Short reads are accumulated. Reads spanning a hole can fall back to one page so a readable prefix is retained. Overlap finds boundary matches once, and the scanner excludes its own buffer. An unavailable backend disables the scanner with one diagnostic instead of repeatedly allocating and retrying. There is no `/proc/self/mem` fallback, because that interface can bypass ordinary page protection.
+Short reads are accumulated. Reads spanning a hole can fall back to one page so a readable prefix is retained. Overlap finds boundary matches once, and the scanner excludes its own buffer. If the `process_vm_readv` backend is unavailable or fails its startup check, the scanner logs one diagnostic (`snapshot-scan: unavailable (…); falling back to direct scan`) and uses the direct scanner from then on, so ad removal keeps working. There is no `/proc/self/mem` fallback, because that interface can bypass ordinary page protection.
 
 A copied match records bytes observed at read time; it does not guarantee that the live destination will remain valid. The existing patch consumers and their checks are unchanged. The optional household async scanner's live-memory scanning is outside this fix; its match callback now filters out the snapshot buffer, with host regression coverage for inside-buffer and overlapping matches. The combined configuration was not device-tested.
 
@@ -67,11 +73,14 @@ adb -s FIRE_TV_IP:5555 logcat -v brief -s KILL
 Expected evidence includes:
 
 ```text
+snapshot-scan: on (Amazon arm)
 snapshot-scan: backend=process_vm_readv; valid and invalid reads checked
 PATCH V3-ADV: ... verify=OK
-PATCH V3-MASTER: ... verify=OK
+PATCH V3-MASTER: ... verify=OK t+NN.Ns
 ANCHOR MAP: ... ADV=w ... MASTER=1w B=1 ...
 ```
+
+The `t+NN.Ns` suffix on the MASTER lines is the time since `killads.js` started (about when `killads ready` is logged). For comparison, the direct scanner on an onn 4K Plus lands MASTER at about +8.4 s on v1.62.2. Please include that number when reporting results.
 
 An open app alone does not establish that ad removal is working. In the observed start, the first anchor summary at about 40 seconds still showed no applied hooks; successful hooks followed during the next minute. Some player code is loaded lazily during playback, so an initial pre-roll can still play before the hook lands. Retry the same title after the verification messages. Immediate ad-free playback after every cold start is not established by this test.
 
@@ -88,7 +97,7 @@ node --test testing/test_snapshot_scanner.cjs
 node testing/test_killads_scheduler.js
 ```
 
-The snapshot tests cover boundaries, wildcard matching, address translation, unreadable pages, partial and rejected reads, scratch exclusion, bounded allocation and initialization failure. The native probe and playback observations are additional manual hardware checks, not claims made by the Node tests.
+The snapshot tests cover boundaries, wildcard matching, address translation, unreadable pages, partial and rejected reads, scratch exclusion, bounded allocation, the fallback after initialization failure, and the Amazon ARM32 gate. The scheduler test checks that non-Amazon devices get the direct scanner. The native probe and playback observations are additional manual hardware checks, not claims made by the Node tests.
 
 ## Revert
 

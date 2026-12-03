@@ -19,6 +19,8 @@ var logw = new NativeFunction(Module.findGlobalExportByName('__android_log_write
 var TAG = Memory.allocUtf8String('KILL');
 function L(m){ logw(6, TAG, Memory.allocUtf8String(m)); }
 function pat(s){ return s.split('').map(function(c){return ('0'+c.charCodeAt(0).toString(16)).slice(-2);}).join(' '); }
+var KT0=Date.now();
+function since(){ return ' t+'+((Date.now()-KT0)/1000).toFixed(1)+'s'; }   // time since killads.js started (~"killads ready")
 function bytesOf(s){ var b=[]; for (var i=0;i<s.length;i++) b.push(s.charCodeAt(i)); return b; }
 
 // SNAPSHOT CORE BEGIN
@@ -73,16 +75,25 @@ function createSnapshotScanner(io){
     return hits;
   };
 }
-function createLazySnapshotScanner(initialize,report){
-  var scanner=null, failed=false;
+// Initialize once, on first use. If the kernel reader can't be set up on this device,
+// report it once and use the fallback (the direct scanner) from then on: a probe failure
+// must not switch ad removal off on a device where direct scanning works.
+function createLazySnapshotScanner(initialize,report,fallback){
+  var scanner=null;
   return function(base,size,pattern){
-    if(failed)return [];
     if(scanner===null){
       try{scanner=initialize();}
-      catch(e){failed=true;report('snapshot-scan: disabled: '+e);return [];}
+      catch(e){report('snapshot-scan: unavailable ('+e+'); falling back to direct scan');scanner=fallback;}
     }
     return scanner(base,size,pattern);
   };
+}
+// Only Amazon Fire OS on 32-bit ARM gets the kernel-copy scanner (#317, #340). It copies every
+// scanned byte (~3.5-4.4 GB per launch on the Sticks), and on devices that don't crash, scan speed
+// decides whether the ad kill lands before Netflix fetches its ad list. Everything else keeps the
+// direct scanner exactly as before. (The onn 4K Plus is also ARM32, hence the manufacturer check.)
+function wantSnapshotScan(arch,manufacturer){
+  return arch==='arm' && typeof manufacturer==='string' && manufacturer.trim().toLowerCase()==='amazon';
 }
 // SNAPSHOT CORE END
 
@@ -130,7 +141,24 @@ function createFridaSnapshotScanner(){
   };
 }
 
-var snapshotSearch=createLazySnapshotScanner(createFridaSnapshotScanner,L);
+function sysprop(name){
+  try{
+    var f=Module.findGlobalExportByName('__system_property_get'); if(!f) return '';
+    var get=new NativeFunction(f,'int',['pointer','pointer']), buf=Memory.alloc(92); // PROP_VALUE_MAX
+    get(Memory.allocUtf8String(name),buf); return buf.readUtf8String()||'';
+  }catch(e){ return ''; }
+}
+function directScan(base,size,patStr){ return Memory.scanSync(base,size,patStr); }
+function pickScanner(){
+  var arch=Process.arch, maker=(arch==='arm')?sysprop('ro.product.manufacturer'):'';
+  if(!wantSnapshotScan(arch,maker)){
+    L('snapshot-scan: off (arch='+arch+(maker?' manufacturer='+maker:'')+'); direct scan');
+    return directScan;
+  }
+  L('snapshot-scan: on (Amazon '+arch+')');
+  return createFridaSnapshotScanner();
+}
+var snapshotSearch=createLazySnapshotScanner(pickScanner,L,directScan);
 function safeScanSync(base,size,patStr){
   return snapshotSearch(base,size,patStr);
 }
@@ -340,7 +368,7 @@ function patchMASTER(rs){ if(masterDone)return;
     for(var i2=0;i2<rs.length;i2++){var r2=rs[i2];if(r2.size>128*1024*1024)continue;
       try{var h2=safeScanSync(r2.base,r2.size,p2);for(var j2=0;j2<h2.length;j2++){var t2=h2[j2].address;var cur2=null;try{cur2=t2.readCString(M2_OLD.length);}catch(e){}if(cur2!==M2_OLD)continue;Memory.protect(t2,M2_NEW.length,'rw-');t2.writeByteArray(bytesOf(M2_NEW));m2Done=true;L('PATCH M2: getAdMetadata else return;->else b=[] (valid empty, no crash) @'+t2);}}catch(e){}}
   }
-  if(m1Done&&m2Done){ masterDone=true; L('PATCH MASTER: getAdMetadata neutralised (empty ad-break list) — stable v2'); }
+  if(m1Done&&m2Done){ masterDone=true; L('PATCH MASTER: getAdMetadata neutralised (empty ad-break list) — stable v2'+since()); }
 }
 // Tight early MASTER scanner — win the FIRST-TITLE race. getAdMetadata builds ALL breaks (pre+mid)
 // for a title in ONE call at playback start; the 2s apply() poll can land AFTER that call on a fast
@@ -385,7 +413,7 @@ function patchMASTERw(rs){ if(masterDone||mwDone)return;
     Memory.protect(m1addr,1,'rw-'); m1addr.writeByteArray([0x30]);
     var vb=-1; try{vb=m1addr.readU8();}catch(e){}   // read-back: confirm the flip actually took
     mwDone=true; masterDone=true;
-    L('PATCH MASTERw: getAdMetadata if('+String.fromCharCode(m1cc)+')->if(0) @'+m1addr+' (M1-only; exact M2 already landed else b=[]) verify='+(vb===0x30?'OK(now 0)':'FAIL(byte='+vb+')')+' — rename-drift recovered, v2.1');
+    L('PATCH MASTERw: getAdMetadata if('+String.fromCharCode(m1cc)+')->if(0) @'+m1addr+' (M1-only; exact M2 already landed else b=[]) verify='+(vb===0x30?'OK(now 0)':'FAIL(byte='+vb+')')+' — rename-drift recovered, v2.1'+since());
     return;
   }
   // --- locate M2: else return; [gap] <acc> =this.adBreakHydrator ---
@@ -408,7 +436,7 @@ function patchMASTERw(rs){ if(masterDone||mwDone)return;
       Memory.protect(m1addr,1,'rw-');m1addr.writeByteArray([0x30]);
       Memory.protect(m2addr,12,'rw-');m2addr.writeByteArray(bytesOf(neu));
       mwDone=true;masterDone=true;
-      L('PATCH MASTERw: getAdMetadata if('+String.fromCharCode(m1cc)+')->if(0) @'+m1addr+' + else return;->else '+vch+'=[] @'+m2addr+' (atomic, rename-tolerant) — string-drift recovered');
+      L('PATCH MASTERw: getAdMetadata if('+String.fromCharCode(m1cc)+')->if(0) @'+m1addr+' + else return;->else '+vch+'=[] @'+m2addr+' (atomic, rename-tolerant) — string-drift recovered'+since());
     }
     return;
   }
@@ -497,11 +525,11 @@ function patchV3(rs){ if(masterDone||(v3AdvDone&&v3MasterDone)) return;
     }
     // M1 LAST — the commit byte: forces the now-empty else path. Idempotent + self-healing on retry.
     var cc=v3M1Site.readU8();
-    if(cc===0x30){ v3MasterDone=true; mwDone=true; masterDone=true; L('PATCH V3-MASTER: M1 already if(0) @'+v3M1Site+' — #212 recovered'); return; }
+    if(cc===0x30){ v3MasterDone=true; mwDone=true; masterDone=true; L('PATCH V3-MASTER: M1 already if(0) @'+v3M1Site+' — #212 recovered'+since()); return; }
     if(cc!==v3M1Cond.charCodeAt(0)){ L('V3: M1 pre-write mismatch (cc=0x'+cc.toString(16)+' exp "'+v3M1Cond+'") @'+v3M1Site+' — abort, stale pointer'); return; }
     Memory.protect(v3M1Site,1,'rw-'); v3M1Site.writeU8(0x30);
     if(v3M1Site.readU8()===0x30){ v3MasterDone=true; mwDone=true; masterDone=true;
-      L('PATCH V3-MASTER: getAdMetadata if('+v3M1Cond+')->if(0) @'+v3M1Site+' + M2 @'+v3M2Site+' verify=OK — #212 re-minify recovered'); }
+      L('PATCH V3-MASTER: getAdMetadata if('+v3M1Cond+')->if(0) @'+v3M1Site+' + M2 @'+v3M2Site+' verify=OK — #212 re-minify recovered'+since()); }
     else { L('PATCH V3-MASTER: M1 write verify=FAIL @'+v3M1Site+' — not marking done, will retry'); }
   }
 }

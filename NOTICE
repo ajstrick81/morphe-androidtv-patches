@@ -92,6 +92,16 @@ Modifications:
   Contributed code, used with credit under GPL-3.0.
   Source: https://github.com/Joker4Life12/morphe-androidtv-patches (PR #285)
 
+- AroNixBox (github.com/AroNixBox)
+  Netflix snapshot scanner for Fire OS 7 / ARM32 (#317): copies memory through
+  process_vm_readv into one bounded buffer and scans the copy, so memory that
+  disappears mid-scan returns a read error instead of crashing Frida. Includes
+  the host test suite and the Fire OS setup guide. Device-tested by the author
+  on a Fire TV Stick 3rd gen (AFTSSS). Gating to Amazon ARM32 and the
+  direct-scan fallback were added on top by the maintainer.
+  Contributed code, used with credit under GPL-3.0.
+  Source: https://github.com/AroNixBox/morphe-androidtv-patches (PR #340)
+
 - farotv-patches (jair1c/farotv-patches), GPL-3.0
   Author: jair1c (github.com/jair1c)
   Source of the YouTube for Android TV (com.google.android.youtube.tv) script
