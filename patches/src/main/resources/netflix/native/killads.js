@@ -917,7 +917,7 @@ function patchGibbonBootstrap() {
   if (_gbPass < 300) setTimeout(patchGibbonBootstrap, 50);
 }
 
-var tries=0, gibbonUp=false, killAt=0;
+var tries=0, gibbonUp=false, killAt=0, applyActive=true;   // applyActive: false once apply() stops (DONE/STOP); the watchdog restarts it
 function apply(){ if(hhYield()||adkDefer()){ setTimeout(apply,500); return; } tries++; var pt0=Date.now(); var rs=rwRanges();
   // 'nrdp.gibbon' only has to be seen ONCE (was re-scanned on every pass).
   if(!gibbonUp){ var gp=pat('nrdp.gibbon');
@@ -938,12 +938,12 @@ function apply(){ if(hhYield()||adkDefer()){ setTimeout(apply,500); return; } tr
   var fpOk=(!FP_ENABLED||fpDone);
   var gaidOk=(!GAID_ENABLED||gaidDone);
   var hhOk=(!HH_ENABLED||hhDone);
-  if(killed&&bDone&&fpOk&&gaidOk&&hhOk){ L('apply DONE: A='+aDone+' A2='+a2Done+' ADV='+advDone+' DAI='+daiDone+' MASTER='+masterDone+'(m1='+m1Done+',m2='+m2Done+') B='+bDone+' FP='+(FP_ENABLED?fpDone:'off')+' GAID='+(GAID_ENABLED?gaidDone:'off')+' HH='+(HH_ENABLED?hhDone:'off')+' tries='+tries); return; }
+  if(killed&&bDone&&fpOk&&gaidOk&&hhOk){ L('apply DONE: A='+aDone+' A2='+a2Done+' ADV='+advDone+' DAI='+daiDone+' MASTER='+masterDone+'(m1='+m1Done+',m2='+m2Done+') B='+bDone+' FP='+(FP_ENABLED?fpDone:'off')+' GAID='+(GAID_ENABLED?gaidDone:'off')+' HH='+(HH_ENABLED?hhDone:'off')+' tries='+tries); applyActive=false; return; }
   if(tries%15===0) L('apply waiting: A='+aDone+' A2='+a2Done+' ADV='+advDone+' DAI='+daiDone+' MASTER='+masterDone+'(m1='+m1Done+',m2='+m2Done+') B='+bDone+' HH='+(HH_ENABLED?hhDone:'off')+' tries='+tries);
   var now=Date.now();
   // Bounded hunt: after the kill landed we only look for optional leftovers (pause-ad B ...) for POST_KILL_MAX_MS.
-  if(killed&&(now-killAt)>POST_KILL_MAX_MS){ L('apply STOP: kill landed, optional leftovers not found in '+Math.round(POST_KILL_MAX_MS/60000)+' min (B='+bDone+') tries='+tries+' — scanning stopped'); return; }
-  if(!killed&&(now-T0)>NEVER_KILLED_MAX_MS){ L('apply STOP: no ad-kill anchor matched in '+Math.round(NEVER_KILLED_MAX_MS/60000)+' min tries='+tries); return; }
+  if(killed&&(now-killAt)>POST_KILL_MAX_MS){ L('apply STOP: kill landed, optional leftovers not found in '+Math.round(POST_KILL_MAX_MS/60000)+' min (B='+bDone+') tries='+tries+' — scanning stopped'); applyActive=false; return; }
+  if(!killed&&(now-T0)>NEVER_KILLED_MAX_MS){ L('apply STOP: no ad-kill anchor matched in '+Math.round(NEVER_KILLED_MAX_MS/60000)+' min tries='+tries); applyActive=false; return; }
   // Adaptive back-off: a pass over the whole heap can take several seconds on a TV SoC. Fast only during the
   // launch race-win window; afterwards wait >= 3x the pass duration once killed (<=25% duty), >= 1x before.
   var dur=Date.now()-pt0;
@@ -971,8 +971,65 @@ function observe(){ if(hhYield()||adkDefer()){ setTimeout(observe,1000); return;
   if(cyc<560) setTimeout(observe,3000);   // ~28 min coverage
 }
 
-L('killads ready [stability build: scan budget + device-range filter, monitor '+(OBSERVE_ENABLED?'ON':'OFF')+'] (A/A2/ADV/DAI/MASTER ad-kill + B pause, single-shot)');
+// ---------- (WATCH) re-evaluation watchdog (2026-12) ----------
+// Every ad-kill edit above is a one-shot byte flip in the JS SOURCE string that was in memory when it ran.
+// If Netflix re-evaluates its appboot/player bundle inside the SAME process (seen on coffey: ads came back
+// in a clone process that had been alive ~41 h; a force-stop + relaunch fixed it at once), the new copy of
+// the source is unpatched, while apply()/fastMASTER have long since stopped. Nothing re-armed them.
+// This watchdog is NOT a re-patch loop (that corrupted the app, ADS-EMPTY-POD-SEAM.md): it is READ-ONLY
+// on every pass. It looks only for an UNPATCHED copy of an anchor family that already landed in this
+// process (a patched site no longer matches its own anchor, so any hit is a fresh copy). Only on a hit
+// does it reset the ad-kill state and restart apply()/fastMASTER exactly as at launch — the same
+// verify-before-write edits, the same scan budget. Rate-limited and capped. Logs:
+//   WATCH ok         — periodic heartbeat (every WATCH_LOG_EVERY checks)
+//   WATCH: REVERT    — a fresh unpatched copy was found; ad-kill re-armed
+var WATCH_FIRST_MS=5*60*1000, WATCH_EVERY_MS=5*60*1000, WATCH_LOG_EVERY=6;
+var WATCH_MIN_REARM_MS=10*60*1000, WATCH_MAX_REARMS=12;
+var _wN=0, _wRearms=0, _wLastRearm=0;
+function watchFresh(js){
+  // Each family is checked only if it landed in this process; the test mirrors that family's
+  // verify-before-write precondition, so a hit is exactly what its patcher would write to.
+  if(v3AdvDone){ var a=v3Find(js, V3_ADV_TOKEN, function(x){ var c=rd(x,90); return (c&&V3_ADV_RE.test(c))?x:null; }); if(a) return 'V3-ADV@'+a; }
+  if(v3MasterDone){ var m=v3Find(js, V3_M2_TOKEN, function(x){ var b=x.sub(14), c=rd(b,90); return (c&&V3_M2_RE.test(c))?b:null; }); if(m) return 'V3-M2@'+m; }
+  if(advDone){ var d=v3Find(js, pat(ADV_ANCHOR), function(x){ return rd(x.add(ADV_OFF),2)===ADV_EXP?x:null; }); if(d) return 'ADV@'+d; }
+  if(m1Done){ var e=v3Find(js, pat(M1_ANCHOR), function(x){ return rd(x.add(M1_OFF),1)===M1_EXP?x:null; }); if(e) return 'M1@'+e; }
+  if(a2Done){ var f=v3Find(js, pat(A2_ANCHOR), function(x){ return rd(x.add(A2_OFF),3)===A2_EXP?x:null; }); if(f) return 'A2@'+f; }
+  if(bDone){ var g=v3Find(js, pat(B_ANCHOR), function(x){ return rd(x.add(7),B_OLD.length)===B_OLD?x:null; }); if(g) return 'B@'+g; }
+  return null;
+}
+function watchRearm(why){
+  _wRearms++; _wLastRearm=Date.now();
+  L('WATCH: REVERT detected — fresh unpatched ad source '+why+' at'+since()+'; re-arming ad-kill (#'+_wRearms+'/'+WATCH_MAX_REARMS+')');
+  // Same state as a fresh launch for the ad-kill families (opt-ins FP/GAID/HH keep their own state/loops).
+  aDone=false; a2Done=false; advDone=false; advwDone=false; advDumped=false; daiDone=false;
+  m1Done=false; m2Done=false; masterDone=false; mwDone=false; mwDumped=false; mdumpDone=false; _mdumpN=0;
+  v3AdvDone=false; v3MasterDone=false; v3Waited=false; v3M2Done=false; _v3last=0; _v3n=0;
+  v3AdvSite=null; v3M2Site=null; v3M1Site=null; v3M1Cond=null; v3FnArg=null; v3AccVar=null;
+  bDone=false;
+  T0=Date.now(); killAt=0; tries=0; _fastMn=0;   // restart the launch race-win window and scan budget
+  setTimeout(fastMASTER,0);
+  if(!applyActive){ applyActive=true; setTimeout(apply,0); }
+}
+function watchdog(){
+  if(hhYield()||adkDefer()){ setTimeout(watchdog,5000); return; }
+  _wN++;
+  var landed=(aDone||a2Done||masterDone||advDone||advwDone||bDone);
+  if(landed){
+    var hit=null, t=Date.now(); try{ hit=watchFresh(jsRanges()); }catch(e){ L('WATCH scan ERR '+e); }
+    if(hit){
+      if(_wRearms>=WATCH_MAX_REARMS){ L('WATCH: REVERT '+hit+' but re-arm cap ('+WATCH_MAX_REARMS+') reached — watchdog stopped'); return; }
+      if(Date.now()-_wLastRearm<WATCH_MIN_REARM_MS){ L('WATCH: REVERT '+hit+' — re-arm deferred (last one '+Math.round((Date.now()-_wLastRearm)/1000)+'s ago)'); }
+      else watchRearm(hit);
+    } else if(_wN%WATCH_LOG_EVERY===1){
+      L('WATCH ok: no unpatched ad source (check '+_wN+', '+(Date.now()-t)+'ms, rearms='+_wRearms+')'+since());
+    }
+  }
+  setTimeout(watchdog, WATCH_EVERY_MS);
+}
+
+L('killads ready [stability build: scan budget + device-range filter, monitor '+(OBSERVE_ENABLED?'ON':'OFF')+'] (A/A2/ADV/DAI/MASTER ad-kill + B pause, single-shot, re-eval watchdog)');
 setTimeout(apply,5000);
+setTimeout(watchdog,WATCH_FIRST_MS);
 if(OBSERVE_ENABLED) setTimeout(observe,9000);
 // ANCHOR MAP (drift self-detection) — periodic at-a-glance hook state on its OWN timer, so the summary
 // ALWAYS appears (apply()'s DONE line is gated on the whole loop completing and can be missed on some

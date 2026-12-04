@@ -165,6 +165,14 @@ Opt-in, default-off: **FP/GAID** (blank the reported local IP/MAC/SSID and adver
 
 The strip ships as a **frida-gadget in SCRIPT mode**, bundled into the clone's `lib/armeabi-v7a/` alongside the ad-kill script and a config that runs it at load. The gadget runs **inside Netflix's own process at launch** — no PC, no root, no frida server. Two patches, both default ON: **Remove Netflix ads (bundle engine)** (writes the gadget + script + config, flips `extractNativeLibs=true`) and **Remove Netflix ads (loader)** (injects `System.loadLibrary("gadget")`). The signature check ran before load, so operating post-load needs no signature fight.
 
+### 5.5 Long sessions — the re-evaluation watchdog
+
+Every edit above patches the JS **source string that is in memory when it runs**, once. On 2026-12-04 a coffey clone (13.2.1-27207) that had been running for ~41 h showed ads again, and a force-stop + relaunch removed them at once. The log from that process's launch had rolled over, so the cause is not proven. The likely one: Netflix re-evaluated its player bundle inside the same process, which gave it a fresh, unpatched copy of the source, while `apply()`/`fastMASTER` had long since stopped.
+
+The script now runs a **watchdog** for the life of the process. Every 5 min (first check at +5 min) it does a **read-only** scan for an unpatched copy of each anchor family that already landed (V3-ADV, V3-M2, ADV, M1, A2, B). A patched site no longer matches its own anchor, so any hit is a fresh copy. Only then does it reset the ad-kill state and restart `apply()`/`fastMASTER` exactly as at launch, with the same verify-before-write edits. Re-arms are limited to one per 10 min and 12 per process. This is **not** the old re-patch loop that corrupted the app: no pass writes anything unless a fresh, verified anchor is present.
+
+Logcat (`adb logcat -s KILL`): `WATCH ok: …` is a heartbeat every ~30 min. `WATCH: REVERT detected — fresh unpatched ad source <family>@<addr> …` means a re-evaluation was caught and the ad-kill re-armed. A `REVERT` line in a field log confirms the cause above.
+
 ---
 
 ## 6. Pause ads — a separate subsystem

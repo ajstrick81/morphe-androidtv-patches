@@ -259,6 +259,56 @@ function runTest() {
   T.safeScanSync(directBase, 4096, '78 79 7a');
   ok(logs.filter(m => /^snapshot-scan: off/.test(m)).length === 1, 'scanner choice is logged once');
 
+  // Test 8: re-evaluation watchdog. Household has landed above (clcsDone/frDone/hhDone), so
+  // hhYield()/adkDefer() are false and the watchdog runs its check straight away.
+  const advUnpatched = '.adverts.adBreaks)?void 0:p.map(function(a,b){var c=d.normalize(a.locationMs)';
+  const advPatched   = '.adverts.adBreaks)?[]:[]   .map(function(a,b){var c=d.normalize(a.locationMs)';
+  const wAddr = alloc(65536);
+  function wSetState() {
+    sandbox.v3AdvDone = true; sandbox.advwDone = true; sandbox.v3MasterDone = false;
+    sandbox.masterDone = true; sandbox.mwDone = true; sandbox.bDone = false;
+    sandbox.applyActive = false; sandbox.v3AdvSite = new P(wAddr);
+  }
+  function wMem(s) { MEM.fill(0, wAddr, wAddr + 65536); MEM.write(s, wAddr, 'latin1'); }
+  sandboxRanges = () => [{ base: new P(wAddr), size: 65536 }];
+
+  // 8a: only the already-patched copy in memory -> read-only, no re-arm, nothing written
+  wMem(advPatched); wSetState(); sandbox._wRearms = 0; sandbox._wLastRearm = 0; sandbox._wN = 0;
+  timers.length = 0; logs.length = 0;
+  sandbox.watchdog();
+  ok(logs.some(m => /^WATCH ok/.test(m)) && !logs.some(m => /REVERT/.test(m)), 'watchdog: patched copy only -> WATCH ok, no revert');
+  ok(MEM.toString('latin1', wAddr, wAddr + advPatched.length) === advPatched, 'watchdog: check pass writes nothing');
+  ok(sandbox.masterDone === true && sandbox.applyActive === false, 'watchdog: state untouched when no fresh copy');
+  ok(timers.some(t => t.fn === sandbox.watchdog), 'watchdog: reschedules itself');
+
+  // 8b: a fresh unpatched copy (Netflix re-evaluated its bundle) -> re-arm the ad-kill
+  wMem(advUnpatched); wSetState();
+  timers.length = 0; logs.length = 0;
+  sandbox.watchdog();
+  ok(logs.some(m => /^WATCH: REVERT detected .* fresh unpatched ad source V3-ADV@/.test(m)), 'watchdog: fresh V3-ADV copy -> REVERT logged');
+  ok(sandbox.v3AdvDone === false && sandbox.masterDone === false && sandbox.advwDone === false && sandbox.v3AdvSite === null, 'watchdog: ad-kill state reset like a fresh launch');
+  ok(sandbox.applyActive === true && timers.some(t => t.fn === sandbox.apply), 'watchdog: restarts a stopped apply()');
+  ok(timers.some(t => t.fn === sandbox.fastMASTER), 'watchdog: restarts fastMASTER');
+  ok(sandbox._wRearms === 1, 'watchdog: re-arm counted');
+
+  // 8c: another fresh copy within WATCH_MIN_REARM_MS -> deferred, not re-armed again
+  wSetState(); timers.length = 0; logs.length = 0;
+  sandbox.watchdog();
+  ok(logs.some(m => /re-arm deferred/.test(m)) && sandbox._wRearms === 1 && sandbox.masterDone === true, 'watchdog: re-arm rate-limited');
+
+  // 8d: re-arm cap reached -> watchdog stops (no reschedule)
+  sandbox._wRearms = sandbox.WATCH_MAX_REARMS; sandbox._wLastRearm = 0;
+  wSetState(); timers.length = 0; logs.length = 0;
+  sandbox.watchdog();
+  ok(logs.some(m => /cap .* reached .* watchdog stopped/.test(m)) && !timers.some(t => t.fn === sandbox.watchdog), 'watchdog: stops at re-arm cap');
+
+  // 8e: nothing landed yet -> no scan, just reschedule
+  sandbox._wRearms = 0; sandbox.v3AdvDone = false; sandbox.advwDone = false; sandbox.masterDone = false;
+  sandbox.aDone = false; sandbox.a2Done = false; sandbox.advDone = false; sandbox.bDone = false;
+  wMem(advUnpatched); timers.length = 0; logs.length = 0;
+  sandbox.watchdog();
+  ok(logs.length === 0 && timers.some(t => t.fn === sandbox.watchdog), 'watchdog: idle until the ad-kill has landed');
+
   console.log(fail ? ('\n' + fail + ' FAILED') : '\nALL PASS');
   process.exit(fail ? 1 : 0);
 }
