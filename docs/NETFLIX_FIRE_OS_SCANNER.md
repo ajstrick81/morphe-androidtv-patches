@@ -16,6 +16,20 @@ Short reads are accumulated. Reads spanning a hole can fall back to one page so 
 
 A copied match records bytes observed at read time; it does not guarantee that the live destination will remain valid. The existing patch consumers and their checks are unchanged. The optional household async scanner's live-memory scanning is outside this fix; its match callback now filters out the snapshot buffer, with host regression coverage for inside-buffer and overlapping matches. The combined configuration was not device-tested.
 
+## Why a newer Frida engine doesn't help
+
+It was suggested in [#317](https://github.com/ajstrick81/morphe-androidtv-patches/issues/317#issuecomment-7404776496) that Frida Gadget 17.20.0+ might fix the crash, because [frida-gum `82818ca`](https://github.com/frida/frida-gum/commit/82818caa70cef714b6f53de382de866cbbeaf86b) removed the Android `sigprocmask()` save and restore from the exceptor. That commit first ships in 17.20.0. It does not change the failing instruction. Checked 2026-12-04 by disassembling the gadgets:
+
+| Gadget | `gum_exceptor_scope_perform_longjmp` | First instruction | Device crash PC |
+|---|---|---|---|
+| 17.9.1 (default engine, `libgadget.so`) | `+0x40f630` | `push {r7, lr}`, then `sigprocmask`, then `siglongjmp` | `+0x40f630` |
+| 16.2.1 (legacy engine, `libgadget-16.2.1.so`) | `+0x5d8670` | `push {r7, lr}`, then `sigprocmask`, then `siglongjmp` | `+0x5d8670` |
+| 17.30.2 (official android-arm, SHA-256 `c1106ac44844f3bb7c66388ce53b223d596431cded5c57ec04e6b080806cdad1`) | `+0x4a6824` | `push {r7, lr}`, then `siglongjmp` (via thunk) | not tested |
+
+On ARM, Frida's fault handler resumes `perform_longjmp` on the **faulting thread's own SP**, only aligned to 16 bytes. On the Fire OS 7 Sticks that SP has already run off the 16 KiB signal stack into a read-only page (`fault addr = sp - 8` in the tombstones), so the frame push faults before anything else runs. 17.30.2 removed the `sigprocmask` call but kept the push. Even without it, Android 9's ARM `siglongjmp` in bionic begins with `stmfd sp!, {r0, r1, lr}` before loading the saved SP, so it would fault on the same page.
+
+Any engine whose recovery writes to the faulting stack fails the same way. A real engine-side fix would be upstream: the exceptor would need to move to a known-good stack (such as the SP saved at `setjmp` time) before it calls into `perform_longjmp`. Until that exists, avoiding the fault (this scanner) is the fix, and the default 17.9.1 engine stays as it is for every other device.
+
 ## Tested configuration
 
 | Component | Observed configuration |
