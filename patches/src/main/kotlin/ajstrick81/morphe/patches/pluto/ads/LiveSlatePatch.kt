@@ -3,6 +3,7 @@ package ajstrick81.morphe.patches.pluto.ads
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.bytecodePatch
 import ajstrick81.morphe.patches.pluto.shared.Constants
+import com.android.tools.smali.dexlib2.AccessFlags
 
 @Suppress("unused")
 val liveSlatePatch = bytecodePatch(
@@ -14,8 +15,9 @@ val liveSlatePatch = bytecodePatch(
         "other live ad is blanked and silenced. Detection is driven by Pluto's own ID3 ad-state flow " +
         "(ID3AdsBeaconTracker), which fires only while an ad plays, so it needs no polling and keeps " +
         "working alongside \"Skip ads\". Opt-out: leave it OFF to watch live ads normally; runtime " +
-        "controls are marker files in the app's external files dir — `slate_off` disables it, and " +
-        "`pluto_slate_mode` set to `black` or `mute` picks cover-only or mute-only instead of both. " +
+        "controls are marker files in the app's external files dir — `slate_off` disables it, " +
+        "`pluto_slate_mode` set to `black` or `mute` picks cover-only or mute-only instead of both, " +
+        "and `slate_stream_mute_off` mutes only the player instead of the device's media volume. " +
         "Validated on-device, 5.66.0-leanback.",
 ) {
     compatibleWith(Constants.COMPATIBILITY)
@@ -77,5 +79,22 @@ val liveSlatePatch = bytecodePatch(
             "invoke-static { p1 }, Lajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper;" +
                 "->setAviaPlayer(Ljava/lang/Object;)V",
         )
+
+        // 4) Mute handle, second source (#371) — AviaPlayer.startExoplayer(MediaSource)
+        //    (p0 = the AviaPlayer starting playback). Muting the player captured at the
+        //    controller's <init> logged `muteExo: OK ... after=0.0` while the ad stayed
+        //    audible, so the helper now mutes the ExoPlayer of the AviaPlayer that most
+        //    recently started a stream, read fresh on every ad tick. Same method as Skip
+        //    ads' Hook 6; that hook finds its seekTo by opcode, so either order is fine.
+        //    /range form: startExoplayer's local count is unknown, and a non-range invoke
+        //    of a parameter register above v15 does not assemble (the #272 VerifyError).
+        //    Optional: a miss or a static method leaves only the <init> capture.
+        AviaStartExoplayerFingerprint.methodOrNull
+            ?.takeUnless { AccessFlags.STATIC.isSet(it.accessFlags) }
+            ?.addInstructions(
+                0,
+                "invoke-static/range { p0 .. p0 }, Lajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper;" +
+                    "->onStartExoplayer(Ljava/lang/Object;)V",
+            )
     }
 }

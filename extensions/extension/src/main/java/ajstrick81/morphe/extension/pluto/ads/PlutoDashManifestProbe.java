@@ -9,7 +9,10 @@ import androidx.media3.exoplayer.dash.manifest.Period;
 import androidx.media3.exoplayer.dash.manifest.Representation;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 /**
  * Pluto TV — VOD ad REMOVAL by DASH period surgery.
@@ -47,6 +50,30 @@ import java.util.List;
  * Content clips ({@code …/clip/{id}_{ShowName}_{Episode}/…}) contain neither, DRM or
  * not. Verified: catches all ad spots + both bumpers across Supermarket Sweep (un-DRM'd
  * content) and Workaholics (DRM'd content) with zero content false-positives.
+ *
+ * <p><b>Ad flavours without those tokens (issue #371, ported from v17).</b> Pluto's
+ * stitcher serves both app generations, and on v17 it was found sending ads the two
+ * tokens miss: click-tracked clips ({@code /mp4/v1/…video_NNN.mp4}, tagged
+ * {@code id3(p=clik,…)}; #251), channel bumpers ({@code …/clip/<id>_ptv_…_kids_bumper_…})
+ * and creatives with the {@code _ad} directory after {@code creative}
+ * ({@code p(prd/creative/59_ad/<id>_ad/720p/…)}; #298). Those fixes went into the v17
+ * filter only (see {@code PlutoV17MpdFilter}; PR #319 notes this class "has the same
+ * token gap"). On 5.66 they play in full: the #371 strip logs left ~13 min of ads in a
+ * ~103 min film, and the live mask was catching them. Two rules now apply:
+ * <ul>
+ *   <li><b>Content id.</b> Pluto period ids are {@code <asset id>-<timestamp>}. A content
+ *       period's asset id is the title's own and its URL points at
+ *       {@code /clip/<asset id>_<title>}; ads and bumpers carry their creative's asset id.
+ *       So the title ids are the ones that appear in their own period's
+ *       {@code /clip/<id>_} URL, and a period with any other asset id is an ad. It only
+ *       applies when those ids account for at least half the manifest, and never removes
+ *       a period longer than {@link #MAX_NON_TITLE_AD_MS} on this evidence alone (ads run
+ *       15–120 s; content chunks run minutes). If ids don't have that shape, the rule
+ *       simply finds no title ids and the token rule below decides alone.</li>
+ *   <li><b>Tokens</b> (always): {@code _ad/creative}, {@code creative} as a path segment,
+ *       {@code _bumper}, {@code id3(p=clik}, and their percent-encoded forms.</li>
+ * </ul>
+ * The &lt;40% over-strip guard still backstops the whole strip.
  */
 @SuppressWarnings("unused")
 public final class PlutoDashManifestProbe {
@@ -96,13 +123,7 @@ public final class PlutoDashManifestProbe {
                     List<BaseUrl> baseUrls = rep.baseUrls;
                     if (baseUrls == null) continue;
                     for (BaseUrl base : baseUrls) {
-                        if (base.url == null) continue;
-                        String u = base.url;
-                        // ad spots: "_ad/creative" — the '/' arrives percent-encoded
-                        // (%2F) in the stitched manifest, so match both forms.
-                        if (u.contains("_ad%2Fcreative") || u.contains("_ad/creative")) return true;
-                        // the pDRM ad-bumper animation between pods
-                        if (u.contains("_ad_bumper")) return true;
+                        if (hasAdSignature(base.url)) return true;
                     }
                 }
             }
@@ -111,6 +132,107 @@ public final class PlutoDashManifestProbe {
             // never drop content on a parse we couldn't fully inspect.
         }
         return false;
+    }
+
+    /**
+     * The ad-URL tokens. Case matters for the words, so a show title such as
+     * {@code /clip/<id>_Bumper_Cars} or {@code _Creative_Minds} never matches; only the
+     * percent-encoding hex digits are matched in either case.
+     */
+    static boolean hasAdSignature(String u) {
+        if (u == null) return false;
+        // ad spots: "_ad/creative"; the '/' often arrives percent-encoded.
+        if (u.contains("_ad/creative") || u.contains("_ad%2Fcreative") || u.contains("_ad%2fcreative")) return true;
+        // creatives with the _ad directory after creative: p(prd/creative/59_ad/<id>_ad/…) (#298)
+        if (u.contains("/creative/") || u.contains("%2Fcreative%2F") || u.contains("%2fcreative%2f")) return true;
+        // the ad bumper between pods (_ad_bumper) and channel bumpers (_kids_bumper, #298)
+        if (u.contains("_bumper")) return true;
+        // click-tracked clips: /mp4/v1/…video_NNN.mp4 tagged id3(p=clik,…) (#251).
+        // Content uses /clip/ ("clip", not "clik"), so it can't match.
+        return u.contains("id3(p=clik") || u.contains("id3(p%3Dclik") || u.contains("id3(p%3dclik");
+    }
+
+    /** Longest period the content-id rule may remove without an ad token (#371). */
+    static final long MAX_NON_TITLE_AD_MS = 180_000L;
+
+    /** The asset id before the first '-' of a period id, or null. */
+    static String assetId(Period period) {
+        String id = period.id;
+        if (id == null || id.isEmpty()) return null;
+        int dash = id.indexOf('-');
+        String asset = dash > 0 ? id.substring(0, dash) : id;
+        return asset.isEmpty() ? null : asset;
+    }
+
+    /** True if any BaseUrl of the period contains {@code needle}. */
+    private static boolean anyUrlContains(Period period, String needle) {
+        try {
+            for (AdaptationSet set : period.adaptationSets) {
+                for (Representation rep : set.representations) {
+                    if (rep.baseUrls == null) continue;
+                    for (BaseUrl base : rep.baseUrls) {
+                        if (base.url != null && base.url.contains(needle)) return true;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    /**
+     * The title's own asset ids (#371): ids that appear in their own period's
+     * {@code /clip/<id>_} URL, from periods without an ad token. Empty, so that only the
+     * token rule applies, unless they account for at least half of the manifest's
+     * duration: a title made mostly of periods we can't place is left to the tokens.
+     */
+    static Set<String> titleIds(DashManifest manifest) {
+        Set<String> ids = new HashSet<>();
+        int n = manifest.getPeriodCount();
+        for (int i = 0; i < n; i++) {
+            Period p = manifest.getPeriod(i);
+            String asset = assetId(p);
+            if (asset == null || ids.contains(asset) || isAdPeriod(p)) continue;
+            if (anyUrlContains(p, "/clip/" + asset + "_")
+                    || anyUrlContains(p, "%2Fclip%2F" + asset + "_")
+                    || anyUrlContains(p, "%2fclip%2f" + asset + "_")) {
+                ids.add(asset);
+            }
+        }
+        if (ids.isEmpty()) return ids;
+        long total = 0, title = 0;
+        for (int i = 0; i < n; i++) {
+            long dur = Math.max(0, manifest.getPeriodDurationMs(i));
+            total += dur;
+            Period p = manifest.getPeriod(i);
+            if (ids.contains(assetId(p)) && !isAdPeriod(p)) title += dur;
+        }
+        if (total <= 0 || title * 2 < total) {
+            Log.i(TAG, "content-id rule off: title ids " + ids + " cover " + title + " ms of "
+                    + total + " ms (<50%) -> tokens only");
+            return new HashSet<>();
+        }
+        return ids;
+    }
+
+    /** First BaseUrl of a period without its query string, shortened for the log. */
+    private static String firstUrl(Period period) {
+        try {
+            for (AdaptationSet set : period.adaptationSets) {
+                for (Representation rep : set.representations) {
+                    if (rep.baseUrls == null) continue;
+                    for (BaseUrl base : rep.baseUrls) {
+                        if (base.url == null) continue;
+                        String u = base.url;
+                        int q = u.indexOf('?');
+                        if (q >= 0) u = u.substring(0, q);
+                        return u.length() > 240 ? u.substring(0, 120) + "…" + u.substring(u.length() - 110) : u;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return "-";
     }
 
     /**
@@ -146,15 +268,34 @@ public final class PlutoDashManifestProbe {
             }
 
             int n = manifest.getPeriodCount();
+            // Content-id rule (#371): the title's own asset ids, or empty for tokens only.
+            Set<String> titleIds = titleIds(manifest);
+            String rule = titleIds.isEmpty() ? "tokens" : "content-id " + titleIds;
+            Log.i(TAG, "ad rule: " + rule + ", periods=" + n);
             List<Period> kept = new ArrayList<>();
             // Removed ad periods, keyed by ORIGINAL start, for the resume remap (#147).
             List<long[]> removedSpans = new ArrayList<>(); // {originalStartMs, durationMs}
             long cursor = 0;
             int removed = 0;
+            int byTitleId = 0;
             for (int i = 0; i < n; i++) {
                 Period p = manifest.getPeriod(i);
                 long durMs = manifest.getPeriodDurationMs(i);
-                if (isAdPeriod(p)) {
+                boolean ad = isAdPeriod(p);
+                String verdict = ad ? "AD(token)" : "keep";
+                if (!ad && !titleIds.isEmpty() && !titleIds.contains(assetId(p))) {
+                    if (durMs > 0 && durMs <= MAX_NON_TITLE_AD_MS) {
+                        ad = true;
+                        byTitleId++;
+                        verdict = "AD(not title)";
+                    } else {
+                        verdict = "keep(long, not title)";
+                    }
+                }
+                // One line per period, so a missed ad flavour shows in a user's logcat.
+                Log.d(TAG, String.format(Locale.US, "period %d id=%s start=%dms dur=%dms %s url=%s",
+                        i, p.id, p.startMs, durMs, verdict, firstUrl(p)));
+                if (ad) {
                     removed++;
                     // p.startMs is the ORIGINAL (ad-inclusive) timeline start.
                     removedSpans.add(new long[] { p.startMs, durMs });
@@ -207,8 +348,8 @@ public final class PlutoDashManifestProbe {
             removedAdStartsMs = starts;
             removedAdDursMs = durs;
             lastStrippedDurationMs = cursor;
-            Log.i(TAG, "STRIPPED " + removed + " ad periods, kept " + kept.size()
-                + " content, newDurationMs=" + cursor + " (was " + manifest.durationMs + ")");
+            Log.i(TAG, "STRIPPED " + removed + " ad periods (" + byTitleId + " by content id), kept "
+                + kept.size() + " content, newDurationMs=" + cursor + " (was " + manifest.durationMs + ")");
             return out;
         } catch (Throwable t) {
             Log.e(TAG, "strip failed -> original manifest (playback unaffected): " + t.getMessage());

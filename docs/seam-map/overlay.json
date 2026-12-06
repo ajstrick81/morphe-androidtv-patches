@@ -94,12 +94,14 @@
       "engine": "ssai-manifest",
       "runtime": "Paramount's AVIA player (AviaPlayer.startExoplayer) over media3/ExoPlayer; Pluto stitcher sessions.",
       "delivery": "SSAI via Pluto's stitcher: VOD sessions carry ad breaks; live streams carry ID3 ad beacons.",
-      "seam": "VOD: `StitcherSession.getAdBreaks()` + DASH ad-period strip + beacon/pause/clickable-ad binders. Live: `ID3AdsBeaconTracker.consumeID3` as the break DETECTOR.",
+      "seam": "VOD: `StitcherSession.getAdBreaks()` + DASH ad-period strip (content-id rule + ad URL tokens) + beacon/pause/clickable-ad binders. Live: `ID3AdsBeaconTracker.consumeID3` as the break DETECTOR; the mute reads the ExoPlayer from the AviaPlayer captured at `AviaPlaybackController.<init>` and `AviaPlayer.startExoplayer`.",
       "action": "VOD: remove ad breaks entirely. Live: mask the break (black cover + mute), lifted when the show returns.",
-      "patch_evidence": "`muteStream: OK` + `muteExo: OK` + `showCover` + `live ad break -> mask ON (mode=BOTH)` ~0.1 s after the first beacon; `live ad break -> mask OFF (last ad ended (QUARTILE_END, no next ad))` ~1.2 s after the last ad's QUARTILE_END (6.5 s no-tick fallback remains) (tag MORPHE-PLUTO-SLATE).",
+      "patch_evidence": "`muteStream: OK` + `muteExo: OK` + `showCover` + `live ad break -> mask ON (mode=BOTH)` ~0.1 s after the first beacon; `live ad break -> mask OFF (last ad ended (QUARTILE_END, no next ad))` ~1.2 s after the last ad's QUARTILE_END (6.5 s no-tick fallback remains) (tag MORPHE-PLUTO-SLATE). VOD (tag MORPHE-DASH-MF): `ad rule: content-id [<title id>]`, one `period i … AD(token) | AD(not title) | keep` line per period, then `STRIPPED N ad periods (M by content id), kept K content, newDurationMs=…` (should equal the title's true runtime).",
       "device_signature": "Live (2026-09-24 captures, 5.66.0): the app's OWN verbose log `V/ID3AdsBeaconTracker consumeID3: ID3Tag(creativeId=…, currentIndexSec=N, maximumIndexSec=30|15, typeFlags=[…])` every ~5 s per ad; `START_OF_MEDIA` = ad start, `QUARTILE_END` = ad end, creativeId changes per ad, next ad starts 80–104 ms after the previous QUARTILE_END. A decoder re-init at each splice. NOT a signature: resolution changes — HLS adaptive bitrate switches 720/360 all the time without ads.",
-      "drift": "#144 fixed (positive ad-detect + <40% guard); #147 resume fixed; #152 live mask shipped, mute fixed v1.35.1.",
-      "gaps": []
+      "drift": "#144 fixed (positive ad-detect + <40% guard); #147 resume fixed; #152 live mask shipped, mute fixed v1.35.1. #371: the 5.66 strip kept the ad formats first found on v17 (click-tracked clips, channel bumpers, reordered creative paths) because those fixes went to v17 only; v17's content-id rule and tokens ported to 5.66, and the slate's player mute now reads the ExoPlayer afresh each tick (the cached handle could be stale).",
+      "gaps": [
+        "#371 fixes not yet device-verified on 5.66 (no leanback test device): confirm the 5.66 period ids have the `<asset id>-<timestamp>` shape (`ad rule: content-id`), that the stripped runtime matches the film, and that `muteExo` silences the ad with `slate_stream_mute_off` set."
+      ]
     },
     "espn": {
       "engine": "ssai-manifest",
