@@ -419,11 +419,11 @@ Runtime evidence (tags `MORPHE-MLB-ADBREAK`, `MORPHE-MLB-MANIFEST`; first 12 of 
 | Delivery | Ad metadata is produced and consumed in the app's JavaScript layer. |
 | Code seam | `getAdMetadata` in the JS bundle (wildcard MASTER re-anchor), plus the ad-kill script. |
 | Patch action | Strip ad metadata so no ad is scheduled; household prompt handled separately (opt-in). |
-| Patch evidence | _unknown_ |
+| Patch evidence | `KILL` tag: `PATCH V3-ADV ... verify=OK` and `PATCH V3-MASTER ... verify=OK` per copy of the ad code; after a wake or a released copy, `REARM #n: ...` ending in `ad kill re-applied` or `no unpatched ad code`. |
 | Device signature | _unknown_ |
-| Drift history | Anchor drift on 13.0.1 (re-anchored at getAdMetadata); #166 re-minify drift fixed v1.36.0 (wildcard MASTER) and v1.37.1. Household prompt is a TIMING wall for string patches — needs a load-hook. |
+| Drift history | Anchor drift on 13.0.1 (re-anchored at getAdMetadata); #166 re-minify drift fixed v1.36.0 (wildcard MASTER) and v1.37.1. #370: ads return in a long-lived clone process after the TV wakes (edits verified ~23 h earlier, no restart); REARM re-applies the edits after a wake gap or when the patched bytes vanish. Household prompt is a TIMING wall for string patches — needs a load-hook. |
 
-**Gaps:** Pause-ad slips past PATCH B. · No runtime log line proves the seam fired — add one. · Device signature not captured.
+**Gaps:** Pause-ad slips past PATCH B. · REARM not yet device-verified; a rebuild without device sleep and with the old copy intact is not detected. · Device signature not captured.
 
 <details><summary>Patches and fingerprints (generated)</summary>
 

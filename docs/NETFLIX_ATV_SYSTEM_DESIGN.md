@@ -197,7 +197,7 @@ Prerequisites (both default ON, both required for the clone to run): **Clone Net
 3. **"Did an ad play" is a broken oracle.** Measure the data (`ads:[]` vs `ads:[{…}]`) with a self-stamp (`__adkill`) and a raw-pod counter, not the screen.
 4. **Target the data chokepoint, not a reactive/display accessor.** `getAdBreaks` (records breaks after the fact) and the pause render gate both failed; `getAdMetadata` (builds every break before consumption) is the real one.
 5. **Return a valid empty, never `undefined`.** Half-emptying `getAdMetadata` crashed on teardown. Atomic both-or-neither edits.
-6. **Never re-patch live memory in a loop.** One pre-playback edit. A repeated rewrite corrupts the running bundle.
+6. **Never re-patch live memory in a loop.** One pre-playback edit. A repeated rewrite corrupts the running bundle. (REARM, §9.1, keeps this rule: it writes only where the original bytes are still present, so it edits each fresh copy once and never touches an edited site again.)
 7. **Native transport isn't the convergence point.** Mid-roll hydration is uncompressed; only the JS object layer sees both pre-roll and mid-roll.
 8. **SSAI has many shapes.** Prime Video buries scheduling in a native engine (patched at the `memcpy` boundary); Pluto exposes it as an un-obfuscated DASH parser (patched at `parse()`); Netflix exposes it as signature-locked downloaded JS (patched in-heap after the signature). The layer where the ad timeline becomes readable decides the whole approach.
 
@@ -213,6 +213,18 @@ The response was **rename-tolerant fallbacks** (v1.36.0):
 - A **`<<<DRIFT`** alarm and an **ANCHOR MAP** self-report make the next drift obvious at a glance.
 
 On-device (#166), MASTERw re-anchored and killed the pre-roll with no crash and no DRIFT. Two smaller items surfaced in the same report — an ADVw over-match (benign; MASTER does the kill) and a pause-ad slipping through — and were folded into the hardening. This is the normal cost of a downloaded-JS target, and the reason the strip is built to degrade to a re-anchor rather than a silent miss.
+
+### 9.1 Long-lived processes: re-arm after the TV wakes (#370)
+
+The edits land on one **copy** of the ad code, and the script used to stop scanning at `apply DONE`. On Fire TV the clone keeps running while the TV sleeps, so one process can last a day or more. Issue #370 (Fire TV Stick 4K Max, Fire OS 7, v1.62.4) logged pre-rolls in a process whose `V3-ADV`/`V3-MASTER` edits had verified about 23 hours earlier. The process had not restarted (no new `killads ready`), and the ads played right after the TV woke. A freshly started process was ad-free. #254 (onn 4K Plus) described the same pattern: ads the next day, and a force stop fixes them. The leading explanation is that Netflix rebuilds its JavaScript inside the process when it resumes, so the live ad code is a fresh, unpatched copy. The logs are consistent with that but do not show the rebuild itself.
+
+**REARM** in `killads.js` closes that gap:
+
+- **Triggers.** A 5 s watchdog treats a tick that arrives more than 60 s late by the wall clock as a wake: the process was suspended. Every 15 s it also re-reads the bytes written at the last landing (through the kernel reader on Amazon ARM32, so a freed page returns an error instead of faulting). If those bytes have changed, that copy is gone.
+- **Window.** A trigger clears the ad flags and re-runs only the patch families that had landed (normally V3 and B). Their search tokens no longer match a copy that was already edited, so every hit is unpatched code. After a landing, one more sweep looks for a second unpatched copy, because V3 edits only the first hit. If nothing turns up within 3 minutes, the previous state is restored and the window closes.
+- **Evidence.** Each window logs `REARM #n: <trigger>; patched copy intact x/y; re-checking ...` and ends with either `ad kill re-applied ...` or `no unpatched ad code in 180.0 s; the patched copy is still the live one`. The first outcome confirms the rebuild explanation on a real device. If the second appears and ads still play, the cause is something else.
+- **Cost.** At most one window of launch-like scans per trigger. Between triggers it costs a timestamp check every 5 s and a few small reads every 15 s.
+- **Limits.** If Netflix rebuilds its code without the device sleeping and the old copy's memory stays intact, neither trigger fires. A title started in the first seconds after a wake can still beat the re-arm, just as at launch. The load-hook (§10) would remove both limits.
 
 ---
 
