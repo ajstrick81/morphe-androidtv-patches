@@ -316,7 +316,11 @@ Read more: [system design teardown](docs/PLUTO_TV_ATV_SYSTEM_DESIGN.md)
 <summary><b>📺 BBC iPlayer</b> · Android TV compatibility</summary>
 
 - **Version:** [Android TV 1.0.1 (build 101)](https://www.apkmirror.com/apk/british-broadcasting-corporation/bbc-iplayer-android-tv-2/bbc-iplayer-android-tv-1-0-1-release/bbc-iplayer-android-tv-1-0-1-android-apk-download/), package `bbc.iplayer.android`, Android 12 or later. APKMirror lists this release but doesn't host a download for it yet.
-- **Getting the APK:** use [Morphe Helper](https://github.com/rushiranpise/helper-for-morphe) 7.2.0 or newer. When Morphe Manager needs the original APK, choose **Use a helper app**. Morphe Helper then fetches the Android TV build of 1.0.1 from Google Play.
+- **Getting the APK:** [Morphe Helper](https://github.com/rushiranpise/helper-for-morphe) 7.2.0 or newer fetches the Android TV build of 1.0.1 from Google Play and hands it to Morphe Manager ([#378](https://github.com/ajstrick81/morphe-androidtv-patches/issues/378)).
+  1. Install Morphe Helper from its [releases page](https://github.com/rushiranpise/helper-for-morphe/releases) on the device that runs Morphe Manager, and open it once.
+  2. In Morphe Manager, go to **Settings → Files → APK download helper**, switch on **Morphe Helper** and tap **Trust**. You only do this once.
+  3. Select BBC iPlayer. When Manager asks for the original APK, choose **Yes, help me find it → Use a helper app → Open helper**.
+  4. If Helper comes back empty, check its sources in its settings. Google Play downloads go through its Aurora and Play sources, and Play is off until you turn it on.
 - **Make iPlayer work on more TVs:** optional patch. It lets iPlayer start on TVs without the BBC TV feature and reports a Google TV model in its web player, so iPlayer stops saying the TV is unsupported. The model code is an option (default `X3`, Google TV Streamer). If BBC stops accepting it, try `P1` or `X2`.
 - **Use in the UK.** BBC sign-in, geographic checks and DRM still apply.
 
