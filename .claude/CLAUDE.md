@@ -170,3 +170,13 @@ Learned during the 2026-09 cleanup (PR #191); keep the repo this way.
   registry (`gpr.user`/`gpr.key` or `GITHUB_ACTOR`/`GITHUB_TOKEN`). Without
   one, push the branch and let CI build it (CI runs on every non-`main`
   push and on PRs).
+
+**Guard hooks & repo checks**
+- `.claude/hooks/` holds two `PreToolUse` guards (fetch-exec, commit-secret),
+  both offline and fail-open; see `docs/SECURITY_PRACTICES.md` (Enforcement).
+  A pattern change needs a labelled case in the matching `test_*.py`.
+- Before pushing docs, run `python3 scripts/check_docs.py` (relative links,
+  anchors, Mermaid structure). CI's `Repo checks` job runs it, the hook tests,
+  and a secret scan of the branch.
+- Test fixtures that look like credentials are assembled from fragments at
+  runtime, never written literally.
