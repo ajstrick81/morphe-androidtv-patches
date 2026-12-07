@@ -178,7 +178,10 @@ with the **Archive branches** workflow (dry run, then execute). Each tip was
 confirmed as its tag before the branch was deleted. The eighth,
 `claude/jev-implementation-analysis-kwhty2` (PR #207, closed unmerged: docs
 link checker, guard-hook fixes, commit-secret CI job), was left live for a
-decision.
+decision. On 2026-12-07 its checker, guard hooks, tests and CI job were
+carried onto a fresh branch off `main` (with the dead links it found fixed on
+current `main`); its personal setup notes were left out. It was then archived
+like the others.
 
 The report showed these as "1000+ commits not on main". That was a bug in the
 report (a depth-1 checkout of `main`, so no merge base was found), fixed in the
@@ -192,6 +195,7 @@ same change as this entry. The real counts were 0–4.
 | `fix/pluto-v17-pause-beacons` | `4a88cefc` | 2026-11-01 | Merged #294 |
 | `fix/pluto-v17-skipads-name` | `361f64da` | 2026-11-01 | Merged #281 (the "Skip ads (v17)" rename, #279) |
 | `ci/upload-mpp-artifact` | `c897030e` | 2026-11-01 | Merged #295 |
+| `claude/jev-implementation-analysis-kwhty2` | `977c20d2` | 2026-09-25 | PR #207 (closed). Docs link checker, both guard hooks with tests, and the Repo checks CI job carried into `main` on 2026-12-07 ([#364](https://github.com/ajstrick81/morphe-androidtv-patches/issues/364)); personal setup notes left out |
 | `hbo-remove-ad-periods-51` | `7f50782d` | 2026-10-28 | PR #270 (closed). Superseded by Joker4Life12's revised fork PR #285, which shipped `HBORemoveAdPeriodsPatch` with credit in NOTICE |
 
 **Abandoned or superseded code.** Nothing copied; the tag is the record:
