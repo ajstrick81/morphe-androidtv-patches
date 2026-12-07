@@ -122,7 +122,7 @@ ok(sandbox.masterDone && sandbox.v3AdvDone && sandbox.v3MasterDone && sandbox.bD
 clock += 5000; T.wakeWatch();
 ok(sandbox.sentinels.length === 4, 'four sentinels recorded (V3-ADV, V3-M2, V3-M1, B): ' + sandbox.sentinels.length);
 clock += 15000; mark = since(); T.wakeWatch(); clock += 15000; T.wakeWatch();
-ok(!loggedSince(mark, /^REARM/), 'intact sentinels and a regular tick do not re-arm');
+ok(!loggedSince(mark, /^REARM #/), 'intact sentinels and a regular tick do not re-arm');
 
 // 4. Wake with no fresh copy: the window searches, finds nothing and restores the old state.
 const before = { adv: String(sandbox.v3AdvSite), m1: String(sandbox.v3M1Site), b: String(sandbox.bSite) };
@@ -182,7 +182,72 @@ sandbox.scanMode = saved.mode; sandbox.kernelRead = saved.kr; T.noteSentinels();
 
 // 9. A tick that is late but under the gap threshold is not a wake.
 clock += 5000; T.wakeWatch(); clock += 59000; mark = since(); T.wakeWatch();
-ok(!loggedSince(mark, /^REARM/), 'a 59 s late tick is not treated as a wake');
+ok(!loggedSince(mark, /^REARM #/), 'a 59 s late tick is not treated as a wake');
+
+// 10. Periodic check (from #369): a rebuild while awake that leaves the patched copy in memory.
+// tick(ms): advance the clock with the 5 s watchdog running all along (no wake gap), then run one tick.
+function tick(ms) { clock += ms; sandbox._wdLast = clock - 5000; T.wakeWatch(); }
+const every = sandbox.SCAN_EVERY_MS;
+const copies = () => ranges.map(r => MEM.toString('latin1', r.base.o, r.base.o + REGION)).join('');
+// 10a. Only patched copies in memory: the check logs its heartbeat, writes nothing and opens no window.
+tick(every); sandbox._scanLogT = 0; let snap = copies(); mark = since(); tick(every);
+ok(loggedSince(mark, /^REARM check ok: no unpatched ad code \(check \d+, \d+ ms, every 300\.0 s, periodic re-arms=0\)/),
+  'periodic check: heartbeat logged when only patched copies are in memory');
+ok(copies() === snap && !sandbox.rearmBusy && sandbox.masterDone && sandbox.bDone, 'periodic check: writes nothing, state untouched');
+// 10b. Netflix rebuilds its ad code while awake; the patched copy stays (sentinels intact, no wake gap).
+const c6 = newCopy();
+tick(5000); mark = since(); tick(every);
+ok(loggedSince(mark, /^REARM #5: periodic check: unpatched V3-ADV@0x[0-9a-f]+ \(1\/12\); patched copy intact 4\/4; re-checking V3-ADV\+V3-MASTER\+B/),
+  'periodic check: a fresh copy with the patched copy intact opens REARM #5');
+drain();
+ok(patched(c6) && loggedSince(mark, /^REARM #5: ad kill re-applied/), 'periodic check: the fresh copy is patched');
+// 10c. The interval restarts when a window ends.
+const c7 = newCopy();
+mark = since(); tick(5000); tick(every - 10000);
+ok(!loggedSince(mark, /^REARM/) && untouched(c7), 'periodic check: waits a full interval after a window');
+// 10d. Periodic re-arms are spaced at least 10 min apart.
+mark = since(); tick(10000);
+ok(loggedSince(mark, /^REARM check: unpatched V3-ADV@0x[0-9a-f]+; re-arm deferred \(last periodic one/) && untouched(c7) && !sandbox.rearmBusy,
+  'periodic check: a second re-arm within 10 min is deferred');
+mark = since(); tick(every); drain();
+ok(patched(c7) && loggedSince(mark, /^REARM #6: periodic check: unpatched V3-ADV@0x[0-9a-f]+ \(2\/12\)/), 'periodic check: re-armed at the next check');
+// 10e. At the cap only the periodic check stops; a wake still re-arms.
+sandbox._scanRearms = sandbox.SCAN_REARM_MAX; sandbox._scanRearmT = 0;
+const c8 = newCopy();
+tick(5000); mark = since(); tick(every);
+ok(loggedSince(mark, /^REARM check: unpatched V3-ADV@0x[0-9a-f]+, but the periodic re-arm cap \(12\) is reached; periodic check stopped/)
+  && untouched(c8) && sandbox._scanOff, 'periodic check: stops at the re-arm cap');
+mark = since(); tick(every);
+ok(!loggedSince(mark, /^REARM/), 'periodic check: stays off after the cap');
+clock += 3600e3; mark = since(); T.wakeWatch(); drain();
+ok(patched(c8) && loggedSince(mark, /^REARM #7: wake: /), 'periodic cap: the wake trigger still re-arms');
+// 10f. Amazon ARM32: every 15 min, and every read goes through the kernel reader.
+sandbox._scanOff = false; sandbox._scanRearms = 0; sandbox._scanRearmT = 0;
+const kc = [];
+sandbox.scanMode = 'snapshot';
+sandbox.kernelRead = (dst, src, n) => { kc.push(n); if (src.o < 0x1000 || src.o + n > MEM.length) return -1; MEM.copy(MEM, dst.o, src.o, src.o + n); return n; };
+const c9 = newCopy();
+tick(5000); T.noteSentinels(); mark = since(); tick(every);
+ok(!loggedSince(mark, /^REARM/) && untouched(c9), 'Amazon: no periodic check after 5 min');
+const directReads = [];
+const realRBA = P.prototype.readByteArray;
+P.prototype.readByteArray = function (n) { if (this.o !== sandbox._sentBuf.o) directReads.push(this.o); return realRBA.call(this, n); };
+const kBefore = kc.length; tick(2 * every); P.prototype.readByteArray = realRBA;
+ok(loggedSince(mark, /^REARM #8: periodic check: unpatched V3-ADV@0x[0-9a-f]+ \(1\/12\)/), 'Amazon: the check runs after 15 min and finds the fresh copy');
+ok(kc.length > kBefore && kc.slice(kBefore).some(n => n === 90) && directReads.length === 0, 'Amazon: the check reads only through the kernel reader');
+drain();
+ok(patched(c9), 'Amazon: the fresh copy is patched');
+sandbox.kernelRead = null; T.noteSentinels(); sandbox._scanLast = 0; mark = since(); tick(every);
+ok(loggedSince(mark, /^REARM check off: no fault-free reader on this device/) && sandbox._scanOff, 'Amazon without a kernel reader: periodic check off');
+sandbox.scanMode = saved.mode; sandbox.kernelRead = saved.kr; sandbox._scanOff = false; T.noteSentinels();
+// 10g. A slow scan is not mistaken for a wake.
+const realScan = sandbox.Memory.scanSync;
+sandbox.Memory.scanSync = function (b, n, p) { clock += 30000; return realScan(b, n, p); };
+sandbox._scanLast = 0; const slow0 = clock; tick(every);
+sandbox.Memory.scanSync = realScan;
+const slowMs = clock - slow0 - every;
+mark = since(); clock += 5000; T.wakeWatch();
+ok(slowMs > 60000 && !loggedSince(mark, /^REARM #\d+: wake/), 'a slow periodic scan (' + slowMs / 1000 + ' s) does not count as a wake gap');
 
 console.log(fail ? ('\n' + fail + ' FAILED') : '\nALL PASS');
 process.exit(fail ? 1 : 0);

@@ -1,7 +1,8 @@
 'use strict';
 // Netflix ad-kill (self-contained, single-shot per copy of the ad code) + read-only monitor.
-//  (REARM) #370: the same edits are re-applied when Netflix rebuilds its ad code inside a
-//          long-lived process (resume after the TV slept); see the REARM section.
+//  (REARM) #370/#369: the same edits are re-applied when Netflix rebuilds its ad code inside a
+//          long-lived process (resume after the TV slept, or a periodic check finds a fresh copy);
+//          see the REARM section.
 //  (A)   manifest pre/mid-roll (legacy model): AdsState hydration -> empty metadata.ads=[]
 //  (ADV) dynamic ad-insertion master kill: empty adverts.adBreaks at its single manifest source
 //  (DAI) dynamic ad-insertion belt: applyDaiPrefetch returns content unchanged when ads present
@@ -971,14 +972,18 @@ function apply(){ if(hhYield()||adkDefer()){ setTimeout(apply,500); return; }
 // the live ad code is a fresh, unpatched copy. REARM watches for that cheaply and re-runs what had landed:
 //  - wake: a WAKE_TICK_MS timer that fires > WAKE_GAP_MS late (wall clock) means the process was suspended;
 //  - sentinel: every SENTINEL_MS the bytes written at the last landing are re-read (through the kernel copy
-//    on Amazon ARM32, so a freed page is an error value, not a fault); if they changed, that copy is gone.
+//    on Amazon ARM32, so a freed page is an error value, not a fault); if they changed, that copy is gone;
+//  - periodic (from #369): every SCAN_EVERY_MS a read-only scan looks for an UNPATCHED copy of a family that
+//    landed. It covers a rebuild while the TV is awake that leaves the patched copy in memory, which the two
+//    triggers above can't see (coffey, onn 4K Plus: ads back in a clone process alive ~41 h; #369).
 // A trigger opens a window that clears the ad flags and re-runs only the families that had landed (V3,
 // MASTER/MASTERw, A, A2, ADV/ADVw, DAI, B). Their search tokens no longer match a copy we already edited,
 // so every hit is unpatched code. After a landing, one more sweep looks for a second unpatched copy (V3
 // edits the first hit only). If nothing is found within REARM_WINDOW_MS the previous state is restored:
 // the patched copy is still the live one. Both outcomes are logged (`REARM #n: ...`), so a device log
 // tells the two explanations apart. Cost: at most one window of launch-like scans per trigger; between
-// triggers, a timestamp compare every 5 s and a few small reads every 15 s.
+// triggers, a timestamp compare every 5 s, a few small reads every 15 s, and the periodic scan (~5 s on an
+// onn 4K Plus every 5 min; every 15 min on Amazon, where every scan goes through the slower kernel copy).
 var REARM_ENABLED=true;
 var WAKE_TICK_MS=5000, WAKE_GAP_MS=60000, SENTINEL_MS=15000;
 var REARM_WINDOW_MS=3*60*1000;          // nothing unpatched by then: the patched copy is still the live one
@@ -990,8 +995,8 @@ function secs(ms){ return (ms/1000).toFixed(1)+' s'; }
 // patched page may have been freed, and a direct read fault is what crashes those Sticks (#317).
 function readSite(addr,n){
   if(scanMode==='snapshot'){
-    if(!kernelRead||n>64) return null;
-    if(!_sentBuf) _sentBuf=Memory.alloc(64);
+    if(!kernelRead||n>128) return null;
+    if(!_sentBuf) _sentBuf=Memory.alloc(128);
     var got=-1; try{ got=kernelRead(_sentBuf,addr,n); }catch(e){ return null; }
     if(got!==n) return null;
     addr=_sentBuf;
@@ -1037,21 +1042,22 @@ function famDone(k){ switch(k){
   case 'V3-ADV': return v3AdvDone; case 'V3-MASTER': return v3MasterDone; case 'MASTER': case 'MASTERw': return masterDone;
   case 'A': return aDone; case 'A2': return a2Done; case 'ADV': return advDone; case 'ADVw': return advwDone;
   case 'DAI': return daiDone; case 'B': return bDone; } return true; }
+// Families that have landed in this process: the current flags plus every family an earlier window planned.
+function landedPlan(){ var p=planNow(), k; if(rearmPlan) for(k in rearmPlan) p[k]=p[k]||rearmPlan[k]; return p; }
 function famList(p,landed){ var out=[]; for(var k in p) if(p[k]&&famDone(k)===landed) out.push(k); return out; }
 function rearmEverLanded(){ return !!(rearmPlan||masterDone||aDone||a2Done||advDone||daiDone); }
 function rearm(reason){ if(!REARM_ENABLED) return;
   var now=Date.now();
   if(rearmBusy){ rearmT=now; L('REARM #'+rearmN+': '+reason+' — window restarted'); return; }
   rearmN++;
-  var p=planNow(), k;
-  if(rearmPlan) for(k in rearmPlan) p[k]=p[k]||rearmPlan[k];   // a family once landed stays in the plan
+  var p=landedPlan();   // a family once landed stays in the plan
   rearmPlan=p; rearmSaved=adState();
   var st=sentinelSummary();
   setAdState(AD_CLEAR); rearmBusy=true; rearmT=now; rearmFound=false; rearmChecked=false; _rearmPass=0;
   L('REARM #'+rearmN+': '+reason+'; '+st+'; re-checking '+famList(p,false).join('+')+' for up to '+secs(REARM_WINDOW_MS)+since());
   setTimeout(rearmPass,0);
 }
-function rearmEnd(msg){ rearmBusy=false; L('REARM #'+rearmN+': '+msg+' (passes='+_rearmPass+')'+since()); noteSentinels(); }
+function rearmEnd(msg){ rearmBusy=false; L('REARM #'+rearmN+': '+msg+' (passes='+_rearmPass+')'+since()); noteSentinels(); _scanLast=Date.now(); }
 function rearmPass(){ if(!rearmBusy) return;
   if(hhYield()||adkDefer()){ setTimeout(rearmPass,1000); return; }
   var t0=Date.now(), p=rearmPlan, el=t0-rearmT, rs=null, v3=p['V3-ADV']||p['V3-MASTER']; _rearmPass++;
@@ -1073,7 +1079,48 @@ function rearmPass(){ if(!rearmBusy) return;
   var dur=now-t0, early=el<60000;
   setTimeout(rearmPass, Math.max(early?2000:(rearmFound?60000:20000), dur*(early?2:3)));
 }
-// The watchdog: wake gap first (even mid-window, it restarts the window), then the sentinel reads.
+// Periodic check (from #369). Read-only: a patched site no longer matches its own anchor, so any hit is a fresh,
+// unpatched copy, and the test on it mirrors what that family's patcher checks before writing. A hit opens a
+// REARM window, which does the writing. Covers the families current builds land (V3, B) plus the exact legacy
+// anchors (ADV, MASTER, A2); A, DAI and the wildcard fallbacks are re-checked only by the wake and sentinel
+// triggers. Reads go through readSite, so on Amazon ARM32 they use only the kernel reader (#317). Periodic
+// re-arms are spaced SCAN_REARM_MIN_MS apart and capped at SCAN_REARM_MAX per process; at the cap only this
+// check stops. The wake and sentinel triggers are not capped: each needs a real wake or a changed patched site.
+var SCAN_FIRST_MS=5*60*1000, SCAN_EVERY_MS=5*60*1000, SCAN_EVERY_AMAZON_MS=15*60*1000, SCAN_LOG_MS=30*60*1000;
+var SCAN_REARM_MIN_MS=10*60*1000, SCAN_REARM_MAX=12;
+var _scanLast=0, _scanN=0, _scanLogT=0, _scanRearms=0, _scanRearmT=0, _scanOff=false;
+function scanEvery(){ return scanMode==='snapshot'?SCAN_EVERY_AMAZON_MS:SCAN_EVERY_MS; }
+function freshCopy(p){ var js=jsRanges(), a;
+  function rx(re,back){ return function(x){ var b=back?x.sub(back):x, c=readSite(b,90); return (c&&re.test(c))?b:null; }; }
+  function at(off,want){ return function(x){ return readSite(x.add(off),want.length)===want?x:null; }; }
+  if(p['V3-ADV']&&(a=v3Find(js,V3_ADV_TOKEN,rx(V3_ADV_RE,0)))) return 'V3-ADV@'+a;
+  if(p['V3-MASTER']&&(a=v3Find(js,V3_M2_TOKEN,rx(V3_M2_RE,14)))) return 'V3-M2@'+a;
+  if(p['ADV']&&(a=v3Find(js,pat(ADV_ANCHOR),at(ADV_OFF,ADV_EXP)))) return 'ADV@'+a;
+  if(p['MASTER']&&(a=v3Find(js,pat(M1_ANCHOR),at(M1_OFF,M1_EXP)))) return 'M1@'+a;
+  if(p['A2']&&(a=v3Find(js,pat(A2_ANCHOR),at(A2_OFF,A2_EXP)))) return 'A2@'+a;
+  if(p['B']&&(a=v3Find(js,pat(B_ANCHOR),at(7,B_OLD)))) return 'B@'+a;
+  return null; }
+function periodicCheck(now){
+  if(_scanOff) return;
+  if(now-(_scanLast||KT0)<(_scanLast?scanEvery():SCAN_FIRST_MS)) return;
+  if(hhYield()||adkDefer()) return;   // next tick
+  if(scanMode==='snapshot'&&!kernelRead){ _scanOff=true; L('REARM check off: no fault-free reader on this device (wake and sentinel triggers stay on)'); return; }
+  _scanLast=now; _scanN++;
+  var hit=null; try{ hit=freshCopy(landedPlan()); }catch(e){ L('REARM check ERR '+e); }
+  var t1=Date.now(); _wdLast=t1;   // the scan's own run time is not a wake gap
+  if(!hit){
+    if(_scanN===1||t1-_scanLogT>=SCAN_LOG_MS){ _scanLogT=t1;
+      L('REARM check ok: no unpatched ad code (check '+_scanN+', '+(t1-now)+' ms, every '+secs(scanEvery())+', periodic re-arms='+_scanRearms+')'+since()); }
+    return; }
+  if(_scanRearms>=SCAN_REARM_MAX){ _scanOff=true;
+    L('REARM check: unpatched '+hit+', but the periodic re-arm cap ('+SCAN_REARM_MAX+') is reached; periodic check stopped (wake and sentinel triggers stay on)'); return; }
+  if(_scanRearmT&&t1-_scanRearmT<SCAN_REARM_MIN_MS){
+    L('REARM check: unpatched '+hit+'; re-arm deferred (last periodic one '+secs(t1-_scanRearmT)+' ago)'); return; }
+  _scanRearms++; _scanRearmT=t1;
+  rearm('periodic check: unpatched '+hit+' ('+_scanRearms+'/'+SCAN_REARM_MAX+')');
+}
+// The watchdog: wake gap first (even mid-window, it restarts the window), then the sentinel reads, then the
+// periodic check.
 function wakeWatch(){ var now=Date.now(), gap=_wdLast?now-_wdLast:0; _wdLast=now;
   setTimeout(wakeWatch,WAKE_TICK_MS);
   if(!rearmEverLanded()) return;
@@ -1081,7 +1128,8 @@ function wakeWatch(){ var now=Date.now(), gap=_wdLast?now-_wdLast:0; _wdLast=now
   if(rearmBusy) return;
   if(sentinelKey()!==_sentKey){ noteSentinels(); _sentLast=now; return; }
   if(sentinels.length&&now-_sentLast>=SENTINEL_MS){ _sentLast=now;
-    var bad=badSentinels(); if(bad.length) rearm('patched '+bad.join('+')+' no longer in memory'); }
+    var bad=badSentinels(); if(bad.length){ rearm('patched '+bad.join('+')+' no longer in memory'); return; } }
+  periodicCheck(now);
 }
 
 // ---------- monitor (read-only) ----------
@@ -1121,7 +1169,7 @@ L('fastMASTER armed (getAdMetadata early race-win scanner — beat first-title p
 setTimeout(fastMASTER,200);
 L('dumpMASTER armed (recon: dump getAdMetadata body if both exact+wildcard MASTER miss — #166)');
 setTimeout(dumpMASTER,2000);
-if(REARM_ENABLED){ L('wakeWatch armed (#370: re-apply the ad kill if Netflix rebuilds its ad code after sleep)'); setTimeout(wakeWatch,WAKE_TICK_MS); }
+if(REARM_ENABLED){ L('wakeWatch armed (#370: re-apply the ad kill if Netflix rebuilds its ad code after sleep; periodic check every 5 min, 15 min on Amazon, #369)'); setTimeout(wakeWatch,WAKE_TICK_MS); }
 if(HH_ENABLED){ L('fastHH armed (household prompt suppression, early race-win scanner)'); setTimeout(fastHH,200);
 }
 if(CLCS_PROBE_ENABLED){ L('clcsProbe armed (DEV recon: locate runtime CLCS interstitial consumer — Nikflix seam)'); setTimeout(clcsProbe,200); }
