@@ -559,9 +559,9 @@ Runtime evidence (tags `MORPHE-DASH-MF`, `MORPHE-PLUTO-SLATE`, `MORPHE-PLUTO-MPD
 - E `strip failed -> original manifest (playback unaffected): ` — PlutoDashManifestProbe.java:355
 - I `resume remap (#147): original=` — PlutoDashManifestProbe.java:428
 - E `resume remap failed -> original position (resume unaffected): ` — PlutoDashManifestProbe.java:432
-- D `setAviaPlayer(…)` — PlutoLiveSlateHelper.kt:109
-- I `player started: …@…` — PlutoLiveSlateHelper.kt:120
-- D `registerActivity(…)` — PlutoLiveSlateHelper.kt:132
+- D `setAviaPlayer(…)` — PlutoLiveSlateHelper.kt:110
+- I `player started: …@…` — PlutoLiveSlateHelper.kt:121
+- D `registerActivity(…)` — PlutoLiveSlateHelper.kt:133
 
 </details>
 

@@ -2970,115 +2970,115 @@
             "level": "D",
             "text": "setAviaPlayer(…)",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 109
+            "line": 110
           },
           {
             "level": "I",
             "text": "player started: …@…",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 120
+            "line": 121
           },
           {
             "level": "D",
             "text": "registerActivity(…)",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 132
+            "line": 133
           },
           {
             "level": "D",
             "text": "live ad break -> mask ON (mode=…)",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 195
+            "line": 196
           },
           {
             "level": "D",
             "text": "live ad break -> mask OFF (…)",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 207
+            "line": 208
           },
           {
             "level": "W",
             "text": "showCover: no content root — fragment activity unavailable",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 213
+            "line": 214
           },
           {
             "level": "I",
             "text": "showCover: cover added to … childCount=…",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 231
+            "line": 232
           },
           {
             "level": "I",
             "text": "muteExo: OK exo=…@… saved=… after=…",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 271
+            "line": 272
           },
           {
             "level": "W",
             "text": "muteExo failed on …: …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 274
+            "line": 275
           },
           {
             "level": "W",
             "text": "unmuteExo failed: …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 284
+            "line": 285
           },
           {
             "level": "I",
             "text": "muteStream: OK saved=… now=…",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 301
+            "line": 302
           },
           {
             "level": "W",
             "text": "muteStream failed: …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 303
+            "line": 304
           },
           {
             "level": "I",
             "text": "unmuteStream: restored=…",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 313
+            "line": 314
           },
           {
             "level": "W",
             "text": "unmuteStream failed: …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 315
+            "line": 316
           },
           {
             "level": "W",
             "text": "audioManager unavailable: …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 327
+            "line": 328
           },
           {
             "level": "W",
             "text": "muteExo: no AviaPlayer captured (init/start hooks never fired?)",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 336
+            "line": 337
           },
           {
             "level": "W",
             "text": "muteExo: no public `player` field on …: …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 346
+            "line": 347
           },
           {
             "level": "W",
             "text": "muteExo: declaredFields = …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 349
+            "line": 350
           },
           {
             "level": "W",
             "text": "contentRoot failed: …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 364
+            "line": 365
           },
           {
             "level": "W",
