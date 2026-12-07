@@ -1,10 +1,15 @@
-// Attribution: verbatim copy of the ad-strip script in
+// The script the receiver hook evaluates, kept here as readable reference. The copy that is
+// actually built and run is the sSCRIPT string in smali/ajstrick81/morphe/receiver/yttv/TvShim$Task.smali;
+// this file is byte-for-byte the same text. If you change one, change the other.
+//
+// Source: the ad-strip script in
 // extensions/extension/src/main/java/ajstrick81/morphe/extension/youtubetv/scripts/TvScriptsPayload.java
-// (upstream ajstrick81/morphe-androidtv-patches @ 965478a, current main ae97f06bcfb9), with the
-// trailing title probe ("hook:OK") appended for the receiver-side hook in this directory.
+// (ajstrick81/morphe-androidtv-patches @ 965478a), with two receiver-only additions:
+//   1. report() also calls console.log('AMSShim: ' + message), so `adb logcat AMSShim:V` shows it.
+//   2. A trailing probe that returns "hook:OK" (or "hook:pending host=...") to the
+//      evaluateJavaScript callback, which TvShim$Cb uses for the adaptive cadence.
 // Kept locally on purpose so the toolkit is self-contained; re-diff against the upstream file
-// after receiver upgrades to catch InnerTube/server-side drift. Ported from farotv-patches
-// ads.js/runtime.js (GPLv3), itself based on DylanDuff/utv-runtime (MIT).
+// after receiver upgrades to catch InnerTube/server-side drift.
 // Strip YouTube TV ads at the JSON.parse boundary: every InnerTube response is parsed here
 // before the player/feed code reads it, so deleting the ad schedule and the sponsored feed
 // items takes effect without touching playback. Ported from farotv-patches ads.js/runtime.js
@@ -73,7 +78,7 @@
 
     // Cobalt drops evaluateJavaScript's return value, so the only observable
     // channel back to Java is the page title: titleWasSet is patched to log it.
-    function report(message) {
+    function report(message) { console.log('AMSShim: ' + message);
         document.title = 'tvp:' + message;
     }
 
@@ -95,5 +100,4 @@
     };
 
     report('ads: hook installed');
-})();
-
+})();;(function(){ if (window.__ytvAds) return "hook:OK"; return "hook:pending host=" + location.hostname; })();
