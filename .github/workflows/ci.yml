@@ -57,6 +57,9 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Pluto VOD strip host test
+        run: bash testing/pluto/run_strip_test.sh
+
       - name: Cache Gradle
         uses: burrunan/gradle-cache-action@v3
         with:

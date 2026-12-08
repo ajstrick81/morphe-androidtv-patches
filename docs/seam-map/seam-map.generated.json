@@ -2698,6 +2698,7 @@
           "hasCustomMatcher": false,
           "note": "--------------------------------------------------------------------------- Hook 6 — AviaPlayer.startExoplayer(MediaSource) — the RESUME-SEEK seam (issue #147). Pluto plays through Paramount's Avia SDK on top of media3/ExoPlayer (both un-obfuscated in this build). When the media is loaded, startExoplayer reads the resume bookmark off the media asset (getStartPosition(), in the ORIGINAL ad-inclusive timeline) and applies it with a single Landroidx/media3/common/Player;->seekTo(J)V call — the ONLY seekTo(J) in this method. Because Hook 5 shortened the content timeline, a bookmark past the new (shorter) duration makes ExoPlayer seek past the end -> STATE_ENDED -> Pluto autoplay-advances to the next episode (the one-off skip in #147). The parsed timeline is already live here, so the player's current (stripped) duration is readable. Hook 6 routes the start position through PlutoDashManifestProbe.mapResumePosition(player, pos) just before that seekTo, re-mapping an original-timeline bookmark into stripped-timeline coordinates. Confirmed present in 5.66.0-leanback: com/paramount/android/avia/player/player/core/AviaPlayer; ->startExoplayer(Landroidx/media3/exoplayer/source/MediaSource;)V",
           "usedBy": [
+            "Mask live ad breaks (black screen + mute)",
             "Skip ads"
           ]
         },
@@ -2789,9 +2790,9 @@
           "id": "liveSlatePatch",
           "kind": "bytecodePatch",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/pluto/ads/LiveSlatePatch.kt",
-          "line": 8,
+          "line": 9,
           "name": "Mask live ad breaks (black screen + mute)",
-          "description": "Masks Pluto TV LIVE/linear commercial breaks, which are real broadcast time stitched into the live feed and cannot be removed (unlike VOD ads, which \\\"Skip ads\\\" deletes outright). During a live break it covers the player with a black screen and mutes the audio, then restores both the instant the show returns — so gambling, drinking, or any other live ad is blanked and silenced. Detection is driven by Pluto's own ID3 ad-state flow (ID3AdsBeaconTracker), which fires only while an ad plays, so it needs no polling and keeps working alongside \\\"Skip ads\\\". Opt-out: leave it OFF to watch live ads normally; runtime controls are marker files in the app's external files dir — `slate_off` disables it, and `pluto_slate_mode` set to `black` or `mute` picks cover-only or mute-only instead of both. Validated on-device, 5.66.0-leanback.",
+          "description": "Masks Pluto TV LIVE/linear commercial breaks, which are real broadcast time stitched into the live feed and cannot be removed (unlike VOD ads, which \\\"Skip ads\\\" deletes outright). During a live break it covers the player with a black screen and mutes the audio, then restores both the instant the show returns — so gambling, drinking, or any other live ad is blanked and silenced. Detection is driven by Pluto's own ID3 ad-state flow (ID3AdsBeaconTracker), which fires only while an ad plays, so it needs no polling and keeps working alongside \\\"Skip ads\\\". Opt-out: leave it OFF to watch live ads normally; runtime controls are marker files in the app's external files dir — `slate_off` disables it, `pluto_slate_mode` set to `black` or `mute` picks cover-only or mute-only instead of both, and `slate_stream_mute_off` mutes only the player instead of the device's media volume. Validated on-device, 5.66.0-leanback.",
           "uses": [
             {
               "fingerprint": "Id3ConsumeFingerprint"
@@ -2810,6 +2811,11 @@
               "fingerprint": "AviaControllerInitFingerprint",
               "call": "addInstructions",
               "smali": "invoke-static { p1 }, Lajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper;"
+            },
+            {
+              "fingerprint": "AviaStartExoplayerFingerprint",
+              "call": "addInstructions",
+              "smali": "invoke-static/range { p0 .. p0 }, Lajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper;"
             }
           ]
         },
@@ -2908,159 +2914,171 @@
         "messages": [
           {
             "level": "I",
+            "text": "content-id rule off: title ids ",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoDashManifestProbe.java",
+            "line": 211
+          },
+          {
+            "level": "I",
             "text": "dynamic (live) manifest -> untouched, periods=",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoDashManifestProbe.java",
-            "line": 144
+            "line": 266
+          },
+          {
+            "level": "I",
+            "text": "ad rule: ",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoDashManifestProbe.java",
+            "line": 274
           },
           {
             "level": "W",
             "text": "no content periods kept (of ",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoDashManifestProbe.java",
-            "line": 170
+            "line": 311
           },
           {
             "level": "W",
             "text": "GUARD tripped: kept ",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoDashManifestProbe.java",
-            "line": 180
+            "line": 321
           },
           {
             "level": "I",
             "text": "STRIPPED ",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoDashManifestProbe.java",
-            "line": 210
+            "line": 351
           },
           {
             "level": "E",
             "text": "strip failed -> original manifest (playback unaffected): ",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoDashManifestProbe.java",
-            "line": 214
+            "line": 355
           },
           {
             "level": "I",
             "text": "resume remap (#147): original=",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoDashManifestProbe.java",
-            "line": 287
+            "line": 428
           },
           {
             "level": "E",
             "text": "resume remap failed -> original position (resume unaffected): ",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoDashManifestProbe.java",
-            "line": 291
+            "line": 432
           },
           {
             "level": "D",
             "text": "setAviaPlayer(…)",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 97
+            "line": 110
+          },
+          {
+            "level": "I",
+            "text": "player started: …@…",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
+            "line": 121
           },
           {
             "level": "D",
             "text": "registerActivity(…)",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 108
+            "line": 133
           },
           {
             "level": "D",
             "text": "live ad break -> mask ON (mode=…)",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 171
+            "line": 196
           },
           {
             "level": "D",
             "text": "live ad break -> mask OFF (…)",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 183
+            "line": 208
           },
           {
             "level": "W",
             "text": "showCover: no content root — fragment activity unavailable",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 189
+            "line": 214
           },
           {
             "level": "I",
             "text": "showCover: cover added to … childCount=…",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 207
-          },
-          {
-            "level": "W",
-            "text": "muteExo: no ExoPlayer resolved (aviaPlayer=…)",
-            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 235
+            "line": 232
           },
           {
             "level": "I",
-            "text": "muteExo: OK exo=… saved=… after=…",
+            "text": "muteExo: OK exo=…@… saved=… after=…",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 246
+            "line": 272
           },
           {
             "level": "W",
             "text": "muteExo failed on …: …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 248
+            "line": 275
           },
           {
             "level": "W",
             "text": "unmuteExo failed: …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 260
+            "line": 285
           },
           {
             "level": "I",
             "text": "muteStream: OK saved=… now=…",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 276
+            "line": 302
           },
           {
             "level": "W",
             "text": "muteStream failed: …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 278
+            "line": 304
           },
           {
             "level": "I",
             "text": "unmuteStream: restored=…",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 288
+            "line": 314
           },
           {
             "level": "W",
             "text": "unmuteStream failed: …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 290
+            "line": 316
           },
           {
             "level": "W",
             "text": "audioManager unavailable: …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 302
+            "line": 328
           },
           {
             "level": "W",
-            "text": "resolveExo: aviaPlayer is null (init hook never fired?)",
+            "text": "muteExo: no AviaPlayer captured (init/start hooks never fired?)",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 311
+            "line": 337
           },
           {
             "level": "W",
-            "text": "resolveExo: no public `player` field on …: …",
+            "text": "muteExo: no public `player` field on …: …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 320
+            "line": 347
           },
           {
             "level": "W",
-            "text": "resolveExo: declaredFields = …",
+            "text": "muteExo: declaredFields = …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 323
+            "line": 350
           },
           {
             "level": "W",
             "text": "contentRoot failed: …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper.kt",
-            "line": 336
+            "line": 365
           },
           {
             "level": "W",
@@ -3093,7 +3111,7 @@
         "patches": 6,
         "fingerprints": 11,
         "unusedFingerprints": [],
-        "runtimeMessages": 29
+        "runtimeMessages": 31
       }
     },
     "primevideo": {

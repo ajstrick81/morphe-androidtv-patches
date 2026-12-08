@@ -6,6 +6,8 @@
 >
 > This is a companion to the working ad-suppression patch in [morphe-androidtv-patches](https://github.com/ajstrick81/morphe-androidtv-patches). It documents *why* the patch works, and, just as usefully, the confident-looking approaches that **failed** before the real one landed.
 
+> **Revision 3, 2026-12-06 (#371).** The 5.66 strip now also catches the ad formats first found on v17 (click-tracked clips, channel bumpers, reordered creative paths), using v17's content-id rule plus the extra URL tokens (§5.1). The live mask's player mute now reads the ExoPlayer afresh on every ad tick, and the stream-level mute can be switched off (§5.4). Neither change has been verified on a 5.66 device yet.
+
 > **Revision 2, 2026-09-23.** Applies to Pluto TV `5.66.0-leanback` with patches **v1.37.4**. Since the first edition (July 31, 2026), this revision:
 > - **Corrects §5.1.** "Content is DRM'd, ads aren't" turned out to be wrong. Some shows serve un-DRM'd content, and one ad bumper *is* DRM'd. Ads are now detected positively by their creative URL (§5.1, issue #144).
 > - **Corrects lesson 3.** `_ad/creative` is not a weak signal. Most ad URLs carry it **percent-encoded** (`_ad%2Fcreative`) (§5.1, §8).
@@ -137,12 +139,19 @@ For "Angels & Demons" that was **14 content periods summing to exactly 2:18:41**
 
 Verified on-device: *Supermarket Sweep* went from 29:42 to 22:02 with no ads and no skip; *Workaholics* (DRM'd content) was also clean, now with the DRM'd bumper correctly removed.
 
+**Ad formats without those markers (#371).** Pluto's stitcher serves both app generations, and v17 work found ads that carry neither marker: short click-tracked clips (`/mp4/v1/…video_NNN.mp4`, tagged `id3(p=clik,…)`, #251), 5-second channel bumpers (`…/clip/<id>_ptv_…_kids_bumper_…`, #298) and creatives with the `_ad` directory after `creative` (`p(prd/creative/59_ad/<id>_ad/…)`, #298). Those fixes went into the v17 filter only; PR #319 noted that this class "has the same token gap". On 5.66 they played in full: in #371 the strip left about 13 minutes of ads in *Star Trek: Insurrection* (116 min after the strip, against a 103 min film) and kept 45 "content" periods where a clean film keeps about 14. The live mask was catching them, which is why they showed up as masked breaks in VOD. The strip now applies two rules:
+
+* **Content id** (ported from v17's `PlutoV17MpdFilter`). Pluto period ids are `<asset id>-<timestamp>`. A content period's asset id is the title's own, and its URL points at `/clip/<asset id>_<title>`; ads and bumpers carry their creative's asset id. The title ids are those that appear in their own period's `/clip/<id>_` URL, and a period with any other asset id is an ad. Two limits keep this from repeating #144: the rule only runs when the title ids cover at least half the manifest, and it never removes a period longer than 180 seconds on this evidence alone (ads run 15–120 s; content chunks run minutes). If 5.66 ids don't have this shape, the rule finds no title ids and the tokens decide alone, as before.
+* **Tokens** (always): `_ad/creative`, `creative` as a whole path segment, `_bumper`, `id3(p=clik`, and their percent-encoded forms. The words are matched case-sensitively, so a title such as `_Bumper_Cars` or `_Creative_Minds` is not an ad.
+
+The strip logs one line per period (verdict, start, duration, URL without its query string), so a format neither rule knows shows up in a user's logcat. `testing/pluto/run_strip_test.sh` runs the strip against every format above on the host, and CI runs it on each push. It also replays a real 79-period 5.66 manifest logged on a SHIELD (`testing/pluto/fixtures/scrooged-371.txt`, #371) and checks that every verdict and the totals match what the device logged.
+
 ### 5.2 The rewrite and its safety rails
 
 For each parsed manifest:
 
 1. **Live manifests are passed through untouched.** Linear channels use *dynamic* DASH (`manifest.dynamic == true`), a continuously re-issued manifest with a moving live edge and a wall-clock timeline. The first build stripped those too; re-basing a live timeline corrupted it, so channels looped and rebuffered on the same few seconds (reported on an Nvidia Shield). The strip now only runs on static (VOD) manifests (#89). Live is handled separately (§5.4).
-2. Walk the periods; drop the ad periods (§5.1); keep the rest.
+2. Walk the periods; drop the ad periods (§5.1, both rules); keep the rest.
 3. **Re-base** each kept period's `startMs` to run immediately after the previous one (`cursor += getPeriodDurationMs(i)`). This closes the gaps the removed ad periods leave; a gap would strand media3 on a missing period (the "ghost period" lesson carried over from Prime Video). Each period's segment timeline is period-relative, so re-basing `startMs` keeps its segments addressable.
 4. **Over-strip guard.** If the result would keep less than **40%** of the original duration, the manifest passes through unchanged. Real titles keep about 70% or more; anything lower means the stitching changed, and it's safer to show ads than to lose the show.
 5. Rebuild the `DashManifest` (`new DashManifest(...)`, `new Period(...)`) with the surviving periods and the shorter total duration.
@@ -154,6 +163,8 @@ STRIPPED 57 ad periods, kept 14 content, newDurationMs=8321564 (was 10137247)
 ```
 
 `8321564 ms = 2:18:41`. On screen, the runtime dropped to 2:18:41, the mid-rolls were gone, and content played cleanly across every former ad seam.
+
+Since #371 the line also counts the periods only the content-id rule removed, `STRIPPED N ad periods (M by content id), kept K content, …`, and is preceded by `ad rule: content-id [<title id>]` (or `ad rule: tokens`) and one `period i … AD(token) | AD(not title) | keep | keep(long, not title)` line per period.
 
 ### 5.3 Resume bookmarks in a shorter timeline (#147)
 
@@ -168,8 +179,9 @@ Live ads are real broadcast wall-clock time: the ad *is* the stream at that mome
 * **Detector:** Pluto's own ID3 ad-state flow. `ID3AdsBeaconTracker.consumeID3(ID3Tag)` fires **only while an ad is on screen** and stays silent during the show, so each call is an "ad tick". The first tick shows the mask; every tick re-arms a 6.5-second hide timer; the mask lifts when the ticks stop. It is event-driven, with no polling. It still works with `Skip ads` applied, because that patch neuters a different class (`BeaconTracker.fire`).
 * **Where the mask lives:** `LeanbackMainHostActivity`, the stable single-activity host that covers the player for the whole session. The first attempt used the live-controls fragment, whose view is destroyed when the controls auto-hide, so the mask vanished mid-break.
 * **Mute, twice.** Muting the content ExoPlayer (captured at `AviaPlaybackController.<init>`) wasn't enough. On some channels the ad audio comes from a *different* pipeline, so the screen went black but the ad was still audible. The fix adds a **stream-level** mute (`AudioManager.STREAM_MUSIC`) that silences whatever produces the sound. The exact volume is saved and restored, and a 15-minute failsafe plus teardown on activity destroy means a missed unmute can't leave the device muted.
+* **The player mute, revisited (#371).** With the stream mute removed in a local build, the reporter's log showed `muteExo: OK … after=0.0` while the ad played at full volume, on VOD and on live channels. On live the ad is part of the same stream as the show, so a mute on the right player should silence it. The likelier cause is a stale handle: the helper cached the ExoPlayer the first time it muted and only cleared it when a new controller was built, so after the player was rebuilt it kept muting a released instance (which still reports `after=0.0`). The helper now reads `AviaPlayer.player` on every ad tick, mutes any new instance it finds mid-break, and restores each on lift. It also takes the AviaPlayer from `AviaPlayer.startExoplayer`, the one that actually starts the stream. Each mute logs the instance (`exo=…ExoPlayerImpl@<id>`), so a log shows whether it changed. Not yet confirmed on a device.
 
-Runtime switches (marker files in the app's external files directory): `slate_off` disables the mask; `pluto_slate_mode` = `black` or `mute` selects cover-only or mute-only.
+Runtime switches (marker files in the app's external files directory): `slate_off` disables the mask; `pluto_slate_mode` = `black` or `mute` selects cover-only or mute-only; `slate_stream_mute_off` skips the stream-level mute and relies on the player mute alone (#371). The stream mute holds the device's media volume at 0 for the break, so volume keys seem dead and a box left mid-break stays muted until the mask lifts.
 
 ---
 
@@ -207,6 +219,7 @@ Hooks 1–4 remove the ad *experience*; hooks 5–6 remove the ad *frames* and k
 | `ID3AdsBeaconTracker.consumeID3(ID3Tag)` | the detector ("ad tick") |
 | `LeanbackMainHostActivity.onCreate` / `onDestroy` | register/unregister the host the mask is drawn in |
 | `AviaPlaybackController.<init>` | capture the player for the ExoPlayer mute leg |
+| `AviaPlayer.startExoplayer(MediaSource)` | capture the player that actually starts the stream (#371); the ExoPlayer is read from it on every tick |
 
 ---
 
@@ -217,9 +230,10 @@ Hooks 1–4 remove the ad *experience*; hooks 5–6 remove the ad *frames* and k
 3. **Detect the thing you remove, and keep everything you don't recognize.** The first classifier inferred ads from an absence ("not DRM'd"), which breaks the moment content is un-DRM'd. The fix detects ads by a positive marker (`_ad/creative`, `_ad_bumper`), and an unknown period defaults to content.
 4. **Check URL encoding before calling a marker weak.** `_ad/creative` looked like it tagged only ~10% of ads. Most carried it as `_ad%2Fcreative`. The signal was fine; the string match was naive.
 5. **Removing periods requires closing the gap,** and **shortening the timeline breaks anything stored in the old one.** Re-base `startMs` so media3 doesn't stall on a hole, then remap resume bookmarks from the ad-inclusive timeline into the stripped one, or they seek past the end.
-6. **Live is a different problem: mask it, don't remove it.** On live, the ad is the broadcast. The honest ceiling is to hide and silence it, and to mute at the *stream* level, because the ad's audio may not come from the player you hooked.
+6. **Live is a different problem: mask it, don't remove it.** On live, the ad is the broadcast. The honest ceiling is to hide and silence it, and to mute at the *stream* level, because the ad's audio may not come from the player you hooked. #371 adds a second reason a player mute can miss: the handle you hooked may be stale. Read the player afresh each time rather than caching it.
 7. **media3 being un-obfuscated is the whole game.** The identical approach fails the moment a build minifies `androidx.media3.exoplayer.dash.manifest.*`; then you're back to fingerprinting renamed classes.
 8. **SSAI is not one problem.** Prime Video builds its ad timeline inside a sealed native JS engine, so its patch works in-process at the native `memcpy` boundary ([Prime Video teardown](https://github.com/ajstrick81/morphe-androidtv-patches/blob/main/docs/PRIME_VIDEO_ATV_SYSTEM_DESIGN.md)). Pluto exposes its ad timeline twice: a Java ad-break model *and* an un-obfuscated DASH parser. Where the ad timeline is parsed decides which layer you fight on.
+9. **A fix made for one app generation can be owed to the other.** The v17 strip learned three new ad formats from Pluto's stitcher in October and November; the 5.66 strip, fed by the same stitcher, didn't get them until #371. When two generations share a backend, port classifier changes to both, or note which one still lacks them.
 
 ---
 
@@ -227,7 +241,7 @@ Hooks 1–4 remove the ad *experience*; hooks 5–6 remove the ad *frames* and k
 
 * **The metadata layer:** an AdGuard Premium filtering-log export shows the suppression rule `||pluto.tv/*/session.json$jsonprune=$.adBreaks.*`, proof that the ad-break schedule is a discrete, prunable array.
 * **The video layer:** hook `DashManifestParser.parse`'s return and log `manifest.getPeriodCount()` plus each `Period`'s first `Representation.baseUrls[0].url`. You'll see the content clip periods and the `_ad%2Fcreative` / `_ad/creative` / `_ad_bumper` ad periods interleaved, with durations summing to the on-screen runtime.
-* **The shipped strip:** `adb logcat -s MORPHE-DASH-MF` shows `STRIPPED N ad periods, kept M content, newDurationMs=…` (the new duration should equal the title's true runtime), `dynamic (live) manifest -> untouched` on live channels, and `resume remap (#147): …` when a bookmark is remapped.
+* **The shipped strip:** `adb logcat -s MORPHE-DASH-MF` shows `ad rule: …`, one `period i …` line per period with its verdict, then `STRIPPED N ad periods (M by content id), kept K content, newDurationMs=…` (the new duration should equal the title's true runtime), `dynamic (live) manifest -> untouched` on live channels, and `resume remap (#147): …` when a bookmark is remapped.
 * **The live mask:** `adb logcat -s MORPHE-PLUTO-SLATE` shows the mask engaging on ad ticks, both mute legs, and the exact volume restore.
 
 ---

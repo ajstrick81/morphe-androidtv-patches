@@ -97,7 +97,10 @@ instant the show returns.
 - Runtime controls are marker files in the app's external files dir
   (`Android/data/tv.pluto.android/files/`): create **`slate_off`** to disable it
   on-device without re-patching, or **`pluto_slate_mode`** containing `black`
-  (cover only) or `mute` (mute only) instead of the default both.
+  (cover only) or `mute` (mute only) instead of the default both. Create
+  **`slate_stream_mute_off`** to mute only Pluto's player rather than the device's
+  media volume, which otherwise stays at 0 (volume keys seem dead) until the break
+  ends (#371).
 
 ---
 

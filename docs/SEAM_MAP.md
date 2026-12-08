@@ -35,7 +35,7 @@ How each app delivers ads, where our patches cut in, and what proves it worked. 
 | [netflix](#netflix) | Proprietary native / JS ad engine | 13.0.1 build 25028, 13.2.1 build 27207, 13.2.2 build 27250 | 7 | 2 | **no** | **no** |
 | [paramount](#paramount) | Google IMA / DAI client SDK | 17.3.0, 16.19.0, 16.17.0, 16.12.0, 16.8.0 | 1 | 3 | **no** | **no** |
 | [peacock](#peacock) | Server-side stitching (SSAI) via manifest | 7.8.100, 7.10.102 | 3 | 10 | yes (6 lines) | **no** |
-| [pluto](#pluto) | Server-side stitching (SSAI) via manifest | 5.66.0-leanback, 17.3.0 | 6 | 11 | yes (29 lines) | yes |
+| [pluto](#pluto) | Server-side stitching (SSAI) via manifest | 5.66.0-leanback, 17.3.0 | 6 | 11 | yes (31 lines) | yes |
 | [primevideo](#primevideo) | Proprietary native / JS ad engine | 6.23.23+v15.5.0.70-armv7a, 6.24.7+v16.0.0.332-allAbis, 6.24.13+v16.0.1.93-allAbis | 7 | 5 | yes (66 lines) | yes |
 | [raiplay](#raiplay) | ? | 5.0.1, 5.0.0 | 3 | 3 | **no** | **no** |
 | [rte](#rte) | Google IMA / DAI client SDK | 3.160.3 | 1 | 3 | **no** | **no** |
@@ -519,11 +519,13 @@ Runtime evidence (tags `MORPHE-PCK-WV`; first 12 of 6):
 |---|---|
 | Runtime | Paramount's AVIA player (AviaPlayer.startExoplayer) over media3/ExoPlayer; Pluto stitcher sessions. |
 | Delivery | SSAI via Pluto's stitcher: VOD sessions carry ad breaks; live streams carry ID3 ad beacons. |
-| Code seam | VOD: `StitcherSession.getAdBreaks()` + DASH ad-period strip + beacon/pause/clickable-ad binders. Live: `ID3AdsBeaconTracker.consumeID3` as the break DETECTOR. |
+| Code seam | VOD: `StitcherSession.getAdBreaks()` + DASH ad-period strip (content-id rule + ad URL tokens) + beacon/pause/clickable-ad binders. Live: `ID3AdsBeaconTracker.consumeID3` as the break DETECTOR; the mute reads the ExoPlayer from the AviaPlayer captured at `AviaPlaybackController.<init>` and `AviaPlayer.startExoplayer`. |
 | Patch action | VOD: remove ad breaks entirely. Live: mask the break (black cover + mute), lifted when the show returns. |
-| Patch evidence | `muteStream: OK` + `muteExo: OK` + `showCover` + `live ad break -> mask ON (mode=BOTH)` ~0.1 s after the first beacon; `live ad break -> mask OFF (last ad ended (QUARTILE_END, no next ad))` ~1.2 s after the last ad's QUARTILE_END (6.5 s no-tick fallback remains) (tag MORPHE-PLUTO-SLATE). |
+| Patch evidence | `muteStream: OK` + `muteExo: OK` + `showCover` + `live ad break -> mask ON (mode=BOTH)` ~0.1 s after the first beacon; `live ad break -> mask OFF (last ad ended (QUARTILE_END, no next ad))` ~1.2 s after the last ad's QUARTILE_END (6.5 s no-tick fallback remains) (tag MORPHE-PLUTO-SLATE). VOD (tag MORPHE-DASH-MF): `ad rule: content-id [<title id>]`, one `period i … AD(token) \| AD(not title) \| keep` line per period, then `STRIPPED N ad periods (M by content id), kept K content, newDurationMs=…` (should equal the title's true runtime). |
 | Device signature | Live (2026-09-24 captures, 5.66.0): the app's OWN verbose log `V/ID3AdsBeaconTracker consumeID3: ID3Tag(creativeId=…, currentIndexSec=N, maximumIndexSec=30\|15, typeFlags=[…])` every ~5 s per ad; `START_OF_MEDIA` = ad start, `QUARTILE_END` = ad end, creativeId changes per ad, next ad starts 80–104 ms after the previous QUARTILE_END. A decoder re-init at each splice. NOT a signature: resolution changes — HLS adaptive bitrate switches 720/360 all the time without ads. |
-| Drift history | #144 fixed (positive ad-detect + <40% guard); #147 resume fixed; #152 live mask shipped, mute fixed v1.35.1. |
+| Drift history | #144 fixed (positive ad-detect + <40% guard); #147 resume fixed; #152 live mask shipped, mute fixed v1.35.1. #371: the 5.66 strip kept the ad formats first found on v17 (click-tracked clips, channel bumpers, reordered creative paths) because those fixes went to v17 only; v17's content-id rule and tokens ported to 5.66, and the slate's player mute now reads the ExoPlayer afresh each tick (the cached handle could be stale). |
+
+**Gaps:** #371 fixes not yet device-verified on 5.66 (no leanback test device): confirm the 5.66 period ids have the `<asset id>-<timestamp>` shape (`ad rule: content-id`), that the stripped runtime matches the film, and that `muteExo` silences the ad with `slate_stream_mute_off` set.
 
 <details><summary>Patches and fingerprints (generated)</summary>
 
@@ -533,6 +535,7 @@ Runtime evidence (tags `MORPHE-PCK-WV`; first 12 of 6):
 | Mask live ad breaks (black screen + mute) | `LeanbackHostOnCreateFingerprint` | `main/LeanbackMainHostActivity`.`onCreate` | `V` |  | addInstructions `invoke-static { p0 }, Lajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper;` |
 | Mask live ad breaks (black screen + mute) | `LeanbackHostOnDestroyFingerprint` | `main/LeanbackMainHostActivity`.`onDestroy` | `V` |  | addInstructions `invoke-static { p0 }, Lajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper;` |
 | Mask live ad breaks (black screen + mute) | `AviaControllerInitFingerprint` | `avia/AviaPlaybackController`.`<init>` | `V` |  | addInstructions `invoke-static { p1 }, Lajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper;` |
+| Mask live ad breaks (black screen + mute) | `AviaStartExoplayerFingerprint` | `core/AviaPlayer`.`startExoplayer` | `V` |  | addInstructions `invoke-static/range { p0 .. p0 }, Lajstrick81/morphe/extension/pluto/ads/PlutoLiveSlateHelper;` |
 | Skip ads | `BeaconTrackerFireFingerprint` | `adsbeaconstracking/BeaconTracker`.`fire` | `V` | `adEventName` `urls` | addInstructions `return-void` |
 | Skip ads | `PauseAdsShowFingerprint` | `binder/PauseAdsImageBinder`.`showPauseAdImageAfterInactivity` | `V` |  | addInstructions `return-void` |
 | Skip ads | `ClickableAdsBindFingerprint` | `clickableads/ClickableAdsBinder$Companion`.`bind` | `Lio/reactivex/disposables/Disposable;` |  | addInstructions |
@@ -545,20 +548,20 @@ Runtime evidence (tags `MORPHE-PCK-WV`; first 12 of 6):
 | Override certificate pinning _(opt-in)_ | — | — | — |  |  |
 | Disable auto-updates | — | — | — |  |  |
 
-Runtime evidence (tags `MORPHE-DASH-MF`, `MORPHE-PLUTO-SLATE`, `MORPHE-PLUTO-MPD`; first 12 of 29):
+Runtime evidence (tags `MORPHE-DASH-MF`, `MORPHE-PLUTO-SLATE`, `MORPHE-PLUTO-MPD`; first 12 of 31):
 
-- I `dynamic (live) manifest -> untouched, periods=` — PlutoDashManifestProbe.java:144
-- W `no content periods kept (of ` — PlutoDashManifestProbe.java:170
-- W `GUARD tripped: kept ` — PlutoDashManifestProbe.java:180
-- I `STRIPPED ` — PlutoDashManifestProbe.java:210
-- E `strip failed -> original manifest (playback unaffected): ` — PlutoDashManifestProbe.java:214
-- I `resume remap (#147): original=` — PlutoDashManifestProbe.java:287
-- E `resume remap failed -> original position (resume unaffected): ` — PlutoDashManifestProbe.java:291
-- D `setAviaPlayer(…)` — PlutoLiveSlateHelper.kt:97
-- D `registerActivity(…)` — PlutoLiveSlateHelper.kt:108
-- D `live ad break -> mask ON (mode=…)` — PlutoLiveSlateHelper.kt:171
-- D `live ad break -> mask OFF (…)` — PlutoLiveSlateHelper.kt:183
-- W `showCover: no content root — fragment activity unavailable` — PlutoLiveSlateHelper.kt:189
+- I `content-id rule off: title ids ` — PlutoDashManifestProbe.java:211
+- I `dynamic (live) manifest -> untouched, periods=` — PlutoDashManifestProbe.java:266
+- I `ad rule: ` — PlutoDashManifestProbe.java:274
+- W `no content periods kept (of ` — PlutoDashManifestProbe.java:311
+- W `GUARD tripped: kept ` — PlutoDashManifestProbe.java:321
+- I `STRIPPED ` — PlutoDashManifestProbe.java:351
+- E `strip failed -> original manifest (playback unaffected): ` — PlutoDashManifestProbe.java:355
+- I `resume remap (#147): original=` — PlutoDashManifestProbe.java:428
+- E `resume remap failed -> original position (resume unaffected): ` — PlutoDashManifestProbe.java:432
+- D `setAviaPlayer(…)` — PlutoLiveSlateHelper.kt:110
+- I `player started: …@…` — PlutoLiveSlateHelper.kt:121
+- D `registerActivity(…)` — PlutoLiveSlateHelper.kt:133
 
 </details>
 

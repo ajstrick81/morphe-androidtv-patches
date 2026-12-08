@@ -10,6 +10,7 @@ import android.util.Log
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import java.lang.ref.WeakReference
+import java.lang.reflect.Field
 import java.lang.reflect.Method
 
 /**
@@ -40,6 +41,12 @@ object PlutoLiveSlateHelper {
     private const val TAG = "MORPHE-PLUTO-SLATE"
     private const val DEBUG = false
 
+    // Optional: an empty file named `slate_stream_mute_off` skips the device-wide media
+    // stream mute and relies on the player mute alone (#371). The stream mute silences
+    // anything, but it holds the device's media volume at 0 for the break, which users
+    // notice as dead volume keys and as a box that stays muted if they leave mid-break.
+    private const val STREAM_MUTE_OFF_MARKER = "slate_stream_mute_off"
+
     // Runtime opt-out: an empty file named `slate_off` in the app's external files dir
     // disables the live mask entirely (ads play normally). Lets a user turn it off
     // without re-patching. VOD ad removal is unaffected (different patch).
@@ -66,14 +73,23 @@ object PlutoLiveSlateHelper {
 
     private var activityRef: WeakReference<Activity> = WeakReference(null) // the stable player host Activity
     @Volatile private var aviaPlayer: Any? = null
-    private var exoPlayer: Any? = null
+    // AviaPlayer.player, looked up once per AviaPlayer class. The ExoPlayer it holds is
+    // read again on every tick, never cached (#371): a handle cached from an earlier
+    // playback can be a released instance, which still reports `after=0.0` when muted.
+    // #371 logged exactly that while the ad played at full volume.
+    private var playerField: Field? = null
     private var mGetVolume: Method? = null
     private var mSetVolume: Method? = null
+    private var volumeClass: Class<*>? = null
+    private var warnedNoAvia = false
+    private var warnedNoField = false
 
     private var overlay: FrameLayout? = null
     private var shown = false
-    private var muted = false
-    private var savedVolume = 1.0f
+    // Every ExoPlayer muted during this break with the volume to restore. Usually one;
+    // more if the player is rebuilt mid-break, so each is restored on lift.
+    private class MutedPlayer(val ref: WeakReference<Any>, val saved: Float)
+    private val mutedPlayers = ArrayList<MutedPlayer>()
     // Stream-level mute state (belt for ad audio that bypasses the content ExoPlayer — e.g.
     // a separate live-ad player on some channels; see issue #152 field report).
     private var streamMuted = false
@@ -91,10 +107,19 @@ object PlutoLiveSlateHelper {
     @JvmStatic
     fun setAviaPlayer(player: Any?) {
         aviaPlayer = player
-        exoPlayer = null // re-resolve lazily against the new player
-        mGetVolume = null
-        mSetVolume = null
         if (DEBUG) Log.d(TAG, "setAviaPlayer(${player?.javaClass?.simpleName})")
+    }
+
+    /**
+     * Injected at AviaPlayer.startExoplayer (p0 = the AviaPlayer starting playback, #371).
+     * The player that actually starts the stream is the one to mute, whichever controller
+     * built it.
+     */
+    @JvmStatic
+    fun onStartExoplayer(player: Any?) {
+        if (player == null) return
+        if (player !== aviaPlayer) Log.i(TAG, "player started: ${player.javaClass.simpleName}@${idOf(player)}")
+        aviaPlayer = player
     }
 
     /**
@@ -217,10 +242,10 @@ object PlutoLiveSlateHelper {
     // restore exactly (the player normally runs at full volume; TV/system controls the
     // rest). Reflected by name to avoid compiling against Avia/media3-exoplayer.
     private fun mute() {
-        // Belt-and-suspenders: silence the media STREAM first (covers ad audio that plays
-        // through a separate pipeline from the content ExoPlayer — the #152 field failure),
-        // then also mute the content ExoPlayer we hold (cheap, and restores exact gain).
-        muteStream()
+        // Belt-and-suspenders: silence the media STREAM first (the v1.35.1 fix for #152,
+        // when the player mute missed the ad), then mute the ExoPlayer playing right now.
+        // `slate_stream_mute_off` drops the stream leg (#371).
+        if (!markerExists(STREAM_MUTE_OFF_MARKER)) muteStream()
         muteExo()
     }
 
@@ -229,37 +254,38 @@ object PlutoLiveSlateHelper {
         unmuteStream()
     }
 
+    // Called on every ad tick: mutes the ExoPlayer that AviaPlayer holds now, and any
+    // newer one if the player is rebuilt during the break. Volumes are restored on lift.
     private fun muteExo() {
-        if (muted) return
-        val exo = resolveExo() ?: run {
-            Log.w(TAG, "muteExo: no ExoPlayer resolved (aviaPlayer=${aviaPlayer?.javaClass?.name})")
-            return
-        }
+        val exo = currentExo() ?: return
+        if (mutedPlayers.any { it.ref.get() === exo }) return
         try {
-            val get = mGetVolume ?: exo.javaClass.getMethod("getVolume").also { mGetVolume = it }
-            val set = mSetVolume ?: exo.javaClass.getMethod("setVolume", Float::class.javaPrimitiveType)
-                .also { mSetVolume = it }
-            savedVolume = (get.invoke(exo) as? Float) ?: 1.0f
-            set.invoke(exo, 0.0f)
-            val after = (get.invoke(exo) as? Float)
-            muted = true
-            Log.i(TAG, "muteExo: OK exo=${exo.javaClass.name} saved=$savedVolume after=$after")
+            if (volumeClass !== exo.javaClass) {
+                mGetVolume = exo.javaClass.getMethod("getVolume")
+                mSetVolume = exo.javaClass.getMethod("setVolume", Float::class.javaPrimitiveType)
+                volumeClass = exo.javaClass
+            }
+            val saved = (mGetVolume!!.invoke(exo) as? Float) ?: 1.0f
+            mSetVolume!!.invoke(exo, 0.0f)
+            val after = mGetVolume!!.invoke(exo) as? Float
+            mutedPlayers.add(MutedPlayer(WeakReference(exo), saved))
+            Log.i(TAG, "muteExo: OK exo=${exo.javaClass.name}@${idOf(exo)} saved=$saved after=$after" +
+                (if (mutedPlayers.size > 1) " (player changed during the break, ${mutedPlayers.size} muted)" else ""))
         } catch (t: Throwable) {
             Log.w(TAG, "muteExo failed on ${exo.javaClass.name}: $t")
         }
     }
 
     private fun unmuteExo() {
-        if (!muted) return
-        val exo = resolveExo() ?: run { muted = false; return }
-        try {
-            val set = mSetVolume ?: exo.javaClass.getMethod("setVolume", Float::class.javaPrimitiveType)
-                .also { mSetVolume = it }
-            set.invoke(exo, savedVolume)
-        } catch (t: Throwable) {
-            if (DEBUG) Log.w(TAG, "unmuteExo failed: $t")
+        for (m in mutedPlayers) {
+            val exo = m.ref.get() ?: continue
+            try {
+                exo.javaClass.getMethod("setVolume", Float::class.javaPrimitiveType).invoke(exo, m.saved)
+            } catch (t: Throwable) {
+                if (DEBUG) Log.w(TAG, "unmuteExo failed: $t")
+            }
         }
-        muted = false
+        mutedPlayers.clear()
     }
 
     // Stream-level mute of STREAM_MUSIC (the app's media output). Instance- and pipeline-
@@ -304,24 +330,27 @@ object PlutoLiveSlateHelper {
         }
     }
 
-    // AviaPlayer.player is a public field of type androidx.media3.exoplayer.ExoPlayer.
-    private fun resolveExo(): Any? {
-        exoPlayer?.let { return it }
+    // AviaPlayer.player is a public field of type androidx.media3.exoplayer.ExoPlayer. Read
+    // it on every call: the instance in it can change while the AviaPlayer stays (#371).
+    private fun currentExo(): Any? {
         val avia = aviaPlayer ?: run {
-            Log.w(TAG, "resolveExo: aviaPlayer is null (init hook never fired?)")
+            if (!warnedNoAvia) Log.w(TAG, "muteExo: no AviaPlayer captured (init/start hooks never fired?)")
+            warnedNoAvia = true
             return null
         }
-        // Try the public `player` field first; if absent, dump candidate fields so we can
-        // see what the ExoPlayer is actually stored as on this build/content.
         return try {
-            val f = avia.javaClass.getField("player")
-            f.get(avia)?.also { exoPlayer = it }
+            val f = playerField?.takeIf { it.declaringClass.isInstance(avia) }
+                ?: avia.javaClass.getField("player").also { playerField = it }
+            f.get(avia)
         } catch (t: Throwable) {
-            Log.w(TAG, "resolveExo: no public `player` field on ${avia.javaClass.name}: $t")
-            try {
-                avia.javaClass.declaredFields.joinToString { "${it.name}:${it.type.simpleName}" }
-                    .let { Log.w(TAG, "resolveExo: declaredFields = $it") }
-            } catch (_: Throwable) {}
+            if (!warnedNoField) {
+                Log.w(TAG, "muteExo: no public `player` field on ${avia.javaClass.name}: $t")
+                try {
+                    avia.javaClass.declaredFields.joinToString { "${it.name}:${it.type.simpleName}" }
+                        .let { Log.w(TAG, "muteExo: declaredFields = $it") }
+                } catch (_: Throwable) {}
+            }
+            warnedNoField = true
             null
         }
     }
@@ -336,6 +365,13 @@ object PlutoLiveSlateHelper {
             if (DEBUG) Log.w(TAG, "contentRoot failed: $t")
             null
         }
+    }
+
+    private fun idOf(o: Any): String = Integer.toHexString(System.identityHashCode(o))
+
+    private fun markerExists(name: String): Boolean {
+        val dir = try { activityRef.get()?.getExternalFilesDir(null) } catch (_: Throwable) { null } ?: return false
+        return try { java.io.File(dir, name).exists() } catch (_: Throwable) { false }
     }
 
     /** Read the mode marker; null means opt-out (`slate_off` present). Default BOTH. */
