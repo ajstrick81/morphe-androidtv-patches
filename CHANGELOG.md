@@ -1,3 +1,10 @@
+## [1.63.1](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.63.0...v1.63.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **pluto:** strip the v17-era ad formats on 5.66 and mute the live player ([#371](https://github.com/ajstrick81/morphe-androidtv-patches/issues/371)) ([#377](https://github.com/ajstrick81/morphe-androidtv-patches/issues/377)) ([7ebcc3e](https://github.com/ajstrick81/morphe-androidtv-patches/commit/7ebcc3e65f887703e0bcaf024c879def41ece18e))
+
 # [1.63.0](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.62.4...v1.63.0) (2026-12-03)
 
 
