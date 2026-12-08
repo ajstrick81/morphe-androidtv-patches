@@ -8,9 +8,15 @@ import androidx.media3.exoplayer.dash.manifest.DashManifest;
 import androidx.media3.exoplayer.dash.manifest.Period;
 import androidx.media3.exoplayer.dash.manifest.Representation;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Host test for the Pluto 5.66 VOD strip (PlutoDashManifestProbe.stripAdPeriods).
@@ -22,7 +28,8 @@ import java.util.List;
  * ".../clip/<id>_<Title>/..." (#144), ad spots "_ad%2Fcreative" (#144),
  * "_ad_bumper_animation" (#144), click-tracked "/mp4/v1/.../video_NNN.mp4" with
  * "id3(p=clik" (#251), channel bumpers "..._kids_bumper_..." and reordered
- * creatives "p(prd/creative/59_ad/<id>_ad/...)" (#298).
+ * creatives "p(prd/creative/59_ad/<id>_ad/...)" (#298). Test 8 replays a real 5.66
+ * manifest logged on a device (testing/pluto/fixtures/scrooged-371.txt, #371).
  */
 public final class TestPlutoStrip {
 
@@ -109,6 +116,67 @@ public final class TestPlutoStrip {
         List<String> ids = new ArrayList<>();
         for (int i = 0; i < m.getPeriodCount(); i++) ids.add(m.getPeriod(i).id);
         return ids;
+    }
+
+    private static final Pattern PERIOD = Pattern.compile("^period (\\d+) id=(\\S+) start=(\\d+)ms dur=(\\d+)ms (.+?) url=(.*)$");
+
+    /**
+     * Rebuilds a logged manifest from its period lines and compares our log with the device's.
+     * The logged URLs are shortened in the middle ("…"), so a marker the device matched can be
+     * hidden from the host. Such a period must then still be removed by the content-id rule:
+     * "AD(token)" on the device may read "AD(not title)" here, but only for a shortened URL, and
+     * the STRIPPED line's "by content id" count rises by the same number. Everything else (each
+     * keep or remove decision, the ids, starts, durations and totals) has to match exactly.
+     */
+    private static void replay(Path fixture) {
+        String name = fixture.getFileName().toString();
+        List<String> lines;
+        try {
+            lines = Files.readAllLines(fixture, StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            check(false, name + ": readable (" + e + ")");
+            return;
+        }
+        List<Spec> specs = new ArrayList<>();
+        List<String> expected = new ArrayList<>();
+        long cursor = 0;
+        boolean starts = true;
+        for (String l : lines) {
+            if (l.isEmpty() || l.startsWith("#")) continue;
+            expected.add(l);
+            Matcher m = PERIOD.matcher(l);
+            if (!m.matches()) continue;
+            starts &= Long.parseLong(m.group(3)) == cursor;
+            long dur = Long.parseLong(m.group(4));
+            cursor += dur;
+            specs.add(new Spec(m.group(2), dur, m.group(6)));
+        }
+        check(starts && !specs.isEmpty(), name + ": " + specs.size() + " periods, logged starts are contiguous");
+        Log.lines.clear();
+        PlutoDashManifestProbe.stripAdPeriods(manifest(false, specs));
+        List<String> got = new ArrayList<>();
+        for (String l : Log.lines) {
+            String msg = l.substring(l.indexOf(": ") + 2);
+            if (msg.startsWith("period ") || msg.startsWith("ad rule:") || msg.startsWith("STRIPPED")) got.add(msg);
+        }
+        int hidden = 0;
+        String stripped = null, firstDiff = null;
+        for (int i = 0; i < Math.max(expected.size(), got.size()); i++) {
+            String e = i < expected.size() ? expected.get(i) : "<none>", g = i < got.size() ? got.get(i) : "<none>";
+            if (e.startsWith("STRIPPED")) { stripped = e; continue; }
+            if (e.equals(g)) continue;
+            if (e.contains("\u2026") && e.replace(" AD(token) url=", " AD(not title) url=").equals(g)) { hidden++; continue; }
+            if (firstDiff == null) firstDiff = "device: " + e + "\n         host:   " + g;
+        }
+        check(firstDiff == null, name + ": every period verdict and the rule match the device log"
+                + (hidden > 0 ? " (" + hidden + " marker hidden by the shortened URL, removed by content id)" : "")
+                + (firstDiff == null ? "" : "\n         " + firstDiff));
+        String want = null;
+        if (stripped != null) {
+            Matcher c = Pattern.compile("\\((\\d+) by content id\\)").matcher(stripped);
+            want = c.find() ? stripped.substring(0, c.start(1)) + (Integer.parseInt(c.group(1)) + hidden) + stripped.substring(c.end(1)) : stripped;
+        }
+        check(want != null && got.contains(want), name + ": totals match the device (" + stripped + ")");
     }
 
     public static void main(String[] args) {
@@ -200,6 +268,10 @@ public final class TestPlutoStrip {
         for (int i = 0; i < 8; i++) mostlyAds.add(p(AD1, 30_000, adSpot(AD1)));
         DashManifest heavy = manifest(false, mostlyAds);
         check(PlutoDashManifestProbe.stripAdPeriods(heavy) == heavy && logged("GUARD tripped"), "guard: <40% kept -> original manifest");
+
+        // 8. A real 5.66 manifest from a device (#371): every period line and both summary lines
+        //    must come out exactly as the device logged them.
+        replay(Paths.get(System.getProperty("pluto.fixtures", "testing/pluto/fixtures"), "scrooged-371.txt"));
 
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
