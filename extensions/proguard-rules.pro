@@ -123,6 +123,7 @@
     public static void registerActivity(android.app.Activity);
     public static void unregisterActivity(android.app.Activity);
     public static void setAviaPlayer(java.lang.Object);
+    public static void onStartExoplayer(java.lang.Object);
 }
 
 # HBO Max — SSAI ad-origin filter. HboAdOriginFilter.guard(Object) is called
