@@ -27,7 +27,13 @@ import java.lang.reflect.Method;
  *   battery optimization whitelist flow.
  * - Dialog-based UX REPLACED with Toast-based UX: Toasts render natively on Android TV
  *   and need no D-pad navigation.
- * - Root/mounted install detection KEPT: same logic as mobile.
+ * - Root/mounted install detection CHANGED (#382): mobile infers a mount from the package
+ *   name (original name + not renamed = mounted). That does not hold on TV, where
+ *   "GmsCore support" does not rename the app and a normal non-root install keeps
+ *   com.google.android.youtube.tv on purpose (it replaces the stock app for leanback
+ *   launch, intents and Assistant). The check now looks at the signing certificate the
+ *   PackageManager reports for this package: a mounted APK still reports Google's stock
+ *   certificate, a patched install never does.
  * - PackageManager check KEPT: verifies app.revanced.android.gms is installed.
  * - Content provider check KEPT: verifies MicroG's GSF content provider is running. The
  *   URI is app.revanced.android.gsf.gservices/prefix, which is also where the patch
@@ -47,11 +53,14 @@ public class GmsCoreSupportPatch {
     // Matches mobile: app.revanced.android.gms
     private static final String GMS_CORE_PACKAGE_NAME = "app.revanced.android.gms";
 
-    // Original YouTube TV package for spoofed identity check
-    private static final String ORIGINAL_PACKAGE_NAME = "com.google.android.youtube.tv";
+    // SHA-1 of the stock YouTube Android TV signing certificate (CN=ytandroidtv,
+    // O=Google Inc.). Same value as SPOOFED_PACKAGE_SIGNATURE in
+    // patches/.../youtubetv/misc/gms/GmsCoreSupportPatch.kt; keep the two in sync.
+    private static final String STOCK_SIGNATURE_SHA1 = "61226bdb57cc32c8a2a9ef71f7bc9548e95dcc0b";
 
-    // Patched package name (owned by "GmsCore support")
-    private static final String MORPHE_PACKAGE_NAME = "app.morphe.android.youtube.tv";
+    // PackageManager.GET_SIGNATURES. Deprecated in API 28 but still returns the current
+    // signer for single-signer apps on every API level this app supports.
+    private static final int GET_SIGNATURES = 0x40;
 
     // MicroG's GSF services content provider authority
     private static final String GMS_CORE_PROVIDER = "content://app.revanced.android.gsf.gservices/prefix";
@@ -75,13 +84,16 @@ public class GmsCoreSupportPatch {
     public static void checkGmsCore(Object activity) {
         if (activity == null) return;
 
-        // Check 1: Detect root/mounted install
-        // If the package name is still the original, the rename was not applied, which
-        // means the APK was mounted rather than installed through the patcher.
-        if (isPackageNameOriginal(activity) && !isPatched(activity)) {
+        // Check 1: Detect root/mounted install (#382)
+        // A mounted APK runs under the stock install's package record, so the
+        // PackageManager still reports Google's signing certificate. A patched APK
+        // installed normally (renamed by "Clone YouTube" or not) carries the patcher's
+        // certificate. Package name is NOT a mount indicator on TV: non-root installs
+        // keep com.google.android.youtube.tv whenever "Clone YouTube" is off.
+        if (isMountedInstall(activity)) {
             showToast(activity,
                 "Do not include 'GmsCore support' patch with root install. " +
-                "Please repatch the APK with GmsCore support enabled.");
+                "Please repatch the APK without GmsCore support.");
             return;
         }
 
@@ -110,33 +122,52 @@ public class GmsCoreSupportPatch {
         // All checks passed — GmsCore is ready.
     }
 
-    // ── Package name checks ─────────────────────────────────────────────────
+    // ── Root/mounted install check ──────────────────────────────────────────
 
     /**
-     * Checks if the package name is still the original one.
-     * Uses reflection to call Activity.getPackageName().
+     * True when the PackageManager reports the stock Google certificate for this app's
+     * own package, which only happens when the patched APK is mounted over the stock
+     * install (root). Reflectively calls:
+     *   1. Activity.getPackageManager() / Activity.getPackageName()
+     *   2. PackageManager.getPackageInfo(String, GET_SIGNATURES) → PackageInfo
+     *   3. PackageInfo.signatures[i].toByteArray() → SHA-1
+     *
+     * Fails open: any error returns false, so a lookup problem can never produce the
+     * root-install warning on a normal install.
      */
-    private static boolean isPackageNameOriginal(Object activity) {
+    private static boolean isMountedInstall(Object activity) {
         try {
-            Method getPackageName = activity.getClass().getMethod("getPackageName");
-            Object packageName = getPackageName.invoke(activity);
-            return ORIGINAL_PACKAGE_NAME.equals(packageName);
-        } catch (Exception e) {
+            Object pm = activity.getClass().getMethod("getPackageManager").invoke(activity);
+            Object packageName = activity.getClass().getMethod("getPackageName").invoke(activity);
+            if (pm == null || packageName == null) return false;
+
+            Object info = pm.getClass()
+                .getMethod("getPackageInfo", String.class, int.class)
+                .invoke(pm, packageName, GET_SIGNATURES);
+            if (info == null) return false;
+
+            Object signatures = info.getClass().getField("signatures").get(info);
+            if (!(signatures instanceof Object[])) return false;
+
+            for (Object signature : (Object[]) signatures) {
+                if (signature == null) continue;
+                byte[] cert = (byte[]) signature.getClass().getMethod("toByteArray").invoke(signature);
+                if (STOCK_SIGNATURE_SHA1.equals(sha1Hex(cert))) return true;
+            }
+            return false;
+        } catch (Throwable e) {
             return false;
         }
     }
 
-    /**
-     * Checks that the patched package name is in use.
-     */
-    private static boolean isPatched(Object activity) {
-        try {
-            Method getPackageName = activity.getClass().getMethod("getPackageName");
-            Object packageName = getPackageName.invoke(activity);
-            return MORPHE_PACKAGE_NAME.equals(packageName);
-        } catch (Exception e) {
-            return false;
+    private static String sha1Hex(byte[] data) throws Exception {
+        byte[] digest = java.security.MessageDigest.getInstance("SHA-1").digest(data);
+        StringBuilder hex = new StringBuilder(digest.length * 2);
+        for (byte b : digest) {
+            hex.append(Character.forDigit((b >> 4) & 0xF, 16));
+            hex.append(Character.forDigit(b & 0xF, 16));
         }
+        return hex.toString();
     }
 
     // ── MicroG installation check ───────────────────────────────────────────

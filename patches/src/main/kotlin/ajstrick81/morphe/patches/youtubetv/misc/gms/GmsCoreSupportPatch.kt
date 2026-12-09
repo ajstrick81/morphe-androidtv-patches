@@ -50,8 +50,7 @@ private const val EXTENSION_CLASS =
 // may use it, and GMS says no. No local patch can answer for Google.
 //
 // The fix is the same one the phone YouTube patch uses:
-//   1. rename the app so it installs beside the stock one (and so the patched
-//      package is not the system app's reserved name),
+//   1. (rename: left to "Clone YouTube (Android TV)", see below),
 //   2. redirect every Play services package name, permission, intent action and
 //      content provider in the DEX to MicroG-RE (app.revanced.android.gms),
 //   3. tell MicroG-RE, through manifest metadata, which package name and signing
@@ -71,11 +70,12 @@ private const val EXTENSION_CLASS =
 // + MutableMethodImplementation.replaceInstruction() below, and the early returns
 // are injected as plain smali. Both have the same effect as the reference calls.
 //
-// GmsCore support owns the package rename. "Clone YouTube" would otherwise
-// append ".mod" in its finalize block, after this patch's execute block, and
-// silently replace the package name MicroG-RE is told to spoof; that patch now
-// stands down when the manifest package has already been renamed (see
-// CloneAppPatch.kt).
+// Package rename: this patch does NOT rename the app. "Clone YouTube (Android
+// TV)" does (".morphe" suffix, in its finalize block). With the clone off, a
+// non-root install keeps com.google.android.youtube.tv and replaces the stock
+// app; that is a supported layout, so the extension's root/mounted-install
+// check uses the signing certificate, not the package name (#382). MicroG-RE
+// is told to spoof the ORIGINAL package name either way.
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
