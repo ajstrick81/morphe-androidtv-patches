@@ -1,3 +1,10 @@
+## [1.63.2](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.63.1...v1.63.2) (2026-12-09)
+
+
+### Bug Fixes
+
+* **youtubetv:** stop the false root-install toast on non-clone installs ([#382](https://github.com/ajstrick81/morphe-androidtv-patches/issues/382)) ([#383](https://github.com/ajstrick81/morphe-androidtv-patches/issues/383)) ([80e68df](https://github.com/ajstrick81/morphe-androidtv-patches/commit/80e68df2be5f4dfd41ae8040cc246dc471782ef4))
+
 ## [1.63.1](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.63.0...v1.63.1) (2026-12-08)
 
 
