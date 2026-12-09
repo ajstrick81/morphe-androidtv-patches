@@ -6,7 +6,7 @@ import org.w3c.dom.Element
 import java.util.logging.Logger
 
 // Suffix appended to the original package for the cloned package, e.g.
-// com.google.android.youtube.tv -> com.google.android.youtube.tv.mod
+// com.google.android.youtube.tv -> com.google.android.youtube.tv.morphe
 private const val CLONE_SUFFIX = "morphe"
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -31,12 +31,10 @@ private const val CLONE_SUFFIX = "morphe"
 // write time. On by default: a normal in-place install is cleaner
 // whenever the stock app can be uninstalled.
 //
-// "GmsCore support" also renames the app, and its rename runs in the execute
-// phase, before this finalize block. Two renames would fight over the same
-// attribute: this one runs last and would replace app.morphe.android.youtube.tv
-// with com.google.android.youtube.tv.mod, breaking the package name MicroG-RE is
-// told to spoof. When the manifest package has already been renamed this patch
-// therefore makes no changes (the side-by-side install goal is already met).
+// This is the only patch that renames the app; "GmsCore support" does not. The
+// guard below (skip when the manifest package was already changed) stays as a
+// safety net so a future patch that renames in its execute block cannot be
+// renamed a second time here.
 // ─────────────────────────────────────────────────────────────────────────────
 @Suppress("unused")
 val cloneAppPatch = resourcePatch(
@@ -46,8 +44,7 @@ val cloneAppPatch = resourcePatch(
         "can't be uninstalled — most Android TV boxes ship it in /product, and a patched build " +
         "cannot be installed over it (signature mismatch). The clone gets its own package " +
         "(suffix .$CLONE_SUFFIX) and its own settings. Leave OFF if the original was uninstalled " +
-        "first, or if the app is not a system app. Makes no changes when \"GmsCore support\" is " +
-        "applied, because that patch already renames the app. Opt-in.",
+        "first, or if the app is not a system app. Works with \"GmsCore support\".",
     default = true,
 ) {
     compatibleWith(Constants.COMPATIBILITY)
@@ -61,13 +58,12 @@ val cloneAppPatch = resourcePatch(
         val providerStringResources = mutableSetOf<String>()
 
         document("AndroidManifest.xml").use { document ->
-            // "GmsCore support" renamed the app in its execute block. Do not rename it
-            // again: its manifest package is the name MicroG-RE is told to spoof.
+            // Another patch already renamed the app: do not rename it twice.
             val currentPackageName = document.documentElement.getAttribute("package")
             if (currentPackageName != packageName) {
                 Logger.getLogger("Clone YouTube").warning(
-                    "Package already renamed to \"$currentPackageName\" by another patch " +
-                        "(\"GmsCore support\" does this); \"Clone YouTube\" makes no changes.",
+                    "Package already renamed to \"$currentPackageName\" by another patch" +
+                        "; \"Clone YouTube\" makes no changes.",
                 )
                 return@use
             }
