@@ -562,14 +562,16 @@ void* worker_thread(void*) {
     //   installed       — v15 SGAI: GOT import hooks, strip the getVideoAds
     //                     (regolith) RESPONSE as it is copied.
     //   adbreak_patched — v16 native: inline-patch the chapteringAdBreak parser
-    //                     so the engine never schedules a break at all, which is
-    //                     why a working v16 session logs NO PVKILL/rego lines —
-    //                     there is no ad response to strip.
+    //                     so the engine drops the mid-roll break. v16 may still
+    //                     fetch getVideoAds (seen on 6.24.15), which the GOT
+    //                     strip empties, so PVKILL lines can appear there too.
     // Install both and keep going if only one lands; each covers ads the other
-    // cannot reach. On v15.5 the parser offset won't match and the patch skips.
+    // cannot reach. A build whose parser can't be identified is settled on the
+    // first look (adbreak_done without adbreak_patched) instead of re-scanned.
     bool installed = false;
     bool adbreak_patched = false;
-    for (int i = 0; i < kMaxAttempts && !(installed && adbreak_patched); i++) {
+    bool adbreak_done = false;
+    for (int i = 0; i < kMaxAttempts && !(installed && adbreak_done); i++) {
         if (!installed) {
             int ok = try_install_once();
             if (ok > 0) {
@@ -579,11 +581,14 @@ void* worker_thread(void*) {
                 LOGI("worker: libignite present, %d/4 copy imports hooked after %d attempt(s)", ok, i + 1);
             }
         }
-        if (!adbreak_patched && pvinline::apply_adbreak_patch()) {
-            adbreak_patched = true;
-            LOGI("worker: chapteringAdBreak inline patch applied after %d attempt(s)", i + 1);
+        if (!adbreak_done) {
+            const pvinline::PatchResult res = pvinline::apply_adbreak_patch();
+            adbreak_done = res != pvinline::PatchResult::NotMapped;
+            adbreak_patched = res == pvinline::PatchResult::Applied;
+            if (adbreak_patched)
+                LOGI("worker: chapteringAdBreak inline patch applied after %d attempt(s)", i + 1);
         }
-        if (installed && adbreak_patched) break;
+        if (installed && adbreak_done) break;
         usleep(500 * 1000);
     }
     if (!installed && !adbreak_patched) {

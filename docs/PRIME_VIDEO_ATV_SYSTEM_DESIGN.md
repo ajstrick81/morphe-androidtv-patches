@@ -437,12 +437,14 @@ Prime Video 6.24.x moved the remaining Java-reachable ad surface into the native
 | `6.23.23+v15.5.0.70-armv7a` | 15.68 MB | `memcpy`, `memmove`, `__memcpy_chk`, `__memmove_chk`, `memset`, `__memset_chk` | `public` (0x1) |
 | `6.24.7+v16.0.0.332-allAbis` | 16.35 MB | identical set | `public final` (0x11) |
 | `6.24.13+v16.0.1.93-allAbis` | 16.38 MB | identical set | `public final` (0x11) |
+| `6.24.15+v16.0.1.422-allAbis` | 18.10 MB | identical set | `public final` (0x11) |
 
-Every slot carries an `R_ARM_JUMP_SLOT` relocation in all three, and `Lcom/amazon/primevideo/PrimeVideoApplication;` is still the manifest's `android:name` and still in `classes.dex` on both v16 builds. Only the access-flag pin stood in the way; with it dropped, the anchor resolves and `libpvhook.so` loads on v16.
+Every slot carries an `R_ARM_JUMP_SLOT` relocation in all four, and `Lcom/amazon/primevideo/PrimeVideoApplication;` is still the manifest's `android:name` and still in `classes.dex` on all three v16 builds. Only the access-flag pin stood in the way; with it dropped, the anchor resolves and `libpvhook.so` loads on v16.
 
 Current status:
 - Since v1.35.3 the Java hooks are optional, so v16 **patches and installs cleanly** (clone, certificate override and disable auto-updates all apply).
 - `6.24.7+v16.0.0.332-allAbis` and `6.24.13+v16.0.1.93-allAbis` ship as **experimental** targets (`isExperimental = true`), on **static evidence only**. The hook surface is intact and the loader can now fire, but neither build has a device pass confirming the strip actually lands. An informal 6.24.7 session on the Onn 4K looked ad-free, but that build's hook was never loaded, so it says nothing about this patch.
+- `6.24.15+v16.0.1.422-allAbis` (added 2026-12-10) is **experimental**. A short session on a Google TV Streamer (`armeabi-v7a`) loaded the hook and emptied three ad responses; a full episode and an arm64 device are still untested.
 - First device check on v16: are there any `PVNativeHook` lines in `logcat` at all (hook loaded), and do the `PVKILL` / `rego_*` heartbeat counters move at an ad break?
 - `6.23.23` / v15.5 remains the **stable, recommended** target. It is the build validated end to end, and the one to stay on if you want no surprises.
 - **ABI coverage.** The v16 bundles are `allAbis` (arm64-v8a + armeabi-v7a). The hook is now built for both and `bundleNativeHookPatch` writes it into every ABI the input carries, so a 64-bit install no longer runs unstripped. Only the PLT reloc encoding differs between them — arm64 uses `.rela.plt` / `Elf64_Rela` / `R_AARCH64_JUMP_SLOT` (1026) against arm32's `.rel.plt` / `Elf32_Rel` / `R_ARM_JUMP_SLOT` (22) — and `got_hook.cpp` keeps that in one conditional block. Before this, a v7a-only hook on an arm64 install failed the worst way available: no error, no crash and nothing in `logcat` from `PVNativeHook`, just ads.

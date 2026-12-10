@@ -36,7 +36,7 @@ How each app delivers ads, where our patches cut in, and what proves it worked. 
 | [paramount](#paramount) | Google IMA / DAI client SDK | 17.3.0, 16.19.0, 16.17.0, 16.12.0, 16.8.0 | 1 | 3 | **no** | **no** |
 | [peacock](#peacock) | Server-side stitching (SSAI) via manifest | 7.8.100, 7.10.102 | 3 | 10 | yes (6 lines) | **no** |
 | [pluto](#pluto) | Server-side stitching (SSAI) via manifest | 5.66.0-leanback, 17.3.0 | 6 | 11 | yes (31 lines) | yes |
-| [primevideo](#primevideo) | Proprietary native / JS ad engine | 6.23.23+v15.5.0.70-armv7a, 6.24.7+v16.0.0.332-allAbis, 6.24.13+v16.0.1.93-allAbis | 7 | 5 | yes (66 lines) | yes |
+| [primevideo](#primevideo) | Proprietary native / JS ad engine | 6.23.23+v15.5.0.70-armv7a, 6.24.7+v16.0.0.332-allAbis, 6.24.13+v16.0.1.93-allAbis, 6.24.15+v16.0.1.422-allAbis | 7 | 5 | yes (63 lines) | yes |
 | [raiplay](#raiplay) | ? | 5.0.1, 5.0.0 | 3 | 3 | **no** | **no** |
 | [rte](#rte) | Google IMA / DAI client SDK | 3.160.3 | 1 | 3 | **no** | **no** |
 | [tubi](#tubi) | Google IMA / DAI client SDK | 10.40.5000 | 2 | 13 | yes (2 lines) | **no** |
@@ -567,7 +567,7 @@ Runtime evidence (tags `MORPHE-DASH-MF`, `MORPHE-PLUTO-SLATE`, `MORPHE-PLUTO-MPD
 
 ## primevideo
 
-**Package** `com.amazon.amazonvideo.livingroom` · **Targets** `6.23.23+v15.5.0.70-armv7a`, `6.24.7+v16.0.0.332-allAbis`, `6.24.13+v16.0.1.93-allAbis` · **Engine** Proprietary native / JS ad engine
+**Package** `com.amazon.amazonvideo.livingroom` · **Targets** `6.23.23+v15.5.0.70-armv7a`, `6.24.7+v16.0.0.332-allAbis`, `6.24.13+v16.0.1.93-allAbis`, `6.24.15+v16.0.1.422-allAbis` · **Engine** Proprietary native / JS ad engine
 
 | Layer | |
 |---|---|
@@ -577,7 +577,7 @@ Runtime evidence (tags `MORPHE-DASH-MF`, `MORPHE-PLUTO-SLATE`, `MORPHE-PLUTO-MPD
 | Patch action | Empty the ad playlist before the player sees it → the break is never scheduled. |
 | Patch evidence | `[rego] emptied playlist (~N ad(s), interior X bytes blanked)` + `PVKILL path=tv ads=N` at the moment each pod is fetched (2026-09-24 live: 1 pre-roll, 4 + 3 mid-roll ads emptied). |
 | Device signature | When an ad DOES play (6.24.7 capture): decoder reconfigure (`Discard frames from previous generation`, `VideoResolutionChange`) + crop switch (title-specific, e.g. letterbox 960 → ad 1080) + ~27 `I/f Successfully uploaded metrics` in ~2 s from the app process. With the patch working: none of these at the marker, 0 metrics uploads. |
-| Drift history | v16 loader never fired because onCreate became `public final` vs an exact accessFlags match; the recorded fix (drop accessFlags) sat unapplied for weeks while docs blamed the v16 native move instead, so APPLY recorded drift fixes, don't just record them. Applied 2026-11-07; 6.24.7 device-confirmed and promoted to stable 2026-11-23; 6.24.13 still experimental, device verification pending. High-ad-region mid-roll truncation (#120) fixed in v1.37.4. #352 (Italy, Fire TV 4K Max, 6.24.7, 2026-12-01): a truncated mid-roll whose FIRST ad was the cut-off tail left one media-less ad (counters rego_trunc=1 rego_trunc_salv=1 rego_split=0) and the player failed PlaybackWaitingTimeout / InsufficientInMemoryBuffer after ~45 s; the #260 split refused for lack of a blanked gap, so split_off_first_tail now borrows the room from the tail's own blanked media.urls (`PVKILL path=tv-split-first`), device confirmation pending. |
+| Drift history | v16 loader never fired because onCreate became `public final` vs an exact accessFlags match; the recorded fix (drop accessFlags) sat unapplied for weeks while docs blamed the v16 native move instead, so APPLY recorded drift fixes, don't just record them. Applied 2026-11-07; 6.24.7 device-confirmed and promoted to stable 2026-11-23; 6.24.13 still experimental, device verification pending. 6.24.15 (2026-12-10): v16 mid-roll parser moved, now found by offset or scan (adbreak_locator.h) on both ABIs; experimental after a short armeabi-v7a device pass. High-ad-region mid-roll truncation (#120) fixed in v1.37.4. #352 (Italy, Fire TV 4K Max, 6.24.7, 2026-12-01): a truncated mid-roll whose FIRST ad was the cut-off tail left one media-less ad (counters rego_trunc=1 rego_trunc_salv=1 rego_split=0) and the player failed PlaybackWaitingTimeout / InsufficientInMemoryBuffer after ~45 s; the #260 split refused for lack of a blanked gap, so split_off_first_tail now borrows the room from the tail's own blanked media.urls (`PVKILL path=tv-split-first`), device confirmation pending. |
 
 **Gaps:** Timeline-action native symbols unresolved (Native_StartTimelineAction not in NativeSymbol table).
 
@@ -596,7 +596,7 @@ Runtime evidence (tags `MORPHE-DASH-MF`, `MORPHE-PLUTO-SLATE`, `MORPHE-PLUTO-MPD
 | Bundle native ad-strip hook | — | — | — |  |  |
 | Load native ad-strip hook | `ApplicationOnCreateFingerprint` | `primevideo/PrimeVideoApplication`.`onCreate` | `V` |  | addInstructions |
 
-Runtime evidence (tags `SkipAdsPatch`, `PVNativeHook`; first 12 of 66):
+Runtime evidence (tags `SkipAdsPatch`, `PVNativeHook`; first 12 of 63):
 
 - I `skipAllMedia3AdGroups: entries=` — SkipAdsPatch.java:99
 - E `skipAllMedia3AdGroups failed` — SkipAdsPatch.java:103

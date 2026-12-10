@@ -196,3 +196,27 @@ addr, messier). Prefer the parser hook. Reuse `experimental/primevideo-libignite
 (current hooks.cpp = OLD v15 memcpy-GOT strip — REPLACE with a ShadowHook on libignite `chapteringAdBreak` parser).
 Attach: ShadowHook on libignite.so base + 0xdd00c0 (|1 Thumb). Verify: play Neagley mid-roll on .210 → expect NO
 crop→1080 boundary + content continuous (dur no longer +97s). Decompile logs: ghidra_work/{decomp,callers,dd6d88,ded1c8}_6247.log.
+
+## 2026-12-10 — 6.24.15 / engine v16.0.1.422: chain intact, re-pointed, arm64 resolved
+Found with llvm-objdump string xrefs. `libignite.so`:
+v7a 18,099,636 bytes, arm64 23,237,552. Addresses are ELF vaddrs (no Ghidra image base):
+
+| step | v7a | arm64 |
+|---|---|---|
+| bare `chapteringAdBreak` string | `0x182931` | `0x1b7d64` |
+| caller (exactly one) | `0xdd8e40` | `0x119a2c4` |
+| **parser (patched)** | `0xf2dc3c` | `0x134e4e8` |
+| mutex guard | `0xf2ca16` | `0x134ce60` |
+| PlayFromUtcTimeWithOptions handler | `0xf382ac` | `0x135c150` |
+| actuator | `0xf53414` | `0x13806c4` |
+
+v7a parser prologue is byte-identical to 6.24.7, and the actuator still zeroes +0x40/+0x44 when the
+flag is false (arm64: +0x58). On arm64 the caller passes `sp+7` and reuses that address rather than
+the parser's return value, so the stub does not need to preserve x0.
+
+Device check (v7a only), Google TV Streamer, Android 14, ~35 s of main playback, no ads seen:
+- `inline: chapteringAdBreak parser neutralized @... (+0xf2dc3c, known offset)`, 4/4 copy imports hooked.
+- `PVKILL path=tv` for three `getVideoAds` responses (~1, ~2 and ~6 ads) just before, ~11 s and ~28 s into
+  playback. So the GOT strip still does real work on this build; the run does not isolate what the
+  inline patch contributes.
+- No crash; the app exited normally. Not covered: a full episode, live events, arm64.

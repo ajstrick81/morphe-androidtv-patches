@@ -40,6 +40,12 @@ object Constants {
         //     (maintainer's daily use, weeks, no issues).
         //   6.24.13+v16.0.1.93-allAbis   — same import slots and anchor as
         //     6.24.7 (libignite +27 KB); not yet run on a device.
+        //   6.24.15+v16.0.1.422-allAbis  — import slots and anchor unchanged, but
+        //     libignite grew to 18.1 MB and the v16 mid-roll parser moved, so the
+        //     inline patch needed a new offset; arm64 is covered from here on
+        //     too (see adbreak_locator.h). Short device pass 2026-12-10 on a
+        //     Google TV Streamer (Android 14, armeabi-v7a): both layers applied,
+        //     3 ad responses emptied. No full episode and no arm64 run yet.
         // Verify with logcat: PVNativeHook lines present at all (hook loaded),
         // then PVKILL / rego_* heartbeat counters moving at an ad break.
         //
@@ -50,6 +56,7 @@ object Constants {
             AppTarget("6.23.23+v15.5.0.70-armv7a"),
             AppTarget("6.24.7+v16.0.0.332-allAbis"),
             AppTarget("6.24.13+v16.0.1.93-allAbis", isExperimental = true),
+            AppTarget("6.24.15+v16.0.1.422-allAbis", isExperimental = true),
         )
     )
 }

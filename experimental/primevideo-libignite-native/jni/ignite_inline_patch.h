@@ -8,18 +8,23 @@
 //                 -> FUN_00ded1c8 (actuator: flag TRUE keeps break params +0x40/+0x44,
 //                    FALSE zeroes them = NO break).
 //
-// This applies a self-contained 6-byte inline patch to the parser FUN_00dd00c0
-// (ELF vaddr 0xDC00C0 on 6.24.7 v7a) forcing chapteringAdBreak := false. No hook
-// library (ShadowHook/ByteHook fail on this Onn ROM — see CMakeLists.txt).
+// This overwrites the parser's entry with a stub forcing chapteringAdBreak :=
+// false, on armeabi-v7a and arm64-v8a. The function is found by known offset or,
+// failing that, by scanning for it (adbreak_locator.h). No hook library
+// (ShadowHook/ByteHook fail on this Onn ROM — see CMakeLists.txt).
 
 #pragma once
 
 namespace pvinline {
 
-// Locate libignite and apply the chapteringAdBreak-false inline patch. Verifies
-// the target prologue first; on any mismatch (version drift) it skips and logs,
-// so a wrong version degrades gracefully instead of corrupting .text. Returns
-// true iff the patch was written. Safe to call once libignite is mapped.
-bool apply_adbreak_patch();
+enum class PatchResult {
+    NotMapped,    // libignite not loaded yet: call again later
+    Applied,      // stub written
+    Unsupported,  // parser not identified (or not writable): don't retry
+};
+
+// Locate libignite's parser and neutralize it. If the function can't be
+// identified unambiguously, nothing is written. Call until != NotMapped.
+PatchResult apply_adbreak_patch();
 
 }  // namespace pvinline

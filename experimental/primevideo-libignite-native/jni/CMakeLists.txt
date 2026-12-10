@@ -48,9 +48,8 @@ add_library(pvhook SHARED
     hooks.cpp
     got_hook.cpp
     remote_strip.cpp
-    # v16 native mid-roll kill (chapteringAdBreak parser inline patch). Self-
-    # gating: compiled for both ABIs, but apply_adbreak_patch() refuses on
-    # anything but armeabi-v7a, where its offset was measured.
+    # v16 native mid-roll kill (chapteringAdBreak parser inline patch), both
+    # ABIs. Skips itself when it can't identify the parser (adbreak_locator.h).
     ignite_inline_patch.cpp
 )
 # NOT compiled, kept as research: timeline_action_patch.{cpp,h} (0/3 on-device —

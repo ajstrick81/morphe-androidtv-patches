@@ -29,23 +29,22 @@ Two process points worth keeping:
 | `jni/ignite_inline_patch.{cpp,h}` | **Shipping.** Wired into `CMakeLists.txt`. The v16 mid-roll kill. |
 
 It inline-patches the `chapteringAdBreak` parser (`FUN_00dd00c0`, ELF vaddr
-`0xDC00C0` on 6.24.7 armeabi-v7a) with a 6-byte Thumb stub forcing the parsed
+`0xDC00C0` on 6.24.7 armeabi-v7a) with a tiny stub forcing the parsed
 flag false, so the engine never schedules a mid-roll break.
 
 Consequences to keep in mind:
 
-- **This is why a working v16 session logs no `PVKILL` or `rego_*` activity.** No
-  break is requested, so no ad response is ever copied for the GOT strip to empty.
-  Silence from the strip on v16 is success, not failure — the line to look for is
-  `inline: chapteringAdBreak parser neutralized`.
-- **armeabi-v7a only.** `apply_adbreak_patch()` refuses on other ABIs before
-  reading anything; the offset is meaningless on arm64 and the read itself could
-  fault. A 64-bit v16 install therefore keeps its mid-rolls until the arm64
-  parser offset is found.
-- **Offset is version-pinned.** A prologue guard (`push {r4-r7,lr}; add r7,sp,#12`)
-  is checked before the write, so version drift logs a mismatch and skips rather
-  than corrupting code. Verified on 6.24.7; `6.24.13`'s `libignite.so` is 27 KB
-  larger, so expect the offset to have moved and the patch to skip until re-found.
+- **`PVKILL` lines are possible on v16, but not guaranteed.** The line that shows
+  this patch applied is `inline: chapteringAdBreak parser neutralized`. An earlier
+  version of this note said a working v16 session never requests a break and so
+  logs no `PVKILL`. That doesn't hold on 6.24.15: with this patch applied, the app
+  still fetched three `getVideoAds` responses and the GOT strip emptied them
+  (2026-12-10, Google TV Streamer). Both layers matter.
+- **Both ABIs.** The arm64 parser was located on 6.24.15 (see `RECON_NOTES.md`).
+- **Found by offset, then by scan.** Known offsets are tried first, guarded by the
+  full prologue. Otherwise `jni/adbreak_locator.h` scans for a function with the
+  same prologue that references the string `chapteringAdBreak`, and patches only if
+  there is exactly one. If that fails it logs `parser not found` and skips.
 
 ## What is preserved but NOT compiled
 
