@@ -37,12 +37,12 @@
       "delivery": "Ad metadata is produced and consumed in the app's JavaScript layer.",
       "seam": "`getAdMetadata` in the JS bundle (wildcard MASTER re-anchor), plus the ad-kill script.",
       "action": "Strip ad metadata so no ad is scheduled; household prompt handled separately (opt-in).",
-      "patch_evidence": null,
+      "patch_evidence": "`KILL` tag: `PATCH V3-ADV ... verify=OK` and `PATCH V3-MASTER ... verify=OK` per copy of the ad code, with `V3: copy n patched ...` for each extra copy (at launch or in the `V3 follow-up` sweep); after a wake, a released copy or a periodic check hit, `REARM #n: ...` ending in `ad kill re-applied` or `no unpatched ad code`; `REARM check ok: ...` heartbeat about every 30 min.",
       "device_signature": null,
-      "drift": "Anchor drift on 13.0.1 (re-anchored at getAdMetadata); #166 re-minify drift fixed v1.36.0 (wildcard MASTER) and v1.37.1. Household prompt is a TIMING wall for string patches — needs a load-hook.",
+      "drift": "Anchor drift on 13.0.1 (re-anchored at getAdMetadata); #166 re-minify drift fixed v1.36.0 (wildcard MASTER) and v1.37.1. #370: ads return in a long-lived clone process after the TV wakes (edits verified ~23 h earlier, no restart); #369: same pattern on an onn 4K Plus after ~41 h. REARM re-applies the edits after a wake gap, when the patched bytes vanish, or when a periodic read-only check (5 min; 15 min on Amazon) finds an unpatched copy. #370 (Dec 10): a pre-roll at the first title ~2.4 min after launch, after copy 1 was dropped and its replacement re-patched by REARM; most likely a further copy built after the launch passes stopped. Every copy found is now patched, every patched copy is watched, and a follow-up sweep (15 s; 30 s on Amazon) runs for 10 min after the kill lands and after each REARM window. Household prompt is a TIMING wall for string patches — needs a load-hook.",
       "gaps": [
         "Pause-ad slips past PATCH B.",
-        "No runtime log line proves the seam fired — add one.",
+        "REARM and the follow-up sweep not yet device-verified; outside the follow-up windows, a rebuild while awake with the old copy intact is caught only at the next periodic check (up to 5 min, 15 on Amazon).",
         "Device signature not captured."
       ]
     },

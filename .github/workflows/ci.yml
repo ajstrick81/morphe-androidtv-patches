@@ -50,6 +50,7 @@ jobs:
         run: |
           node --test testing/test_snapshot_scanner.cjs
           node testing/test_killads_scheduler.js
+          node testing/test_killads_rearm.js
 
       - name: Setup Java
         uses: actions/setup-java@v4

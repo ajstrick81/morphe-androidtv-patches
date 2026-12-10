@@ -109,9 +109,10 @@ No Netflix account, APK, ADB connection or Frida host installation is needed:
 ```bash
 node --test testing/test_snapshot_scanner.cjs
 node testing/test_killads_scheduler.js
+node testing/test_killads_rearm.js
 ```
 
-The snapshot tests cover boundaries, wildcard matching, address translation, unreadable pages, partial and rejected reads, scratch exclusion, bounded allocation, the fallback after initialization failure, and the Amazon ARM32 gate. The scheduler test checks that non-Amazon devices get the direct scanner. The native probe and playback observations are additional manual hardware checks, not claims made by the Node tests.
+The snapshot tests cover boundaries, wildcard matching, address translation, unreadable pages, partial and rejected reads, scratch exclusion, bounded allocation, the fallback after initialization failure, and the Amazon ARM32 gate. The scheduler test checks that non-Amazon devices get the direct scanner. The re-arm test covers the wake and sentinel triggers, restoring state when no fresh copy appears, patching one or two fresh copies, and the Amazon rule that sentinel reads go only through the kernel reader. The native probe and playback observations are additional manual hardware checks, not claims made by the Node tests.
 
 ## Revert
 

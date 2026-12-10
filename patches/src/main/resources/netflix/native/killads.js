@@ -1,5 +1,10 @@
 'use strict';
-// Netflix ad-kill (self-contained, single-shot each, NO re-patch loop) + read-only monitor.
+// Netflix ad-kill (self-contained, single-shot per copy of the ad code) + read-only monitor.
+//  (REARM) #370/#369: the same edits are re-applied when Netflix rebuilds its ad code inside a
+//          long-lived process (resume after the TV slept, or a periodic check finds a fresh copy);
+//          see the REARM section. Every copy of the ad code found is patched, not just the first, and
+//          every patched copy is watched (#370, Dec 10 logs); see the (V3 copies) section. For 10 min after
+//          the kill lands, and after each REARM window, a follow-up sweep catches copies built later.
 //  (A)   manifest pre/mid-roll (legacy model): AdsState hydration -> empty metadata.ads=[]
 //  (ADV) dynamic ad-insertion master kill: empty adverts.adBreaks at its single manifest source
 //  (DAI) dynamic ad-insertion belt: applyDaiPrefetch returns content unchanged when ads present
@@ -123,11 +128,15 @@ function createKernelReader(){
   throw new Error('process_vm_readv unavailable or failed its checks');
 }
 var snapshotScratch=null;
+// The kernel reader behind the snapshot scanner, kept for REARM's small fault-free reads of patched sites.
+// scanMode: 'direct' or 'snapshot' once the scanner has been chosen ('' until the first scan).
+var kernelRead=null, scanMode='';
 function isSnapshotScratch(address,size){
   return snapshotScratch!==null && address.compare(snapshotScratch.base.add(snapshotScratch.size))<0 && address.add(size).compare(snapshotScratch.base)>0;
 }
 function createFridaSnapshotScanner(){
   var read=createKernelReader(), calls=0, bytes=0, started=Date.now();
+  kernelRead=read;
   var scan=createSnapshotScanner({
     blockSize:256*1024,maxPattern:4096,pageSize:Process.pageSize,
     pageMask:ptr(Process.pageSize-1).not(),allocate:function(n){var buffer=Memory.alloc(n);snapshotScratch={base:buffer,size:n};return buffer;},
@@ -152,9 +161,11 @@ function directScan(base,size,patStr){ return Memory.scanSync(base,size,patStr);
 function pickScanner(){
   var arch=Process.arch, maker=(arch==='arm')?sysprop('ro.product.manufacturer'):'';
   if(!wantSnapshotScan(arch,maker)){
+    scanMode='direct';
     L('snapshot-scan: off (arch='+arch+(maker?' manufacturer='+maker:'')+'); direct scan');
     return directScan;
   }
+  scanMode='snapshot';
   L('snapshot-scan: on (Amazon '+arch+')');
   return createFridaSnapshotScanner();
 }
@@ -471,8 +482,27 @@ var V3_ADV_RE=/^\.adverts\.adBreaks\)\?void 0:([A-Za-z_$])\.map\(function\([A-Za
 var V3_M2_RE=/^!([A-Za-z_$])\.adverts\|\|!\1\.adverts\.adBreaks\.length\)return;([A-Za-z_$])=\1\.adverts\.adBreaks\.map\(/;
 var V3_M1_RE=/^getAds\(([A-Za-z_$])\);if\(([A-Za-z_$])\)\{var /;   // [1]=getAds arg, [2]=if cond
 function rd(a,n){ try{ return a.readCString(n); }catch(e){ return null; } }
+function v3AdvTest(a){ var c=rd(a,90); return (c&&V3_ADV_RE.test(c))?a:null; }   // an UNPATCHED ADV site
 function v3Find(rs, tok, test){ for(var i=0;i<rs.length;i++){ var h; try{ h=safeScanSync(rs[i].base, rs[i].size, tok); }catch(e){ continue; }
     for(var j=0;j<h.length;j++){ var a=test(h[j].address); if(a) return a; } } return null; }
+function v3FindAll(rs, tok, test){ var out=[], seen={}; for(var i=0;i<rs.length;i++){ var h; try{ h=safeScanSync(rs[i].base, rs[i].size, tok); }catch(e){ continue; }
+    for(var j=0;j<h.length;j++){ var a=test(h[j].address); if(a&&!seen[String(a)]){ seen[String(a)]=1; out.push(a); } } } return out; }
+// Locate getAdMetadata's M2 site and its M1 guard for the ADV site at adv: the same source region first, all
+// of rs when wide. Read-only. Returns null (no M2), {m2,fnArg,acc,m1:null} (no matching guard) or the full set.
+function v3LocateMaster(adv, rs, wide){
+  var near=null; try{ near=Process.findRangeByAddress(adv); }catch(e){}
+  var m2test=function(a){ var b=a.sub(14), c=rd(b,90); return (c&&V3_M2_RE.test(c))?b:null; };
+  var cand=null;
+  if(near) cand=v3Find(chunked(near), V3_M2_TOKEN, m2test);
+  if(!cand&&wide) cand=v3Find(rs, V3_M2_TOKEN, m2test);
+  if(!cand) return null;
+  var m=V3_M2_RE.exec(rd(cand,90)||''); if(!m) return null;
+  var out={m2:cand, fnArg:m[1], acc:m[2], m1:null, cond:null};
+  // M1 guard sits just before the else-block, same function (<=2KB back); REQUIRE getAds arg == fn arg
+  var win=cand.sub(2048), wh=[]; try{ wh=safeScanSync(win,2048,pat('getAds(')); }catch(e){}
+  for(var k=wh.length-1;k>=0&&!out.m1;k--){ var c=rd(wh[k].address,24), mm=c&&V3_M1_RE.exec(c);
+    if(mm&&mm[1]===out.fnArg){ out.m1=wh[k].address.add(13); out.cond=mm[2]; } }
+  return out; }
 function chunked(r){ var out=[], CH=64*1024*1024, OV=4096; if(r.size<=CH+OV) return [r];
   for(var off=0; off<r.size; off+=CH) out.push({base:r.base.add(off), size:Math.min(CH+OV, r.size-off)}); return out; }
 // Audit-hardened (Codex 2026-10-17): all sites are located ONCE and CACHED (M2's search token is
@@ -482,22 +512,13 @@ function chunked(r){ var out=[], CH=64*1024*1024, OV=4096; if(r.size<=CH+OV) ret
 function patchV3(rs){ if(masterDone||(v3AdvDone&&v3MasterDone)) return;
   if(Date.now()-_v3last<900) return; _v3last=Date.now(); _v3n++;
   // --- locate + cache the ADV site ---
-  if(!v3AdvSite){ v3AdvSite=v3Find(rs, V3_ADV_TOKEN, function(a){ var c=rd(a,90); return (c&&V3_ADV_RE.test(c))?a:null; }); }
+  if(!v3AdvSite){ v3AdvSite=v3Find(rs, V3_ADV_TOKEN, v3AdvTest); }
   // --- locate + cache the M2 site, its fn arg / accumulator var, and the M1 guard (before M2 is written) ---
   if(v3AdvSite&&!v3M2Site&&!v3MasterDone){
-    var near=null; try{ near=Process.findRangeByAddress(v3AdvSite); }catch(e){}
-    var m2test=function(a){ var b=a.sub(14), c=rd(b,90); return (c&&V3_M2_RE.test(c))?b:null; };
-    var cand=null;
-    if(near) cand=v3Find(chunked(near), V3_M2_TOKEN, m2test);
-    if(!cand&&_v3n%10===0) cand=v3Find(rs, V3_M2_TOKEN, m2test);
-    if(cand){ var m=V3_M2_RE.exec(rd(cand,90)||'');
-      if(m){ v3FnArg=m[1]; v3AccVar=m[2];
-        // M1 guard sits just before the else-block, same function (<=2KB back); REQUIRE getAds arg == fn arg
-        var win=cand.sub(2048), wh=[]; try{ wh=safeScanSync(win,2048,pat('getAds(')); }catch(e){}
-        for(var k=wh.length-1;k>=0&&!v3M1Site;k--){ var c=rd(wh[k].address,24), mm=c&&V3_M1_RE.exec(c);
-          if(mm&&mm[1]===v3FnArg){ v3M1Site=wh[k].address.add(13); v3M1Cond=mm[2]; } }
-        if(v3M1Site) v3M2Site=cand; else L('V3: M2 found @'+cand+' but no matching getAds('+v3FnArg+') guard near — waiting'); }
-    }
+    var loc=v3LocateMaster(v3AdvSite, rs, _v3n%10===0);
+    if(loc){ v3FnArg=loc.fnArg; v3AccVar=loc.acc;
+      if(loc.m1){ v3M1Site=loc.m1; v3M1Cond=loc.cond; v3M2Site=loc.m2; }
+      else L('V3: M2 found @'+loc.m2+' but no matching getAds('+v3FnArg+') guard near — waiting'); }
   }
   // --- ADV write: empty adverts.adBreaks at source. Mark done ONLY on verified read-back ---
   if(v3AdvSite&&!v3AdvDone&&!advDone&&!advwDone){
@@ -533,6 +554,42 @@ function patchV3(rs){ if(masterDone||(v3AdvDone&&v3MasterDone)) return;
     else { L('PATCH V3-MASTER: M1 write verify=FAIL @'+v3M1Site+' — not marking done, will retry'); }
   }
 }
+// ---------- (V3 copies) patch EVERY copy of the ad code, not just the first (#370, Dec 10 logs) ----------
+// Netflix can build several copies of its ad code in the first minutes (#370 Dec 10: copy 1 dropped ~20 s after
+// it was patched, a replacement re-patched by REARM, and still a pre-roll at the first title). patchV3 edits the
+// first hit only. After V3 has landed, this sweep looks for every remaining UNPATCHED copy (the ADV token no
+// longer matches an edited one) and patches each: in launch passes, in a REARM window and in the follow-up sweep. A copy only counts
+// as complete when its ad-break code AND its getAdMetadata (M2 + M1 guard) are both present; an incomplete one
+// (still loading, or a fragment) is left untouched, logged once, and retried on the next sweep. The newest
+// patched copy becomes the main one; the earlier ones go to v3Copies so the 15 s sentinel check watches them all.
+var V3_MAX_COPIES=8, V3_SWEEP_MS=10000;
+var v3Copies=[], _v3SweepT=0, _v3Partial={}, _v3CopyN=1;
+function v3SiteSpecs(tagN){ var out=[], sfx=tagN?('#'+tagN):'';
+  if(v3AdvDone&&v3AdvSite) out.push({lbl:'V3-ADV'+sfx,a:v3AdvSite.add(19),n:8});
+  if(v3M2Done&&v3M2Site) out.push({lbl:'V3-M2'+sfx,a:v3M2Site,n:46});
+  if(v3MasterDone&&v3M1Site) out.push({lbl:'V3-M1'+sfx,a:v3M1Site,n:1});
+  return out; }
+function v3SweepCopies(tag){
+  if(!(v3AdvDone&&v3MasterDone)) return 0;
+  var rs=jsRanges(), advs=v3FindAll(rs, V3_ADV_TOKEN, v3AdvTest), n=0;
+  for(var i=0;i<advs.length&&n<V3_MAX_COPIES;i++){ var adv=advs[i], key=String(adv);
+    var loc=v3LocateMaster(adv, rs, true);
+    if(!loc||!loc.m1){
+      if(!_v3Partial[key]){ _v3Partial[key]=1;
+        L(tag+': another copy of the ad code @'+adv+' is incomplete ('+(loc?'getAdMetadata without its getAds guard':'ad-break code without getAdMetadata')+'); left untouched, will look again'); }
+      continue; }
+    L(tag+': another unpatched copy of the ad code @'+adv+', patching it as well');
+    var prev=v3SiteSpecs(_v3CopyN), save=adState();
+    v3Clear(); v3AdvSite=adv; v3FnArg=loc.fnArg; v3AccVar=loc.acc; v3M2Site=loc.m2; v3M1Site=loc.m1; v3M1Cond=loc.cond;
+    try{ patchV3(rs); }catch(e){ L(tag+': copy @'+adv+' ERR '+e); }
+    if(v3AdvDone&&v3MasterDone){ _v3CopyN++; n++; for(var k=0;k<prev.length;k++) v3Copies.push(prev[k]);
+      L(tag+': copy '+_v3CopyN+' patched @'+adv+' ('+_v3CopyN+' copies of the ad code patched in this process)'+since()); continue; }
+    // Not fully landed: keep what was written in this copy under watch and put the previous main copy back.
+    var part=v3SiteSpecs(_v3CopyN+1); for(var q=0;q<part.length;q++) v3Copies.push(part[q]);
+    setAdState(save);
+    L(tag+': copy @'+adv+' only partly patched ('+(part.map(function(x){ return x.lbl; }).join('+')||'nothing written')+'); previous copy stays the main one');
+  }
+  return n; }
 // ---------- (MASTERdump) read-only recon: dump CURRENT getAdMetadata body on drift ----------
 // If BOTH the exact and wildcard MASTER matches miss, the drift is a real REFACTOR, not a rename —
 // we need the new source to re-anchor. This dumps ~500 chars from the getAdMetadata token to logcat
@@ -548,10 +605,10 @@ function dumpMASTER(){ if(masterDone||mdumpDone)return; _mdumpN++;
 }
 // ---------- (B) pause patch ----------
 var B_ANCHOR='void 0:e.displayAd',B_OLD='e.displayAd',B_NEW='void 0     ';
-var bDone=false;
+var bDone=false, bSite=null;   // bSite: last written site, a REARM sentinel
 function patchB(rs){ if(bDone)return; var p=pat(B_ANCHOR);
   for(var i=0;i<rs.length;i++){var r=rs[i];if(r.size>128*1024*1024)continue;
-    try{var h=safeScanSync(r.base,r.size,p);for(var j=0;j<h.length;j++){var t=h[j].address.add(7);var cur=null;try{cur=t.readCString(B_OLD.length);}catch(e){}if(cur!==B_OLD)continue;Memory.protect(t,B_NEW.length,'rw-');t.writeByteArray(bytesOf(B_NEW));bDone=true;L('PATCH B: pause z() displayAd->void0 @'+t);}}catch(e){}}
+    try{var h=safeScanSync(r.base,r.size,p);for(var j=0;j<h.length;j++){var t=h[j].address.add(7);var cur=null;try{cur=t.readCString(B_OLD.length);}catch(e){}if(cur!==B_OLD)continue;Memory.protect(t,B_NEW.length,'rw-');t.writeByteArray(bytesOf(B_NEW));bDone=true;bSite=t;L('PATCH B: pause z() displayAd->void0 @'+t);}}catch(e){}}
 }
 // ---------- (FP) local network fingerprint minimization (OPT-IN; default OFF) ----------
 // Blanks ip/ipv6/mac/ssid in the c() interface map that feeds the nrdp device signal
@@ -918,7 +975,9 @@ function patchGibbonBootstrap() {
 }
 
 var tries=0, gibbonUp=false, killAt=0;
-function apply(){ if(hhYield()||adkDefer()){ setTimeout(apply,500); return; } tries++; var pt0=Date.now(); var rs=rwRanges();
+function apply(){ if(hhYield()||adkDefer()){ setTimeout(apply,500); return; }
+  if(rearmBusy){ setTimeout(apply,5000); return; }   // a REARM window owns the ad flags until it ends
+  tries++; var pt0=Date.now(); var rs=rwRanges();
   // 'nrdp.gibbon' only has to be seen ONCE (was re-scanned on every pass).
   if(!gibbonUp){ var gp=pat('nrdp.gibbon');
     for(var i=0;i<rs.length&&!gibbonUp;i++){if(rs[i].size>128*1024*1024)continue;try{if(safeScanSync(rs[i].base,rs[i].size,gp).length)gibbonUp=true;}catch(e){}} }
@@ -926,6 +985,8 @@ function apply(){ if(hhYield()||adkDefer()){ setTimeout(apply,500); return; } tr
     // V3 re-anchor (#212/#232 re-minify): big-region aware, supersedes the legacy ad scans. Runs first;
     // once it lands (v3AdvDone && v3MasterDone) the legacy block below is skipped.
     if(!(v3AdvDone&&v3MasterDone)){ try{ patchV3(jsRanges()); }catch(e){} }
+    // ...and every other copy of it (#370): Netflix may drop the copy V3 edited first and run another one.
+    if(v3AdvDone&&v3MasterDone&&Date.now()-_v3SweepT>=V3_SWEEP_MS){ _v3SweepT=Date.now(); try{ v3SweepCopies('V3'); }catch(e){ L('V3 sweep ERR '+e); } }
     // MASTER supersedes A/A2/ADV/DAI on 13.0.1+ (see MASTER comment): once it landed, stop paying 5 full-heap
     // scans per pass for anchors that are known to scan-miss on this build.
     if(!masterDone){patchA(rs);patchA2(rs);patchADV(rs);if(!advDone)patchADVw(rs);patchDAI(rs);patchMASTER(rs);if(!masterDone)patchMASTERw(rs);}
@@ -951,6 +1012,227 @@ function apply(){ if(hhYield()||adkDefer()){ setTimeout(apply,500); return; } tr
   setTimeout(apply, Math.max(base, dur*(killed?3:1)));
 }
 
+// ---------- (REARM) re-apply the ad kill when Netflix rebuilds its ad code in the same process (#370) ----------
+// Every edit above is made once per COPY of Netflix's JavaScript, and after `apply DONE` nothing scans again.
+// On Fire TV the clone survives sleep for a day or more. #370's logs (4K Max AFTKA, Fire OS 7, 1.62.4) show
+// pre-rolls in a process patched ~23 h earlier (verify=OK, no restart, no new `killads ready`) right after
+// the TV woke, while fresh processes were ad-free; #254 (onn) reads the same: "ads the next day, force stop
+// fixes it". The leading explanation is that Netflix rebuilds its JS inside the process when it resumes, so
+// the live ad code is a fresh, unpatched copy. REARM watches for that cheaply and re-runs what had landed:
+//  - wake: a WAKE_TICK_MS timer that fires > WAKE_GAP_MS late (wall clock) means the process was suspended;
+//  - sentinel: every SENTINEL_MS the bytes written at the last landing are re-read (through the kernel copy
+//    on Amazon ARM32, so a freed page is an error value, not a fault); if they changed, that copy is gone;
+//  - periodic (from #369): every SCAN_EVERY_MS a read-only scan looks for an UNPATCHED copy of a family that
+//    landed. It covers a rebuild while the TV is awake that leaves the patched copy in memory, which the two
+//    triggers above can't see (coffey, onn 4K Plus: ads back in a clone process alive ~41 h; #369).
+// A trigger opens a window that clears the ad flags and re-runs only the families that had landed (V3,
+// MASTER/MASTERw, A, A2, ADV/ADVw, DAI, B). Their search tokens no longer match a copy we already edited,
+// so every hit is unpatched code. After a landing, one more sweep looks for a second unpatched copy (V3
+// edits the first hit only). If nothing is found within REARM_WINDOW_MS the previous state is restored:
+// the patched copy is still the live one. Both outcomes are logged (`REARM #n: ...`), so a device log
+// tells the two explanations apart. Cost: at most one window of launch-like scans per trigger; between
+// triggers, a timestamp compare every 5 s, a few small reads every 15 s, and the periodic scan (~5 s on an
+// onn 4K Plus every 5 min; every 15 min on Amazon, where every scan goes through the slower kernel copy).
+var REARM_ENABLED=true;
+var WAKE_TICK_MS=5000, WAKE_GAP_MS=60000, SENTINEL_MS=15000;
+var REARM_WINDOW_MS=3*60*1000;          // nothing unpatched by then: the patched copy is still the live one
+var REARM_CONFIRMED_MAX_MS=30*60*1000;  // unpatched code was found: keep hunting the families still missing
+var rearmBusy=false, rearmN=0, rearmT=0, rearmPlan=null, rearmSaved=null, rearmFound=false, rearmChecked=false, _rearmPass=0;
+var sentinels=[], _sentKey='', _sentLast=0, _wdLast=0, _sentBuf=null;
+function secs(ms){ return (ms/1000).toFixed(1)+' s'; }
+// Bytes at addr as a latin1 string, or null if unreadable. On Amazon ARM32 only the kernel reader is used: a
+// patched page may have been freed, and a direct read fault is what crashes those Sticks (#317).
+function readSite(addr,n){
+  if(scanMode==='snapshot'){
+    if(!kernelRead||n>128) return null;
+    if(!_sentBuf) _sentBuf=Memory.alloc(128);
+    var got=-1; try{ got=kernelRead(_sentBuf,addr,n); }catch(e){ return null; }
+    if(got!==n) return null;
+    addr=_sentBuf;
+  }
+  try{ var b=new Uint8Array(addr.readByteArray(n)), s=''; for(var i=0;i<n;i++) s+=String.fromCharCode(b[i]); return s; }
+  catch(e){ return null; }
+}
+function sentinelKey(){ return [v3AdvDone&&v3AdvSite, v3M2Done&&v3M2Site, v3MasterDone&&v3M1Site, bDone&&bSite, v3Copies.length].join(','); }
+// Record what the last landing wrote. Without a fault-free reader (Amazon, kernel reader unavailable) there
+// are no sentinels and only the wake trigger runs.
+function noteSentinels(){
+  _sentKey=sentinelKey(); sentinels=[];
+  if(scanMode==='snapshot'&&!kernelRead) return;
+  var want=[];
+  if(v3AdvDone&&v3AdvSite) want.push(['V3-ADV',v3AdvSite.add(19),8]);
+  if(v3M2Done&&v3M2Site) want.push(['V3-M2',v3M2Site,46]);
+  if(v3MasterDone&&v3M1Site) want.push(['V3-M1',v3M1Site,1]);
+  if(bDone&&bSite) want.push(['B',bSite,B_NEW.length]);
+  for(var i=0;i<want.length;i++){ var x=readSite(want[i][1],want[i][2]); if(x!==null) sentinels.push({lbl:want[i][0],a:want[i][1],x:x}); }
+  // Earlier patched copies (#370): keep watching each while it still holds our edit; drop it once it is gone.
+  var keep=[], gone=[];
+  for(var j=0;j<v3Copies.length;j++){ var c=v3Copies[j];
+    if(c.x===undefined){ c.x=readSite(c.a,c.n); }
+    if(c.x!==null&&readSite(c.a,c.n)===c.x){ keep.push(c); sentinels.push({lbl:c.lbl,a:c.a,x:c.x}); } else gone.push(c.lbl); }
+  if(gone.length) L('REARM: earlier patched copy no longer in memory, stopped watching '+gone.join('+'));
+  v3Copies=keep; _sentKey=sentinelKey();
+}
+function badSentinels(){ var bad=[]; for(var i=0;i<sentinels.length;i++){ var s=sentinels[i]; if(readSite(s.a,s.x.length)!==s.x) bad.push(s.lbl); } return bad; }
+function sentinelSummary(){ if(!sentinels.length) return 'patched-copy check off';
+  var bad=badSentinels(); return 'patched copy intact '+(sentinels.length-bad.length)+'/'+sentinels.length+(bad.length?' (changed: '+bad.join('+')+')':''); }
+// The ad-kill state REARM clears, restores or partly resets.
+function adState(){ return {aDone:aDone,a2Done:a2Done,advDone:advDone,advwDone:advwDone,daiDone:daiDone,m1Done:m1Done,m2Done:m2Done,
+  masterDone:masterDone,mwDone:mwDone,bDone:bDone,bSite:bSite,v3AdvDone:v3AdvDone,v3MasterDone:v3MasterDone,v3M2Done:v3M2Done,
+  v3Waited:v3Waited,v3AdvSite:v3AdvSite,v3M2Site:v3M2Site,v3M1Site:v3M1Site,v3M1Cond:v3M1Cond,v3FnArg:v3FnArg,v3AccVar:v3AccVar}; }
+function setAdState(s){ aDone=s.aDone;a2Done=s.a2Done;advDone=s.advDone;advwDone=s.advwDone;daiDone=s.daiDone;m1Done=s.m1Done;m2Done=s.m2Done;
+  masterDone=s.masterDone;mwDone=s.mwDone;bDone=s.bDone;bSite=s.bSite;v3AdvDone=s.v3AdvDone;v3MasterDone=s.v3MasterDone;v3M2Done=s.v3M2Done;
+  v3Waited=s.v3Waited;v3AdvSite=s.v3AdvSite;v3M2Site=s.v3M2Site;v3M1Site=s.v3M1Site;v3M1Cond=s.v3M1Cond;v3FnArg=s.v3FnArg;v3AccVar=s.v3AccVar;
+  _v3last=0; }
+var AD_CLEAR={aDone:false,a2Done:false,advDone:false,advwDone:false,daiDone:false,m1Done:false,m2Done:false,masterDone:false,mwDone:false,
+  bDone:false,bSite:null,v3AdvDone:false,v3MasterDone:false,v3M2Done:false,v3Waited:false,v3AdvSite:null,v3M2Site:null,v3M1Site:null,
+  v3M1Cond:null,v3FnArg:null,v3AccVar:null};
+// Clear only V3's state (and the shared flags V3 sets) so patchV3 starts over on another copy.
+function v3Clear(){ var s=adState();
+  s.v3AdvDone=s.v3MasterDone=s.v3M2Done=s.v3Waited=s.masterDone=s.mwDone=s.advwDone=false;
+  s.v3AdvSite=s.v3M2Site=s.v3M1Site=s.v3M1Cond=s.v3FnArg=s.v3AccVar=null; setAdState(s); }
+// Families that had landed, keyed by the names the PATCH lines use.
+function planNow(){ return {'V3-ADV':v3AdvDone,'V3-MASTER':v3MasterDone,'MASTER':m1Done&&m2Done&&!mwDone,'MASTERw':mwDone&&!v3MasterDone,
+  'A':aDone,'A2':a2Done,'ADV':advDone,'ADVw':advwDone&&!v3AdvDone,'DAI':daiDone,'B':bDone}; }
+function famDone(k){ switch(k){
+  case 'V3-ADV': return v3AdvDone; case 'V3-MASTER': return v3MasterDone; case 'MASTER': case 'MASTERw': return masterDone;
+  case 'A': return aDone; case 'A2': return a2Done; case 'ADV': return advDone; case 'ADVw': return advwDone;
+  case 'DAI': return daiDone; case 'B': return bDone; } return true; }
+// Families that have landed in this process: the current flags plus every family an earlier window planned.
+function landedPlan(){ var p=planNow(), k; if(rearmPlan) for(k in rearmPlan) p[k]=p[k]||rearmPlan[k]; return p; }
+function famList(p,landed){ var out=[]; for(var k in p) if(p[k]&&famDone(k)===landed) out.push(k); return out; }
+function rearmEverLanded(){ return !!(rearmPlan||masterDone||aDone||a2Done||advDone||daiDone); }
+function rearm(reason){ if(!REARM_ENABLED) return;
+  var now=Date.now();
+  if(rearmBusy){ rearmT=now; L('REARM #'+rearmN+': '+reason+' — window restarted'); return; }
+  rearmN++;
+  var p=landedPlan();   // a family once landed stays in the plan
+  rearmPlan=p; rearmSaved=adState();
+  var st=sentinelSummary();
+  setAdState(AD_CLEAR); rearmBusy=true; rearmT=now; rearmFound=false; rearmChecked=false; _rearmPass=0;
+  L('REARM #'+rearmN+': '+reason+'; '+st+'; re-checking '+famList(p,false).join('+')+' for up to '+secs(REARM_WINDOW_MS)+since());
+  setTimeout(rearmPass,0);
+}
+// Fields each family owns in adState(), for putting back a family the window never found unpatched.
+var FAM_FIELDS={'V3':['v3AdvDone','v3MasterDone','v3M2Done','v3Waited','v3AdvSite','v3M2Site','v3M1Site','v3M1Cond','v3FnArg','v3AccVar','masterDone','mwDone','advwDone'],
+  'MASTER':['masterDone','mwDone','m1Done','m2Done'],'MASTERw':['masterDone','mwDone'],'A':['aDone'],'A2':['a2Done'],'ADV':['advDone'],
+  'ADVw':['advwDone'],'DAI':['daiDone'],'B':['bDone','bSite']};
+// A window that found SOME unpatched code (say B in a late copy) but not the rest: for the families it never
+// found, the earlier patched copy is still the live one, so their saved state comes back (and their sentinels
+// with it). Without this the ad-kill flags stayed false after the window and the main copy went unwatched.
+function rearmKeepMissing(miss){ if(!miss.length||!rearmSaved) return;
+  var s=adState(), back=[], v3=false, i, f, fam;
+  for(i=0;i<miss.length;i++){ fam=(miss[i]==='V3-ADV'||miss[i]==='V3-MASTER')?'V3':miss[i];
+    if(fam==='V3'){ if(v3) continue; v3=true; if(v3AdvDone||v3MasterDone) continue; }   // V3 is one copy's set of sites
+    f=FAM_FIELDS[fam]; if(!f) continue;
+    for(var k=0;k<f.length;k++){ var n=f[k]; if(typeof s[n]==='boolean') s[n]=s[n]||rearmSaved[n]; else if(s[n]==null) s[n]=rearmSaved[n]; }
+    back.push(fam); }
+  if(back.length){ setAdState(s); L('REARM #'+rearmN+': kept the earlier patch for '+back.join('+')+' (no unpatched copy of it found)'); } }
+function rearmEnd(msg){ rearmBusy=false; L('REARM #'+rearmN+': '+msg+' (passes='+_rearmPass+')'+since()); noteSentinels(); _scanLast=Date.now();
+  if(v3AdvDone&&v3MasterDone) followStart('after REARM #'+rearmN); }
+function rearmPass(){ if(!rearmBusy) return;
+  if(hhYield()||adkDefer()){ setTimeout(rearmPass,1000); return; }
+  var t0=Date.now(), p=rearmPlan, el=t0-rearmT, rs=null, v3=p['V3-ADV']||p['V3-MASTER']; _rearmPass++;
+  function R(){ return rs||(rs=rwRanges()); }
+  try{
+    if((p['V3-ADV']&&!v3AdvDone)||(p['V3-MASTER']&&!v3MasterDone)) patchV3(jsRanges());
+    else if(v3&&!rearmChecked){ rearmChecked=true;   // V3 edits the first hit only: patch every other copy too
+      v3SweepCopies('REARM #'+rearmN); }
+    if((p['MASTER']||p['MASTERw'])&&!masterDone){ if(p['MASTER']) patchMASTER(R()); if(!masterDone&&p['MASTERw']) patchMASTERw(R()); }
+    if(p['A']) patchA(R()); if(p['A2']) patchA2(R()); if(p['ADV']) patchADV(R()); if(p['ADVw']) patchADVw(R());
+    if(p['DAI']) patchDAI(R()); if(p['B']) patchB(R());
+  }catch(e){ L('REARM pass ERR '+e); }
+  var got=famList(p,true), miss=famList(p,false), now=Date.now();
+  if(got.length&&!rearmFound){ rearmFound=true; L('REARM #'+rearmN+': unpatched ad code found and patched after '+secs(now-rearmT)+' ('+got.join('+')+')'); }
+  if(!miss.length&&(!v3||rearmChecked)){ rearmEnd('ad kill re-applied ('+got.join('+')+') after '+secs(now-rearmT)); return; }
+  if(!rearmFound&&el>=REARM_WINDOW_MS){ var st=sentinelSummary(); setAdState(rearmSaved);
+    rearmEnd('no unpatched ad code in '+secs(REARM_WINDOW_MS)+'; the patched copy is still the live one ('+st+')'); return; }
+  if(rearmFound&&el>=REARM_CONFIRMED_MAX_MS){ rearmKeepMissing(miss); rearmEnd('stopped after '+secs(el)+'; still missing: '+miss.join('+')); return; }
+  var dur=now-t0, early=el<60000;
+  setTimeout(rearmPass, Math.max(early?2000:(rearmFound?60000:20000), dur*(early?2:3)));
+}
+// Periodic check (from #369). Read-only: a patched site no longer matches its own anchor, so any hit is a fresh,
+// unpatched copy, and the test on it mirrors what that family's patcher checks before writing. A hit opens a
+// REARM window, which does the writing. Covers the families current builds land (V3, B) plus the exact legacy
+// anchors (ADV, MASTER, A2); A, DAI and the wildcard fallbacks are re-checked only by the wake and sentinel
+// triggers. Reads go through readSite, so on Amazon ARM32 they use only the kernel reader (#317). Periodic
+// re-arms are spaced SCAN_REARM_MIN_MS apart and capped at SCAN_REARM_MAX per process; at the cap only this
+// check stops. The wake and sentinel triggers are not capped: each needs a real wake or a changed patched site.
+var SCAN_FIRST_MS=5*60*1000, SCAN_EVERY_MS=5*60*1000, SCAN_EVERY_AMAZON_MS=15*60*1000, SCAN_LOG_MS=30*60*1000;
+var SCAN_REARM_MIN_MS=10*60*1000, SCAN_REARM_MAX=12;
+var _scanLast=0, _scanN=0, _scanLogT=0, _scanRearms=0, _scanRearmT=0, _scanOff=false;
+function scanEvery(){ return scanMode==='snapshot'?SCAN_EVERY_AMAZON_MS:SCAN_EVERY_MS; }
+function freshCopy(p){ var js=jsRanges(), a;
+  function rx(re,back){ return function(x){ var b=back?x.sub(back):x, c=readSite(b,90); return (c&&re.test(c))?b:null; }; }
+  function at(off,want){ return function(x){ return readSite(x.add(off),want.length)===want?x:null; }; }
+  if(p['V3-ADV']&&(a=v3Find(js,V3_ADV_TOKEN,rx(V3_ADV_RE,0)))) return 'V3-ADV@'+a;
+  if(p['V3-MASTER']&&(a=v3Find(js,V3_M2_TOKEN,rx(V3_M2_RE,14)))) return 'V3-M2@'+a;
+  if(p['ADV']&&(a=v3Find(js,pat(ADV_ANCHOR),at(ADV_OFF,ADV_EXP)))) return 'ADV@'+a;
+  if(p['MASTER']&&(a=v3Find(js,pat(M1_ANCHOR),at(M1_OFF,M1_EXP)))) return 'M1@'+a;
+  if(p['A2']&&(a=v3Find(js,pat(A2_ANCHOR),at(A2_OFF,A2_EXP)))) return 'A2@'+a;
+  if(p['B']&&(a=v3Find(js,pat(B_ANCHOR),at(7,B_OLD)))) return 'B@'+a;
+  return null; }
+function periodicCheck(now){
+  if(_scanOff) return;
+  if(now-(_scanLast||KT0)<(_scanLast?scanEvery():SCAN_FIRST_MS)) return;
+  if(hhYield()||adkDefer()) return;   // next tick
+  if(scanMode==='snapshot'&&!kernelRead){ _scanOff=true; L('REARM check off: no fault-free reader on this device (wake and sentinel triggers stay on)'); return; }
+  _scanLast=now; _scanN++;
+  var hit=null; try{ hit=freshCopy(landedPlan()); }catch(e){ L('REARM check ERR '+e); }
+  var t1=Date.now(); _wdLast=t1;   // the scan's own run time is not a wake gap
+  if(!hit){
+    if(_scanN===1||t1-_scanLogT>=SCAN_LOG_MS){ _scanLogT=t1;
+      L('REARM check ok: no unpatched ad code (check '+_scanN+', '+(t1-now)+' ms, every '+secs(scanEvery())+', periodic re-arms='+_scanRearms+')'+since()); }
+    return; }
+  if(_scanRearms>=SCAN_REARM_MAX){ _scanOff=true;
+    L('REARM check: unpatched '+hit+', but the periodic re-arm cap ('+SCAN_REARM_MAX+') is reached; periodic check stopped (wake and sentinel triggers stay on)'); return; }
+  if(_scanRearmT&&t1-_scanRearmT<SCAN_REARM_MIN_MS){
+    L('REARM check: unpatched '+hit+'; re-arm deferred (last periodic one '+secs(t1-_scanRearmT)+' ago)'); return; }
+  _scanRearms++; _scanRearmT=t1;
+  rearm('periodic check: unpatched '+hit+' ('+_scanRearms+'/'+SCAN_REARM_MAX+')');
+}
+// Follow-up sweep (#370, Dec 10 initial log). In that process copy 1 was patched at t+32 s, dropped, and
+// its replacement re-patched by REARM #1 at t+52 s; `apply DONE` followed at t+61 s and nothing scanned again
+// until the periodic check at +5 min. A pre-roll still played at the first title, ~2.4 min after launch,
+// most likely from a further copy Netflix built after the launch passes stopped (the household module is known
+// to be re-evaluated on PLAY, see the HH section). So for FOLLOW_MS after the kill first lands, and again after
+// every REARM window, a read-only check every FOLLOW_EVERY_MS looks for an unpatched V3 copy (reads through
+// readSite, so only the kernel reader on Amazon ARM32) and, on a hit, patches every unpatched copy in place
+// with v3SweepCopies. The patched copies stay as they are, so no flags are cleared and no window is opened.
+var FOLLOW_MS=10*60*1000, FOLLOW_EVERY_MS=15000, FOLLOW_EVERY_AMAZON_MS=30000;
+var _followUntil=0, _followLast=0, _followN=0, _followHits=0, _followOn=false;
+function followEvery(){ return scanMode==='snapshot'?FOLLOW_EVERY_AMAZON_MS:FOLLOW_EVERY_MS; }
+function followStart(why){ if(!REARM_ENABLED) return; _followUntil=Date.now()+FOLLOW_MS; _followLast=Date.now();
+  if(!_followOn){ _followOn=true; _followN=0; _followHits=0;
+    L('V3 follow-up: checking for a further copy of the ad code every '+secs(followEvery())+' for '+secs(FOLLOW_MS)+' ('+why+')'+since()); } }
+function followCheck(now){
+  if(!_followOn) return false;
+  if(now>=_followUntil){ _followOn=false;
+    L('V3 follow-up: done ('+_followN+' checks, '+_followHits+' further cop'+(_followHits===1?'y':'ies')+' patched)'+since()); return false; }
+  if(now-_followLast<followEvery()||!(v3AdvDone&&v3MasterDone)) return false;
+  if(hhYield()||adkDefer()) return false;
+  if(scanMode==='snapshot'&&!kernelRead) return false;
+  _followLast=now; _followN++;
+  var hit=null; try{ hit=v3Find(jsRanges(), V3_ADV_TOKEN, function(x){ var c=readSite(x,90); return (c&&V3_ADV_RE.test(c))?x:null; }); }catch(e){ L('V3 follow-up ERR '+e); }
+  var n=0;
+  if(hit){ try{ n=v3SweepCopies('V3 follow-up'); }catch(e){ L('V3 follow-up ERR '+e); } _followHits+=n; if(n) noteSentinels(); }
+  _wdLast=Date.now();   // the scan's own run time is not a wake gap
+  return true; }
+// The watchdog: wake gap first (even mid-window, it restarts the window), then the sentinel reads, then the
+// periodic check.
+function wakeWatch(){ var now=Date.now(), gap=_wdLast?now-_wdLast:0; _wdLast=now;
+  setTimeout(wakeWatch,WAKE_TICK_MS);
+  if(!rearmEverLanded()) return;
+  if(gap>WAKE_GAP_MS){ rearm('wake: '+secs(gap)+' between '+secs(WAKE_TICK_MS)+' ticks (process was suspended)'); return; }
+  if(rearmBusy) return;
+  if(!_followUntil&&v3AdvDone&&v3MasterDone) followStart('ad kill landed');
+  if(sentinelKey()!==_sentKey){ noteSentinels(); _sentLast=now; return; }
+  if(sentinels.length&&now-_sentLast>=SENTINEL_MS){ _sentLast=now;
+    var bad=badSentinels(); if(bad.length){ rearm('patched '+bad.join('+')+' no longer in memory'); return; } }
+  if(followCheck(now)) return;
+  periodicCheck(now);
+}
+
 // ---------- monitor (read-only) ----------
 var KILLMARK=pat('__adkill'),REALPOD=pat('ads":[{'),DISPAD=pat('displayAd":{'),BM=pat('"bookmark":');
 function readNumAfter(addr,skip){ try{var s=addr.add(skip).readCString(14);var m=/^([0-9]{1,12})/.exec(s);return m?parseInt(m[1],10):-1;}catch(e){return -1;} }
@@ -971,7 +1253,7 @@ function observe(){ if(hhYield()||adkDefer()){ setTimeout(observe,1000); return;
   if(cyc<560) setTimeout(observe,3000);   // ~28 min coverage
 }
 
-L('killads ready [stability build: scan budget + device-range filter, monitor '+(OBSERVE_ENABLED?'ON':'OFF')+'] (A/A2/ADV/DAI/MASTER ad-kill + B pause, single-shot)');
+L('killads ready [stability build: scan budget + device-range filter, monitor '+(OBSERVE_ENABLED?'ON':'OFF')+'] (A/A2/ADV/DAI/MASTER ad-kill + B pause, single-shot per copy, REARM '+(REARM_ENABLED?'ON':'OFF')+')');
 setTimeout(apply,5000);
 if(OBSERVE_ENABLED) setTimeout(observe,9000);
 // ANCHOR MAP (drift self-detection) — periodic at-a-glance hook state on its OWN timer, so the summary
@@ -988,6 +1270,7 @@ L('fastMASTER armed (getAdMetadata early race-win scanner — beat first-title p
 setTimeout(fastMASTER,200);
 L('dumpMASTER armed (recon: dump getAdMetadata body if both exact+wildcard MASTER miss — #166)');
 setTimeout(dumpMASTER,2000);
+if(REARM_ENABLED){ L('wakeWatch armed (#370: re-apply the ad kill if Netflix rebuilds its ad code after sleep; periodic check every 5 min, 15 min on Amazon, #369)'); setTimeout(wakeWatch,WAKE_TICK_MS); }
 if(HH_ENABLED){ L('fastHH armed (household prompt suppression, early race-win scanner)'); setTimeout(fastHH,200);
 }
 if(CLCS_PROBE_ENABLED){ L('clcsProbe armed (DEV recon: locate runtime CLCS interstitial consumer — Nikflix seam)'); setTimeout(clcsProbe,200); }
