@@ -190,6 +190,8 @@ ok(!loggedSince(mark, /^REARM #/), 'a 59 s late tick is not treated as a wake');
 // 10. Periodic check (from #369): a rebuild while awake that leaves the patched copy in memory.
 // tick(ms): advance the clock with the 5 s watchdog running all along (no wake gap), then run one tick.
 function tick(ms) { clock += ms; sandbox._wdLast = clock - 5000; T.wakeWatch(); }
+// The follow-up sweep (case 12) would catch these fresh copies first; this case is about the periodic check.
+const followMs = sandbox.FOLLOW_MS; sandbox.FOLLOW_MS = 0; sandbox._followOn = false;
 const every = sandbox.SCAN_EVERY_MS;
 const copies = () => ranges.map(r => MEM.toString('latin1', r.base.o, r.base.o + REGION)).join('');
 // 10a. Only patched copies in memory: the check logs its heartbeat, writes nothing and opens no window.
@@ -251,6 +253,7 @@ sandbox.Memory.scanSync = realScan;
 const slowMs = clock - slow0 - every;
 mark = since(); clock += 5000; T.wakeWatch();
 ok(slowMs > 60000 && !loggedSince(mark, /^REARM #\d+: wake/), 'a slow periodic scan (' + slowMs / 1000 + ' s) does not count as a wake gap');
+sandbox.FOLLOW_MS = followMs;
 
 // 11. #370 (Dec 10 logs): two copies of the ad code at launch. The launch pass must patch both, watch both, and
 // cope with a copy that is incomplete when first seen. Fresh script instance, fresh memory.
@@ -305,6 +308,55 @@ ok(slowMs > 60000 && !loggedSince(mark, /^REARM #\d+: wake/), 'a slow periodic s
   clock += 5000; U.wakeWatch();
   ok(sb2.sentinels.length === 7 && sb2.sentinels.some(x => x.lbl === 'V3-ADV'), 'the main copy is still watched after the window: ' + sb2.sentinels.length);
   ok(patched(a2) && v3patched(pr) && sb2.masterDone, 'the remaining copies stay patched');
+}
+
+// 12. #370 Dec 10 initial log: copy 1 patched, dropped and its replacement re-patched by REARM, launch passes
+// stop at `apply DONE`, then a further copy appears before the first title (~90 s later). The follow-up sweep
+// must patch it well before the 5 min periodic check.
+{
+  MEM.fill(0); brk = 0x1000; ranges = []; timers = []; logs.length = 0; clock = 1765410000000;
+  const sb3 = {};
+  for (const k of ['console', 'Memory', 'ptr', 'NativePointer', 'Date', 'JSON', 'Math', 'Object', 'String', 'Number',
+    'Uint8Array', 'parseInt', 'isNaN', 'NativeFunction', 'Module', 'Process', 'setTimeout']) sb3[k] = sandbox[k];
+  vm.createContext(sb3);
+  vm.runInContext(fs.readFileSync(SRC, 'latin1') + '\n;this.__t={wakeWatch,apply};', sb3);
+  const W = sb3.__t;
+  const gb = alloc(4096); MEM.write('nrdp.gibbon', gb + 64, 'latin1'); ranges.push({ base: new P(gb), size: 4096, file: null });
+  const d1 = newCopy();
+  let m = 0; const lg = re => logs.slice(m).some(x => re.test(x));
+  const t0 = clock;
+  clock += 32000; W.apply();
+  ok(patched(d1) && sb3.v3MasterDone, 'Dec 10 replay: copy 1 patched at launch');
+  // Copy 1 is dropped and a replacement built; the 15 s check notices, REARM patches the replacement.
+  const wd = ms => { clock += ms; sb3._wdLast = clock - 5000; W.wakeWatch(); };
+  wd(5000);
+  ok(lg(/^V3 follow-up: checking for a further copy of the ad code every 15\.0 s for 600\.0 s \(ad kill landed\)/), 'follow-up starts when the kill lands');
+  MEM.fill(0x55, d1.base.o + AT, d1.base.o + AT + AD_CODE.length);
+  const d2 = newCopy();
+  m = logs.length; wd(15000);
+  ok(lg(/^REARM #1: patched V3-ADV\+V3-M2\+V3-M1\+B no longer in memory/), 'Dec 10 replay: dropped copy 1 opens REARM #1');
+  for (let n = 0; n < 1000 && sb3.rearmBusy; n++) { const i = timers.findIndex(t => t.fn.name === 'rearmPass'); if (i < 0) break;
+    const t = timers.splice(i, 1)[0]; clock += t.ms; sb3._wdLast = clock; t.fn(); }
+  ok(patched(d2) && lg(/^REARM #1: ad kill re-applied/), 'Dec 10 replay: REARM patches the replacement');
+  // Launch passes stop. ~90 s later, before the first title, Netflix builds copy 3; copy 2 stays intact.
+  sb3.tries = 0; timers = []; W.apply();
+  wd(30000);
+  const d3 = newCopy(); const born = clock;
+  m = logs.length;
+  const v3ok = r => { const t = text(r); return t.includes(')?[]:[]   .map(') && t.includes('getAds(a);if(0){') && t.includes('else{if(1)b=[];else '); };
+  for (let i = 0; i < 4 && !v3ok(d3); i++) wd(5000);
+  ok(v3ok(d3) && clock - born <= 20000, 'Dec 10 replay: the further copy is patched within ' + (clock - born) / 1000 + ' s, not at the 5 min check');
+  ok(lg(/^V3 follow-up: another unpatched copy of the ad code @0x[0-9a-f]+, patching it as well/) && !lg(/^REARM #2/), 'patched in place: logged, no REARM window');
+  ok(patched(d2) && sb3.masterDone && sb3.v3MasterDone, 'copy 2 untouched and the kill state kept');
+  wd(5000); wd(5000);
+  ok(sb3.sentinels.some(x => x.lbl === 'V3-ADV') && sb3.sentinels.some(x => /^V3-ADV#/.test(x.lbl)), 'both live copies are watched');
+  // With nothing new, follow-up checks write nothing; they stop FOLLOW_MS after the last start.
+  const snap = MEM.toString('latin1'); m = logs.length;
+  for (let i = 0; i < 6; i++) wd(15000);
+  ok(MEM.toString('latin1') === snap, 'follow-up checks with nothing new write nothing');
+  m = logs.length; wd(sb3._followUntil - clock + 1);
+  ok(lg(/^V3 follow-up: done \(\d+ checks, 1 further copy patched\)/) && !sb3._followOn, 'follow-up stops after its window and logs a summary');
+  ok(clock - t0 < 15 * 60e3, 'replay stayed inside the first 15 min');
 }
 
 console.log(fail ? ('\n' + fail + ' FAILED') : '\nALL PASS');
