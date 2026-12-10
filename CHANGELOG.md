@@ -1,3 +1,10 @@
+## [1.63.3](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.63.2...v1.63.3) (2026-12-10)
+
+
+### Bug Fixes
+
+* **netflix:** re-apply the ad kill after the TV wakes and catch later copies of the ad code ([#370](https://github.com/ajstrick81/morphe-androidtv-patches/issues/370)) ([#375](https://github.com/ajstrick81/morphe-androidtv-patches/issues/375)) ([5872c2e](https://github.com/ajstrick81/morphe-androidtv-patches/commit/5872c2e0b1801ac16aeb598d506240b92b0b918a)), closes [#369](https://github.com/ajstrick81/morphe-androidtv-patches/issues/369)
+
 ## [1.63.2](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.63.1...v1.63.2) (2026-12-09)
 
 
