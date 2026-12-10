@@ -154,6 +154,8 @@ const c3 = newCopy(), c4 = newCopy();
 clock += 3600e3; mark = since(); T.wakeWatch(); drain();
 ok(patched(c3) && patched(c4), 'two fresh copies: both patched');
 ok(loggedSince(mark, /^REARM #3: another unpatched copy of the ad code/), 'second copy logged');
+ok(sandbox.v3Copies.length === 3 && sandbox.v3Copies.every(c => c.a.o > c3.base.o && c.a.o < c3.base.o + REGION),
+  'two fresh copies: the first one stays under watch');
 
 // 7. Sentinel trigger without a wake gap: the last patched copy is released and a new one appears.
 const c5 = newCopy();
@@ -177,7 +179,8 @@ sandbox.kernelRead = (dst, src, n) => {
 };
 ok(T.readSite(new P(0x10), 8) === null && kcalls.length === 1, 'Amazon: an unmapped site reads as null via the kernel reader');
 T.noteSentinels();
-ok(sandbox.sentinels.length === 4 && kcalls.length === 5, 'Amazon: sentinels recorded through the kernel reader');
+const extra = sandbox.v3Copies.length;   // earlier patched copies (case 6) are watched too
+ok(extra === 3 && sandbox.sentinels.length === 4 + extra && kcalls.length === 5 + extra, 'Amazon: sentinels recorded through the kernel reader (every patched copy)');
 sandbox.scanMode = saved.mode; sandbox.kernelRead = saved.kr; T.noteSentinels();
 
 // 9. A tick that is late but under the gap threshold is not a wake.
@@ -197,7 +200,7 @@ ok(copies() === snap && !sandbox.rearmBusy && sandbox.masterDone && sandbox.bDon
 // 10b. Netflix rebuilds its ad code while awake; the patched copy stays (sentinels intact, no wake gap).
 const c6 = newCopy();
 tick(5000); mark = since(); tick(every);
-ok(loggedSince(mark, /^REARM #5: periodic check: unpatched V3-ADV@0x[0-9a-f]+ \(1\/12\); patched copy intact 4\/4; re-checking V3-ADV\+V3-MASTER\+B/),
+ok(loggedSince(mark, /^REARM #5: periodic check: unpatched V3-ADV@0x[0-9a-f]+ \(1\/12\); patched copy intact 7\/7; re-checking V3-ADV\+V3-MASTER\+B/),
   'periodic check: a fresh copy with the patched copy intact opens REARM #5');
 drain();
 ok(patched(c6) && loggedSince(mark, /^REARM #5: ad kill re-applied/), 'periodic check: the fresh copy is patched');
@@ -248,6 +251,61 @@ sandbox.Memory.scanSync = realScan;
 const slowMs = clock - slow0 - every;
 mark = since(); clock += 5000; T.wakeWatch();
 ok(slowMs > 60000 && !loggedSince(mark, /^REARM #\d+: wake/), 'a slow periodic scan (' + slowMs / 1000 + ' s) does not count as a wake gap');
+
+// 11. #370 (Dec 10 logs): two copies of the ad code at launch. The launch pass must patch both, watch both, and
+// cope with a copy that is incomplete when first seen. Fresh script instance, fresh memory.
+{
+  MEM.fill(0); brk = 0x1000; ranges = []; timers = []; logs.length = 0; clock = 1765400000000;
+  const sb2 = {};
+  for (const k of ['console', 'Memory', 'ptr', 'NativePointer', 'Date', 'JSON', 'Math', 'Object', 'String', 'Number',
+    'Uint8Array', 'parseInt', 'isNaN', 'NativeFunction', 'Module', 'Process', 'setTimeout']) sb2[k] = sandbox[k];
+  vm.createContext(sb2);
+  vm.runInContext(fs.readFileSync(SRC, 'latin1') + '\n;this.__t={wakeWatch,apply,noteSentinels};', sb2);
+  const U = sb2.__t;
+  const gb = alloc(4096); MEM.write('nrdp.gibbon', gb + 64, 'latin1');
+  ranges.push({ base: new P(gb), size: 4096, file: null });
+  const a1 = newCopy(), a2 = newCopy();
+  // A third, incomplete copy: the ad-break code is there, getAdMetadata is not (yet).
+  const AD_ONLY = AD_CODE.slice(0, AD_CODE.indexOf(' a.prototype.getAdMetadata'));
+  const pb = alloc(REGION); MEM.write(AD_ONLY, pb + AT, 'latin1');
+  const pr = { base: new P(pb), size: REGION, file: null }; ranges.push(pr);
+  const partText = () => MEM.toString('latin1', pb + AT, pb + AT + AD_ONLY.length);
+  let m = logs.length; U.apply();
+  const lg = re => logs.slice(m).some(x => re.test(x));
+  ok(patched(a1) && patched(a2), 'launch: both copies of the ad code patched in the first pass');
+  ok(lg(/^V3: another unpatched copy of the ad code @0x[0-9a-f]+, patching it as well/) && lg(/^V3: copy 2 patched @0x[0-9a-f]+ \(2 copies/),
+    'launch: the second copy is logged');
+  ok(partText() === AD_ONLY && lg(/^V3: another copy of the ad code @0x[0-9a-f]+ is incomplete \(ad-break code without getAdMetadata\); left untouched/),
+    'launch: an incomplete copy is left untouched and logged');
+  ok(sb2.masterDone && sb2.v3AdvDone && sb2.v3MasterDone, 'launch: ad-kill state stays landed');
+  // 15 s check watches both copies.
+  clock += 5000; U.wakeWatch(); clock += 5000; U.wakeWatch();
+  ok(sb2.sentinels.length === 7, 'sentinels on both copies (3 + 3 V3 sites + B): ' + sb2.sentinels.length);
+  // The incomplete copy finishes loading: the next launch sweep patches it.
+  const pDone = pb + AT + AD_ONLY.length; MEM.write(AD_CODE.slice(AD_ONLY.length), pDone, 'latin1');
+  clock += 20000; m = logs.length; sb2._v3SweepT = 0; U.apply();
+  const v3patched = r => { const t = text(r); return t.includes(')?[]:[]   .map(') && t.includes('getAds(a);if(0){') && t.includes('else{if(1)b=[];else '); };
+  ok(v3patched(pr) && lg(/^V3: copy 3 patched/), 'launch: the copy is patched once it is complete');
+  // Netflix drops copy 1 (the race in the Dec 10 logs): its earlier sentinels change, a REARM window opens,
+  // finds nothing unpatched (both other copies are patched) and copy 1 is no longer watched.
+  const firstAdv = sb2.v3Copies.find(c => /^V3-ADV/.test(c.lbl) && c.a.o > a1.base.o && c.a.o < a1.base.o + REGION);
+  ok(!!firstAdv, 'copy 1 is under watch before it is dropped');
+  clock += 5000; U.wakeWatch();   // the watch list is rebuilt for copy 3
+  ok(sb2.sentinels.length === 10, 'sentinels on all three copies: ' + sb2.sentinels.length);
+  MEM.fill(0x55, a1.base.o + AT, a1.base.o + AT + AD_CODE.length);
+  clock += 15000; m = logs.length; U.wakeWatch();
+  ok(lg(/^REARM #1: patched V3-ADV#1\+V3-M2#1\+V3-M1#1 no longer in memory/), 'dropping copy 1 is noticed by the 15 s check');
+  for (let n = 0; n < 1000 && sb2.rearmBusy; n++) { const i = timers.findIndex(t => t.fn.name === 'rearmPass'); if (i < 0) break;
+    const t = timers.splice(i, 1)[0]; clock += t.ms; sb2._wdLast = clock; t.fn(); }
+  // Copy 3 completed after B had landed, so its pause-ad code is the one unpatched thing the window finds.
+  ok(lg(/^REARM #1: unpatched ad code found and patched after .* \(B\)/), 'the window patches copy 3\'s pause-ad code');
+  ok(lg(/^REARM #1: kept the earlier patch for V3 \(no unpatched copy of it found\)/) && sb2.masterDone && sb2.v3AdvDone && sb2.v3MasterDone,
+    'no unpatched V3 code anywhere: the earlier V3 state is kept when the window closes');
+  ok(lg(/stopped watching V3-ADV#1\+V3-M2#1\+V3-M1#1/), 'copy 1 dropped from the watch list');
+  clock += 5000; U.wakeWatch();
+  ok(sb2.sentinels.length === 7 && sb2.sentinels.some(x => x.lbl === 'V3-ADV'), 'the main copy is still watched after the window: ' + sb2.sentinels.length);
+  ok(patched(a2) && v3patched(pr) && sb2.masterDone, 'the remaining copies stay patched');
+}
 
 console.log(fail ? ('\n' + fail + ' FAILED') : '\nALL PASS');
 process.exit(fail ? 1 : 0);
