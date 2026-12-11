@@ -437,6 +437,7 @@ Prime Video 6.24.x moved the remaining Java-reachable ad surface into the native
 | `6.23.23+v15.5.0.70-armv7a` | 15.68 MB | `memcpy`, `memmove`, `__memcpy_chk`, `__memmove_chk`, `memset`, `__memset_chk` | `public` (0x1) |
 | `6.24.7+v16.0.0.332-allAbis` | 16.35 MB | identical set | `public final` (0x11) |
 | `6.24.13+v16.0.1.93-allAbis` | 16.38 MB | identical set | `public final` (0x11) |
+| `6.24.15+v16.0.1.422-allAbis` | 18.10 MB (arm64 23.24 MB) | identical set, plain `.rel.plt` / `.rela.plt` | `public final` (0x11) |
 
 Every slot carries an `R_ARM_JUMP_SLOT` relocation in all three, and `Lcom/amazon/primevideo/PrimeVideoApplication;` is still the manifest's `android:name` and still in `classes.dex` on both v16 builds. Only the access-flag pin stood in the way; with it dropped, the anchor resolves and `libpvhook.so` loads on v16.
 
@@ -447,6 +448,33 @@ Current status:
 - `6.23.23` / v15.5 remains the **stable, recommended** target. It is the build validated end to end, and the one to stay on if you want no surprises.
 - **ABI coverage.** The v16 bundles are `allAbis` (arm64-v8a + armeabi-v7a). The hook is now built for both and `bundleNativeHookPatch` writes it into every ABI the input carries, so a 64-bit install no longer runs unstripped. Only the PLT reloc encoding differs between them — arm64 uses `.rela.plt` / `Elf64_Rela` / `R_AARCH64_JUMP_SLOT` (1026) against arm32's `.rel.plt` / `Elf32_Rel` / `R_ARM_JUMP_SLOT` (22) — and `got_hook.cpp` keeps that in one conditional block. Before this, a v7a-only hook on an arm64 install failed the worst way available: no error, no crash and nothing in `logcat` from `PVNativeHook`, just ads.
 - The `InteractiveVideoAd` Megablast signature remains the entry point for anyone wanting to understand the v16 ad path itself, but it is no longer a prerequisite for suppression.
+
+### 11.3 The v16 mid-roll kill, located by shape (2026-12)
+
+The v16 mid-roll kill doesn't strip a response. It stops the engine from asking for a break at all. `libignite` parses a boolean `chapteringAdBreak` option for each `PlayFromUtcTimeWithOptions` call, and a false flag zeroes the break parameters (`experimental/primevideo-libignite-native/v16-recon/RECON_NOTES.md` has the decompiled chain). `libpvhook` overwrites the parser's entry with a stub that writes false and returns.
+
+Until December 2026 the parser was found at **one pinned address**, ELF vaddr `0xdc00c0` on 6.24.7 armeabi-v7a. A 6-byte prologue guard kept other builds safe, but it also meant that every later build (6.24.13, 6.24.15) logged `prologue mismatch` and kept its mid-rolls, and arm64 installs were refused before any read. The prologue alone can't relocate it either: on 6.24.15 v7a the same 12 bytes start 48 different functions.
+
+`adbreak_locate.cpp` now finds the parser at startup, on both ABIs:
+
+1. the NUL-terminated string `chapteringAdBreak` (not the `, chapteringAdBreak=` log format);
+2. every PC-relative load of its address (Thumb `ldr rd,[pc,#imm]` … `add rd,pc`; AArch64 `adrp` + `add`);
+3. the nearest preceding function prologue (Thumb `push {r4-r7,lr}; add r7,sp,#12`; AArch64 `sub sp,sp,#imm; stp x29,x30,[sp,#imm]`);
+4. the parser's shape between that prologue and the load: the output pointer saved from `r0`/`x0`, and the flag written **false by default** (`movs r0,#0; strb r0,[r4]` / `strb wzr,[x0]`).
+
+Exactly one function must pass. On 6.24.15 the string has two loads (the parser and an options builder), and only the parser has the default-false store:
+
+| Build | ABI | Parser vaddr | Callers | Return value used? |
+|---|---|---|---|---|
+| 6.24.7 | armeabi-v7a | `0xdc00c0` (pinned, device-proven) | 1 | as the flag address |
+| 6.24.15 | armeabi-v7a | `0xf2dc3c` | 1 (`0xdd8e40`) | as the flag address |
+| 6.24.15 | arm64-v8a | `0x134e4e8` | 1 (`0x119a2c4`) | no |
+
+The arm64 stub is `strb wzr,[x0]; ret`, which leaves `x0` equal to the output pointer, as the Thumb stub does. The scan runs once per process and its result is cached, so v15.5 (which has no such parser) isn't rescanned on every retry. The 6.24.7 address remains a v7a fallback if the scan finds nothing. `test_adbreak_locate.cpp` runs the finder on synthetic Thumb and AArch64 code in CI, and it was checked here against both real 6.24.15 libraries. It hasn't been run on 6.24.7 or 6.24.13, and none of this has been device-tested yet.
+
+**Live events (#381).** The flag belongs to `SYE_Player_PlayFromUtcTime(WithOptions)`. Sye is Amazon's low-latency live-streaming player, and on v16 the same API also drives the on-demand mid-rolls this kill was proven on. Whether live-event ad breaks honor the same flag, or are stitched into the live feed regardless, isn't known yet. A device log of a live break with the parser patched would settle it.
+
+**Credit.** jipjan (PR #384) reached the same 6.24.15 addresses and the same arm64 stub independently, and supplied the first device evidence: on a Google TV Streamer (Android 14, armeabi-v7a), a build patched at `+0xf2dc3c` logged `chapteringAdBreak parser neutralized` alongside the usual `PVKILL` strip lines. That build used a pinned offset. The shape scan described here was merged instead, with their finding as its confirmation.
 
 * * *
 

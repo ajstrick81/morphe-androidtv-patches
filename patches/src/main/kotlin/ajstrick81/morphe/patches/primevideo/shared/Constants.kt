@@ -40,6 +40,24 @@ object Constants {
         //     (maintainer's daily use, weeks, no issues).
         //   6.24.13+v16.0.1.93-allAbis   — same import slots and anchor as
         //     6.24.7 (libignite +27 KB); not yet run on a device.
+        //   6.24.15+v16.0.1.422-allAbis  — added 2026-12-11 from static checks
+        //     only, EXPERIMENTAL: the loader anchor resolves (seam-map check: OK;
+        //     the four v15 Java hooks are absent as on every v16 build), and the
+        //     six import slots are present as plain R_ARM_JUMP_SLOT /
+        //     R_AARCH64_JUMP_SLOT entries in both ABIs. libignite grew to
+        //     18.10 MB (v7a) / 23.24 MB (arm64).
+        //
+        // The v16 mid-roll kill (the chapteringAdBreak parser patch in
+        // libpvhook) used to be pinned to 6.24.7 armeabi-v7a's address, so on
+        // 6.24.13/6.24.15 it skipped with a prologue mismatch, and arm64 never
+        // had it. It now locates the parser at runtime by its shape on both
+        // ABIs (6.24.15: v7a +0xf2dc3c, arm64 +0x134e4e8, host-tested against
+        // both libraries). jipjan (PR #384) found the same two addresses
+        // independently and ran a 6.24.15 build patched at +0xf2dc3c on a Google
+        // TV Streamer (Android 14, armeabi-v7a, non-clone): parser neutralized,
+        // PVKILL strip active, no ads or crash in ~35 s of playback. That was
+        // their pinned-offset build, not this scan. Verify on a device: `inline: chapteringAdBreak parser
+        // located at +0x...` followed by `... neutralized ...` in PVNativeHook.
         // Verify with logcat: PVNativeHook lines present at all (hook loaded),
         // then PVKILL / rego_* heartbeat counters moving at an ad break.
         //
@@ -50,6 +68,7 @@ object Constants {
             AppTarget("6.23.23+v15.5.0.70-armv7a"),
             AppTarget("6.24.7+v16.0.0.332-allAbis"),
             AppTarget("6.24.13+v16.0.1.93-allAbis", isExperimental = true),
+            AppTarget("6.24.15+v16.0.1.422-allAbis", isExperimental = true),
         )
     )
 }

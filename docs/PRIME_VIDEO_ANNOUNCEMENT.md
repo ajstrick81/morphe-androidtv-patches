@@ -138,6 +138,12 @@ enforced one layer lower and more completely.
 
 - `6.24.7+v16.0.0.332-allAbis`: **supported** (no longer experimental).
 - `6.24.13+v16.0.1.93-allAbis`: still flagged **experimental** in Morphe Manager.
+- `6.24.15+v16.0.1.422-allAbis`: added **experimental** (December 2026). Thanks
+  to **jipjan** (PR #384), who found the same mid-roll addresses independently
+  and ran a 6.24.15 build patched at the 32-bit one on a Google TV Streamer:
+  mid-roll flag neutralized, ads stripped, no crash in a short session. The
+  shipped build finds that address by scanning, which still needs its own
+  device run, and nothing has run on a 64-bit device yet.
 
 **What changed.** For months the answer here was "v16 moved the ad pipeline into
 the native engine, so ads come back." That was the wrong diagnosis. The native
@@ -155,6 +161,14 @@ the same hook points but hasn't been run on a device yet, so it stays experiment
   and the hook is built for both, so a 64-bit install gets its own hook instead of
   silently running unstripped. If you run v16 and still see ads, a `logcat` line
   containing `PVNativeHook` tells us whether the hook loaded at all.
+- 🎯 **The v16 mid-roll kill now finds its target on every v16 build, on both
+  ABIs.** v16 decides whether to insert a mid-roll with one flag
+  (`chapteringAdBreak`), and the hook forces it off. Until December 2026 it found
+  that code at one fixed address measured on `6.24.7` (32-bit). So on `6.24.13`
+  and later it logged a mismatch and stood down, and 64-bit installs never had it
+  at all. It now locates the code by its shape when the app starts. Look for
+  `inline: chapteringAdBreak parser located at +0x...` and then
+  `... neutralized ...` in the `PVNativeHook` lines.
 - ✅ **`6.23.23` is still the longest-validated build** and remains the default
   recommendation.
 - 🙏 **Reports help.** If you try `6.24.13`, please open an issue with your

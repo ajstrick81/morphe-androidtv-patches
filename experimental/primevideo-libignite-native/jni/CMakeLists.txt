@@ -52,6 +52,7 @@ add_library(pvhook SHARED
     # gating: compiled for both ABIs, but apply_adbreak_patch() refuses on
     # anything but armeabi-v7a, where its offset was measured.
     ignite_inline_patch.cpp
+    adbreak_locate.cpp
 )
 # NOT compiled, kept as research: timeline_action_patch.{cpp,h} (0/3 on-device —
 # the Native_StartTimelineAction* host functions aren't reachable through the

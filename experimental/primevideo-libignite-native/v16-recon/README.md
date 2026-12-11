@@ -29,8 +29,10 @@ Two process points worth keeping:
 | `jni/ignite_inline_patch.{cpp,h}` | **Shipping.** Wired into `CMakeLists.txt`. The v16 mid-roll kill. |
 
 It inline-patches the `chapteringAdBreak` parser (`FUN_00dd00c0`, ELF vaddr
-`0xDC00C0` on 6.24.7 armeabi-v7a) with a 6-byte Thumb stub forcing the parsed
-flag false, so the engine never schedules a mid-roll break.
+`0xDC00C0` on 6.24.7 armeabi-v7a) with a stub forcing the parsed flag false, so
+the engine never schedules a mid-roll break. Since 2026-12 the parser is located
+at runtime by its shape (`jni/adbreak_locate.cpp`) on armeabi-v7a and arm64-v8a;
+see `docs/PRIME_VIDEO_ATV_SYSTEM_DESIGN.md` §11.3.
 
 Consequences to keep in mind:
 
@@ -38,14 +40,14 @@ Consequences to keep in mind:
   break is requested, so no ad response is ever copied for the GOT strip to empty.
   Silence from the strip on v16 is success, not failure — the line to look for is
   `inline: chapteringAdBreak parser neutralized`.
-- **armeabi-v7a only.** `apply_adbreak_patch()` refuses on other ABIs before
-  reading anything; the offset is meaningless on arm64 and the read itself could
-  fault. A 64-bit v16 install therefore keeps its mid-rolls until the arm64
-  parser offset is found.
-- **Offset is version-pinned.** A prologue guard (`push {r4-r7,lr}; add r7,sp,#12`)
-  is checked before the write, so version drift logs a mismatch and skips rather
-  than corrupting code. Verified on 6.24.7; `6.24.13`'s `libignite.so` is 27 KB
-  larger, so expect the offset to have moved and the patch to skip until re-found.
+- **Both ABIs, located by shape (2026-12).** Until then it was armeabi-v7a only
+  and pinned to 6.24.7's address, so 6.24.13/6.24.15 logged a prologue mismatch
+  and skipped, and arm64 installs never had it. Now `adbreak_locate.cpp` finds
+  the function that loads the `chapteringAdBreak` string and writes the flag
+  false by default (6.24.15: v7a `0xf2dc3c`, arm64 `0x134e4e8`). The 6.24.7
+  address stays as a v7a fallback behind the original prologue guard. Host test:
+  `g++ -std=c++17 test_adbreak_locate.cpp adbreak_locate.cpp -o t && ./t
+  [<libignite.so> <expected-hex> ...]`.
 
 ## What is preserved but NOT compiled
 
