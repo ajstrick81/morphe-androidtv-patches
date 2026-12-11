@@ -1,3 +1,10 @@
+# [1.64.0](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.63.3...v1.64.0) (2026-12-11)
+
+
+### Features
+
+* **primevideo:** add 6.24.15 and locate the v16 mid-roll kill at runtime ([#386](https://github.com/ajstrick81/morphe-androidtv-patches/issues/386)) ([53d5ecd](https://github.com/ajstrick81/morphe-androidtv-patches/commit/53d5ecd1cf73cc63e93c4193be62f84605326687)), closes [#384](https://github.com/ajstrick81/morphe-androidtv-patches/issues/384)
+
 ## [1.63.3](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.63.2...v1.63.3) (2026-12-10)
 
 
