@@ -3587,37 +3587,43 @@
             "level": "N",
             "text": "inline: mprotect RWX failed @…",
             "file": "experimental/primevideo-libignite-native/jni/ignite_inline_patch.cpp",
-            "line": 69
-          },
-          {
-            "level": "N",
-            "text": "inline: adbreak patch is armeabi-v7a only — skipped on this ABI",
-            "file": "experimental/primevideo-libignite-native/jni/ignite_inline_patch.cpp",
-            "line": 89
+            "line": 95
           },
           {
             "level": "N",
             "text": "inline: libignite not mapped yet — adbreak patch deferred",
             "file": "experimental/primevideo-libignite-native/jni/ignite_inline_patch.cpp",
-            "line": 95
+            "line": 118
+          },
+          {
+            "level": "N",
+            "text": "inline: chapteringAdBreak parser not located (strings=… refs=… candidates=…)",
+            "file": "experimental/primevideo-libignite-native/jni/ignite_inline_patch.cpp",
+            "line": 126
+          },
+          {
+            "level": "N",
+            "text": "inline: chapteringAdBreak parser located at +0x… (strings=… refs=…)",
+            "file": "experimental/primevideo-libignite-native/jni/ignite_inline_patch.cpp",
+            "line": 136
           },
           {
             "level": "N",
             "text": "inline: adbreak patch already applied @…",
             "file": "experimental/primevideo-libignite-native/jni/ignite_inline_patch.cpp",
-            "line": 103
+            "line": 143
           },
           {
             "level": "N",
             "text": "inline: prologue mismatch @… (got … … … … … …) — ",
             "file": "experimental/primevideo-libignite-native/jni/ignite_inline_patch.cpp",
-            "line": 110
+            "line": 153
           },
           {
             "level": "N",
-            "text": "inline: chapteringAdBreak parser neutralized @… (bias=… +0x…) — mid-roll flag forced false",
+            "text": "inline: chapteringAdBreak parser neutralized @… (bias=… +0x…, …) — mid-roll flag forced false",
             "file": "experimental/primevideo-libignite-native/jni/ignite_inline_patch.cpp",
-            "line": 118
+            "line": 166
           },
           {
             "level": "N",
@@ -3711,13 +3717,14 @@
       "targets": [
         "6.23.23+v15.5.0.70-armv7a",
         "6.24.7+v16.0.0.332-allAbis",
-        "6.24.13+v16.0.1.93-allAbis"
+        "6.24.13+v16.0.1.93-allAbis",
+        "6.24.15+v16.0.1.422-allAbis"
       ],
       "summary": {
         "patches": 7,
         "fingerprints": 5,
         "unusedFingerprints": [],
-        "runtimeMessages": 66
+        "runtimeMessages": 67
       }
     },
     "raiplay": {
@@ -4845,9 +4852,9 @@
           "id": "cloneAppPatch",
           "kind": "resourcePatch",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/youtubetv/misc/clone/CloneAppPatch.kt",
-          "line": 42,
+          "line": 40,
           "name": "Clone YouTube (Android TV)",
-          "description": "Installs the patched YouTube Android TV as a separate app alongside the stock one, instead of replacing it. Enable this when YouTube is a preinstalled system app that can't be uninstalled — most Android TV boxes ship it in /product, and a patched build cannot be installed over it (signature mismatch). The clone gets its own package (suffix .$CLONE_SUFFIX) and its own settings. Leave OFF if the original was uninstalled first, or if the app is not a system app. Makes no changes when \\\"GmsCore support\\\" is applied, because that patch already renames the app. Opt-in.",
+          "description": "Installs the patched YouTube Android TV as a separate app alongside the stock one, instead of replacing it. Enable this when YouTube is a preinstalled system app that can't be uninstalled — most Android TV boxes ship it in /product, and a patched build cannot be installed over it (signature mismatch). The clone gets its own package (suffix .$CLONE_SUFFIX) and its own settings. Leave OFF if the original was uninstalled first, or if the app is not a system app. Works with \\\"GmsCore support\\\".",
           "uses": []
         },
         {

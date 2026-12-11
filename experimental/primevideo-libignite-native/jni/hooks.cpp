@@ -566,7 +566,7 @@ void* worker_thread(void*) {
     //                     why a working v16 session logs NO PVKILL/rego lines —
     //                     there is no ad response to strip.
     // Install both and keep going if only one lands; each covers ads the other
-    // cannot reach. On v15.5 the parser offset won't match and the patch skips.
+    // cannot reach. On v15.5 there is no such parser and the patch skips.
     bool installed = false;
     bool adbreak_patched = false;
     for (int i = 0; i < kMaxAttempts && !(installed && adbreak_patched); i++) {

@@ -76,6 +76,8 @@ jobs:
           cd experimental/primevideo-libignite-native/jni
           g++ -std=c++17 -Wall -O2 test_remote_strip.cpp remote_strip.cpp -o test_remote_strip
           ./test_remote_strip
+          g++ -std=c++17 -Wall -O2 test_adbreak_locate.cpp adbreak_locate.cpp -o test_adbreak_locate
+          ./test_adbreak_locate
 
       - name: Setup Android NDK
         id: setup-ndk
