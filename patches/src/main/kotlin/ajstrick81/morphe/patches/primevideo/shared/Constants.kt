@@ -52,7 +52,11 @@ object Constants {
         // 6.24.13/6.24.15 it skipped with a prologue mismatch, and arm64 never
         // had it. It now locates the parser at runtime by its shape on both
         // ABIs (6.24.15: v7a +0xf2dc3c, arm64 +0x134e4e8, host-tested against
-        // both libraries). Verify on a device: `inline: chapteringAdBreak parser
+        // both libraries). jipjan (PR #384) found the same two addresses
+        // independently and ran a 6.24.15 build patched at +0xf2dc3c on a Google
+        // TV Streamer (Android 14, armeabi-v7a, non-clone): parser neutralized,
+        // PVKILL strip active, no ads or crash in ~35 s of playback. That was
+        // their pinned-offset build, not this scan. Verify on a device: `inline: chapteringAdBreak parser
         // located at +0x...` followed by `... neutralized ...` in PVNativeHook.
         // Verify with logcat: PVNativeHook lines present at all (hook loaded),
         // then PVKILL / rego_* heartbeat counters moving at an ad break.

@@ -474,6 +474,8 @@ The arm64 stub is `strb wzr,[x0]; ret`, which leaves `x0` equal to the output po
 
 **Live events (#381).** The flag belongs to `SYE_Player_PlayFromUtcTime(WithOptions)`. Sye is Amazon's low-latency live-streaming player, and on v16 the same API also drives the on-demand mid-rolls this kill was proven on. Whether live-event ad breaks honor the same flag, or are stitched into the live feed regardless, isn't known yet. A device log of a live break with the parser patched would settle it.
 
+**Credit.** jipjan (PR #384) reached the same 6.24.15 addresses and the same arm64 stub independently, and supplied the first device evidence: on a Google TV Streamer (Android 14, armeabi-v7a), a build patched at `+0xf2dc3c` logged `chapteringAdBreak parser neutralized` alongside the usual `PVKILL` strip lines. That build used a pinned offset. The shape scan described here was merged instead, with their finding as its confirmation.
+
 * * *
 
 12\. Practical reference — how to observe this yourself

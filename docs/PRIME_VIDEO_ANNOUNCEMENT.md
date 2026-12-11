@@ -138,8 +138,12 @@ enforced one layer lower and more completely.
 
 - `6.24.7+v16.0.0.332-allAbis`: **supported** (no longer experimental).
 - `6.24.13+v16.0.1.93-allAbis`: still flagged **experimental** in Morphe Manager.
-- `6.24.15+v16.0.1.422-allAbis`: added **experimental** (December 2026), on
-  static checks only. It hasn't been run on a device yet.
+- `6.24.15+v16.0.1.422-allAbis`: added **experimental** (December 2026). Thanks
+  to **jipjan** (PR #384), who found the same mid-roll addresses independently
+  and ran a 6.24.15 build patched at the 32-bit one on a Google TV Streamer:
+  mid-roll flag neutralized, ads stripped, no crash in a short session. The
+  shipped build finds that address by scanning, which still needs its own
+  device run, and nothing has run on a 64-bit device yet.
 
 **What changed.** For months the answer here was "v16 moved the ad pipeline into
 the native engine, so ads come back." That was the wrong diagnosis. The native
