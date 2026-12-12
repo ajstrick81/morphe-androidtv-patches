@@ -79,7 +79,10 @@ object PrimeVideoLiveSlateHelper {
     private const val DEFAULT_ON_HOLD_US = 2_000_000L
     private const val OFF_HOLD_US = 600_000L        // lift fast once the game is back
     private const val DISCONTINUITY_US = 250_000L   // gaps beyond this reset the runs
-    private const val FAST_MAX_DELTA_US = 22_000L   // 50/60 fps baseline (20/16.7 ms)
+    private val FAM60_FAST = 15_000L..18_500L       // 59.94/60 fps (16.7 ms)
+    private val FAM60_SLOW = 30_000L..37_000L       // 29.97/30 fps ads (33.4 ms)
+    private val FAM50_FAST = 18_501L..21_500L       // 50 fps (20 ms)
+    private val FAM50_SLOW = 37_001L..43_000L       // 25 fps ads (40 ms)
     private const val DIAG_EVERY_US = 30_000_000L
 
     private const val FAILSAFE_HIDE_MS = 480_000L   // never mask longer than 8 min
@@ -108,16 +111,18 @@ object PrimeVideoLiveSlateHelper {
 
     // ── state touched only on the playback thread (onFrame) ───────────────────
     private var lastPtsUs = Long.MIN_VALUE
-    private var baseDeltaUs = 0L
+    private var family = -1                         // -1 unknown, 0 = 60/30, 1 = 50/25
+    private var fam60Us = 0L
+    private var fam50Us = 0L
     private var fastRunUs = 0L
     private var slowRunUs = 0L
-    private var fastTotalUs = 0L
     private var armed = false
     private var inBreak = false
     private var diagAccUs = 0L
     private var diagFast = 0
     private var diagSlow = 0
     private var diagOther = 0
+    private val diagHist = IntArray(64)              // frame spacing, 1 ms buckets
     private var onHoldUs = DEFAULT_ON_HOLD_US
 
     @Volatile private var lastFrameAt = 0L
@@ -235,23 +240,32 @@ object PrimeVideoLiveSlateHelper {
             return
         }
 
-        // Baseline: the stream's fast frame spacing (16.7 ms at 60 fps, 20 ms at 50).
-        if (d <= FAST_MAX_DELTA_US && (baseDeltaUs == 0L || d < baseDeltaUs * 5 / 4)) {
-            baseDeltaUs = if (baseDeltaUs == 0L) d else (baseDeltaUs * 15 + d) / 16
+        // Classify against the two broadcast families: 59.94/60 fps games with
+        // 29.97/30 fps ads, and 50 fps games with 25 fps ads. Fixed windows, not
+        // a learned baseline: on the first live test (2026-12-11) a learned
+        // baseline locked onto one 11.6 ms start-up gap and never armed.
+        // Before arming we count both families; the first to reach ARM_US of
+        // fast frames decides the stream's family for the session.
+        var fam = family
+        if (fam < 0) {
+            if (d in FAM60_FAST) fam60Us += d
+            else if (d in FAM50_FAST) fam50Us += d
+            if (fam60Us >= ARM_US) fam = 0 else if (fam50Us >= ARM_US) fam = 1
+            if (fam >= 0) {
+                family = fam
+                armed = true
+                fastRunUs = 0; slowRunUs = 0
+                Log.i(TAG, "cadence armed: ${if (fam == 0) "60/30" else "50/25"} fps stream")
+            }
         }
-        val base = baseDeltaUs
-        val isFast = base > 0 && d <= base * 5 / 4
-        val isSlow = base > 0 && d >= base * 8 / 5 && d <= base * 12 / 5
-
+        val fastWin = if (fam == 1) FAM50_FAST else FAM60_FAST
+        val slowWin = if (fam == 1) FAM50_SLOW else FAM60_SLOW
+        val base = if (fam == 1) 20_000L else 16_683L
+        diagHist[(d / 1000L).toInt().coerceIn(0, diagHist.size - 1)]++
         when {
-            isFast -> { fastRunUs += d; slowRunUs = 0; fastTotalUs += d; diagFast++ }
-            isSlow -> { slowRunUs += d; fastRunUs = 0; diagSlow++ }
+            d in fastWin -> { fastRunUs += d; slowRunUs = 0; diagFast++ }
+            d in slowWin -> { slowRunUs += d; fastRunUs = 0; diagSlow++ }
             else -> { diagOther++ }
-        }
-
-        if (!armed && fastTotalUs >= ARM_US) {
-            armed = true
-            Log.i(TAG, "cadence armed: fast baseline ${base} us (~${fps(base)} fps)")
         }
 
         if (armed && !inBreak && slowRunUs >= onHoldUs) {
@@ -266,14 +280,17 @@ object PrimeVideoLiveSlateHelper {
 
         diagAccUs += d
         if (diagAccUs >= DIAG_EVERY_US) {
-            Log.i(TAG, "cadence: fast=$diagFast slow=$diagSlow other=$diagOther base=${base}us armed=$armed inBreak=$inBreak")
+            val top = diagHist.indices.sortedByDescending { diagHist[it] }.take(3)
+                .filter { diagHist[it] > 0 }.joinToString(" ") { "${it}ms:${diagHist[it]}" }
+            Log.i(TAG, "cadence: fast=$diagFast slow=$diagSlow other=$diagOther spacing[$top] armed=$armed inBreak=$inBreak")
+            java.util.Arrays.fill(diagHist, 0)
             diagAccUs = 0; diagFast = 0; diagSlow = 0; diagOther = 0
         }
     }
 
     private fun resetCadence() {
         lastPtsUs = Long.MIN_VALUE
-        baseDeltaUs = 0; fastRunUs = 0; slowRunUs = 0; fastTotalUs = 0
+        family = -1; fam60Us = 0; fam50Us = 0; fastRunUs = 0; slowRunUs = 0
         armed = false
         diagAccUs = 0; diagFast = 0; diagSlow = 0; diagOther = 0
         if (inBreak) {
