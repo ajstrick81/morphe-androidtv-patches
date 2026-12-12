@@ -79,6 +79,8 @@ object PrimeVideoLiveSlateHelper {
     private const val DEFAULT_ON_HOLD_US = 500_000L    // 0.5 s of 30 fps raises the slate
     private const val OFF_HOLD_US = 600_000L        // lift fast once the game is back
     private const val DISCONTINUITY_US = 250_000L   // gaps beyond this reset the runs
+    private const val SPLICE_WINDOW_US = 1_500_000L  // a jump back primes the fast path this long
+    private const val SPLICE_HOLD_US = 150_000L      // ~5 frames of 30 fps after a jump back
     private val FAM60_FAST = 15_000L..18_500L       // 59.94/60 fps (16.7 ms)
     private val FAM60_SLOW = 30_000L..37_000L       // 29.97/30 fps ads (33.4 ms)
     private val FAM50_FAST = 18_501L..21_500L       // 50 fps (20 ms)
@@ -89,6 +91,8 @@ object PrimeVideoLiveSlateHelper {
     private const val STALL_HIDE_MS = 15_000L       // frames stopped (playback ended)
     private const val PREVIEW_MS = 15_000L
     private const val TICK_MS = 1_000L
+    private const val ENTER_FADE_MS = 160L
+    private const val EXIT_FADE_MS = 220L
 
     private const val DISABLE_MARKER = "slate_off"
     private const val MODE_MARKER = "slate_mode"
@@ -111,6 +115,7 @@ object PrimeVideoLiveSlateHelper {
 
     // ── state touched only on the playback thread (onFrame) ───────────────────
     private var lastPtsUs = Long.MIN_VALUE
+    private var spliceArmedUs = 0L
     private var family = -1                         // -1 unknown, 0 = 60/30, 1 = 50/25
     private var fam60Us = 0L
     private var fam50Us = 0L
@@ -155,6 +160,9 @@ object PrimeVideoLiveSlateHelper {
         mainHandler.removeCallbacks(tick)
         mainHandler.postDelayed(tick, TICK_MS)
         onHoldUs = readHoldUs(activity)
+        // Decode the smile off the main thread now so the first slate isn't delayed.
+        val app = activity.applicationContext
+        netExecutor.execute { appSmile(app) }
         Log.i(TAG, "registered ${activity.javaClass.simpleName} (onHold=${onHoldUs / 1000} ms)")
         if (markerExists(activity, PREVIEW_MARKER)) {
             mainHandler.postDelayed({
@@ -236,9 +244,17 @@ object PrimeVideoLiveSlateHelper {
         if (prev == Long.MIN_VALUE) return
         val d = ptsUs - prev
         if (d <= 0 || d > DISCONTINUITY_US) {        // seek, splice, time jump back
+            if (d < 0 && armed && !inBreak) {
+                // Every measured break (7/7, 2026-12-11) opened with the stream
+                // clock jumping backwards at the first ad frame. Remember it so a
+                // short run of 30 fps right after can raise the slate early.
+                spliceArmedUs = SPLICE_WINDOW_US
+                Log.i(TAG, "splice: stream clock jumped back ${-d / 1000} ms")
+            }
             fastRunUs = 0; slowRunUs = 0
             return
         }
+        if (spliceArmedUs > 0) spliceArmedUs -= d
 
         // Classify against the two broadcast families: 59.94/60 fps games with
         // 29.97/30 fps ads, and 50 fps games with 25 fps ads. Fixed windows, not
@@ -268,9 +284,11 @@ object PrimeVideoLiveSlateHelper {
             else -> { diagOther++ }
         }
 
-        if (armed && !inBreak && slowRunUs >= onHoldUs) {
+        val spliceHit = spliceArmedUs > 0 && slowRunUs >= SPLICE_HOLD_US
+        if (armed && !inBreak && (slowRunUs >= onHoldUs || spliceHit)) {
+            spliceArmedUs = 0
             inBreak = true
-            Log.i(TAG, "PVLIVE break=on (slow ${slowRunUs / 1000} ms at ~${fps(d)} fps, base ~${fps(base)} fps)")
+            Log.i(TAG, "PVLIVE break=on (slow ${slowRunUs / 1000} ms at ~${fps(d)} fps, base ~${fps(base)} fps${if (spliceHit) ", after splice" else ""})")
             mainHandler.post { showSlate("cadence") }
         } else if (inBreak && fastRunUs >= OFF_HOLD_US) {
             inBreak = false
@@ -334,7 +352,7 @@ object PrimeVideoLiveSlateHelper {
 
     private fun hideSlate(reason: String) {
         if (!shown) return
-        teardownLayer()
+        teardownLayer(animated = true)
         setMuted(false)
         shown = false
         previewing = false
@@ -357,15 +375,25 @@ object PrimeVideoLiveSlateHelper {
         root.addView(layer, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         layer.bringToFront()
         layer.requestFocus()
+        layer.alpha = 0f
+        layer.animate().alpha(1f).setDuration(ENTER_FADE_MS).start()
         overlay = layer
     }
 
-    private fun teardownLayer() {
+    private fun teardownLayer(animated: Boolean = false) {
         closePicker()
         stopFade()
         stopScores()
-        overlay?.let { (it.parent as? ViewGroup)?.removeView(it) }
+        val v = overlay ?: return
         overlay = null
+        v.isFocusable = false
+        v.setOnKeyListener(null)
+        if (animated) {
+            // Short fade so the game comes back without a hard cut.
+            v.animate().alpha(0f).setDuration(EXIT_FADE_MS).withEndAction { (v.parent as? ViewGroup)?.removeView(v) }.start()
+        } else {
+            (v.parent as? ViewGroup)?.removeView(v)
+        }
     }
 
     private fun setMuted(on: Boolean) {
@@ -499,21 +527,23 @@ object PrimeVideoLiveSlateHelper {
                 setGradientCenter(0.5f, 0.42f)
                 colors = intArrayOf(Color.parseColor("#13304D"), Color.parseColor("#0A1B2E"), Color.parseColor("#040A13"))
             }
-            frame.addView(HexPatternView(ctx), matchParent())
+            frame.addView(MotionBackdropView(ctx), matchParent())
         }
 
-        // Top-right pill.
-        frame.addView(TextView(ctx).apply {
-            text = "Commercial Break"
+        // Top-right pill: the current time, in the TV's own timezone and
+        // 12/24-hour setting (TextClock follows both and ticks by itself).
+        frame.addView(android.widget.TextClock(ctx).apply {
+            format12Hour = "h:mm a"
+            format24Hour = "HH:mm"
             setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             typeface = Typeface.DEFAULT_BOLD
             background = GradientDrawable().apply {
                 cornerRadius = dp(ctx, 20f).toFloat()
                 setColor(Color.parseColor("#8C1B2633"))
                 setStroke(dp(ctx, 1f), Color.parseColor("#5F7084"))
             }
-            setPadding(dp(ctx, 16f), dp(ctx, 7f), dp(ctx, 16f), dp(ctx, 7f))
+            setPadding(dp(ctx, 18f), dp(ctx, 7f), dp(ctx, 18f), dp(ctx, 7f))
         }, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END,
         ).apply { topMargin = dp(ctx, 22f); marginEnd = dp(ctx, 26f) })
@@ -537,10 +567,10 @@ object PrimeVideoLiveSlateHelper {
             // The smile comes from the app's own splash image at runtime.
             val smile = appSmile(ctx)
             if (smile != null) {
-                column.addView(ImageView(ctx).apply {
-                    setImageBitmap(smile); adjustViewBounds = true; scaleType = ImageView.ScaleType.FIT_CENTER
-                }, LinearLayout.LayoutParams(dp(ctx, 170f), ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                    topMargin = -dp(ctx, 6f); marginStart = dp(ctx, 28f); bottomMargin = dp(ctx, 22f)
+                // Sized and tucked under "me vid" as in the reference artwork.
+                val sw = dp(ctx, 112f)
+                column.addView(SmileView(ctx, smile), LinearLayout.LayoutParams(sw, sw * smile.height / smile.width).apply {
+                    topMargin = -dp(ctx, 9f); bottomMargin = dp(ctx, 26f)
                 })
             } else {
                 column.addView(View(ctx), LinearLayout.LayoutParams(1, dp(ctx, 26f)))
@@ -553,13 +583,8 @@ object PrimeVideoLiveSlateHelper {
             typeface = Typeface.DEFAULT_BOLD
             setShadowLayer(22f, 0f, 4f, Color.parseColor("#B0000000"))
         }, wrap())
-        column.addView(View(ctx).apply {
-            background = GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.TRANSPARENT, Color.parseColor("#2EA8FF"), Color.parseColor("#7CC8FF"), Color.parseColor("#2EA8FF"), Color.TRANSPARENT),
-            )
-        }, LinearLayout.LayoutParams(dp(ctx, 380f), dp(ctx, 2f)).apply {
-            topMargin = dp(ctx, 16f); bottomMargin = dp(ctx, 16f)
+        column.addView(GlowLineView(ctx), LinearLayout.LayoutParams(dp(ctx, 420f), dp(ctx, 8f)).apply {
+            topMargin = dp(ctx, 13f); bottomMargin = dp(ctx, 13f)
         })
         val line1 = subtitle(ctx, "LIVE SPORTS BROADCAST").apply { alpha = 1f }
         val line2 = subtitle(ctx, "COMMERCIAL BREAK IN PROGRESS").apply { alpha = 0f }
@@ -580,6 +605,12 @@ object PrimeVideoLiveSlateHelper {
             FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
         ).apply { bottomMargin = dp(ctx, 18f) })
 
+        // Entrance: the centre block rises and settles while the layer fades in.
+        column.translationY = dp(ctx, 14f).toFloat()
+        column.scaleX = 0.97f; column.scaleY = 0.97f
+        column.animate().translationY(0f).scaleX(1f).scaleY(1f).setDuration(520)
+            .setInterpolator(android.view.animation.DecelerateInterpolator(2f)).start()
+
         startFade(line1, line2)
         return frame
     }
@@ -590,6 +621,7 @@ object PrimeVideoLiveSlateHelper {
     @Volatile private var smileCache: android.graphics.Bitmap? = null
     private var smileTried = false
 
+    @Synchronized
     private fun appSmile(ctx: Context): android.graphics.Bitmap? {
         smileCache?.let { return it }
         if (smileTried) return null
@@ -709,54 +741,203 @@ object PrimeVideoLiveSlateHelper {
         fadeViews = null
     }
 
-    /** Faint hexagon grid in the top-right and bottom-left corners. */
-    private class HexPatternView(ctx: Context) : View(ctx) {
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = ctx.resources.displayMetrics.density * 1f
-            color = Color.parseColor("#2EA8FF")
-        }
+    /**
+     * Animated backdrop: navy radial base and corner hex grid (drawn once into a
+     * bitmap), plus a drifting glow, hex cells that light up and fade, light
+     * streaks gliding across, and slow rising particles. Redrawn at ~30 fps.
+     */
+    private class MotionBackdropView(ctx: Context) : View(ctx) {
+        private val density = ctx.resources.displayMetrics.density
+        private var base: android.graphics.Bitmap? = null
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
         private val path = Path()
+        private val rnd = java.util.Random(7)
+        private val start = SystemClock.uptimeMillis()
+        private var lastDraw = 0L
 
-        override fun onDraw(canvas: Canvas) {
-            val w = width.toFloat(); val h = height.toFloat()
-            val r = h / 13f
-            val dx = r * Math.sqrt(3.0).toFloat()
-            val dy = r * 1.5f
-            var row = 0
-            var y = 0f
+        // Hex grid geometry (shared by base and highlights).
+        private var r = 0f; private var dx = 0f; private var dy = 0f
+        private class Cell(val x: Float, val y: Float, val k: Float)
+        private val cells = ArrayList<Cell>()
+        private class Lit(var cell: Int, var t0: Long, var dur: Long)
+        private val lit = ArrayList<Lit>()
+        private class Dot(var x: Float, var y: Float, val v: Float, val size: Float, val ph: Float)
+        private val dots = ArrayList<Dot>()
+
+        override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
+            if (w == 0 || h == 0) return
+            r = h / 13f; dx = r * Math.sqrt(3.0).toFloat(); dy = r * 1.5f
+            cells.clear()
+            var row = 0; var y = 0f
             while (y < h + r) {
                 var x = if (row % 2 == 0) 0f else dx / 2
                 while (x < w + dx) {
-                    // Fade with distance from the two corners.
-                    val tr = dist(x, y, w, 0f) / (w * 0.45f)
-                    val bl = dist(x, y, 0f, h) / (w * 0.40f)
+                    val tr = hyp(x - w, y) / (w * 0.45f)
+                    val bl = hyp(x, y - h) / (w * 0.40f)
                     val k = (1f - minOf(tr, bl)).coerceIn(0f, 1f)
-                    if (k > 0.02f) {
-                        paint.alpha = (k * k * 70).toInt()
-                        hex(canvas, x, y, r * 0.96f)
-                    }
+                    if (k > 0.02f) cells.add(Cell(x, y, k))
                     x += dx
                 }
                 y += dy; row++
             }
+            base?.recycle()
+            base = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888).also { bmp ->
+                val c = Canvas(bmp)
+                fill.shader = android.graphics.RadialGradient(w * 0.5f, h * 0.42f, w * 0.75f,
+                    intArrayOf(Color.parseColor("#13304D"), Color.parseColor("#0A1B2E"), Color.parseColor("#040A13")),
+                    floatArrayOf(0f, 0.5f, 1f), android.graphics.Shader.TileMode.CLAMP)
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), fill)
+                fill.shader = null
+                stroke.strokeWidth = density; stroke.color = Color.parseColor("#2EA8FF")
+                for (cell in cells) { stroke.alpha = (cell.k * cell.k * 70).toInt(); hex(c, cell.x, cell.y, r * 0.96f, stroke) }
+            }
+            lit.clear()
+            val now = SystemClock.uptimeMillis()
+            repeat(7) { lit.add(Lit(pickCell(), now - rnd.nextInt(3000), 2200L + rnd.nextInt(2200))) }
+            dots.clear()
+            repeat(46) {
+                dots.add(Dot(rnd.nextFloat() * w, rnd.nextFloat() * h, (6f + rnd.nextFloat() * 14f) * density,
+                    (0.8f + rnd.nextFloat() * 1.6f) * density, rnd.nextFloat() * 6.28f))
+            }
         }
 
-        private fun hex(c: Canvas, cx: Float, cy: Float, r: Float) {
+        private fun pickCell(): Int {
+            if (cells.isEmpty()) return 0
+            // Prefer the brighter corner cells.
+            repeat(6) { val i = rnd.nextInt(cells.size); if (cells[i].k > 0.35f) return i }
+            return rnd.nextInt(cells.size)
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            val w = width.toFloat(); val h = height.toFloat()
+            val bmp = base ?: return
+            val now = SystemClock.uptimeMillis()
+            val t = (now - start) / 1000f
+            canvas.drawBitmap(bmp, 0f, 0f, null)
+
+            // Drifting glow behind the title.
+            val gx = w * (0.5f + 0.06f * Math.sin(t * 0.21).toFloat())
+            val gy = h * (0.42f + 0.04f * Math.cos(t * 0.17).toFloat())
+            fill.shader = android.graphics.RadialGradient(gx, gy, w * 0.32f,
+                intArrayOf(Color.argb(46, 46, 140, 255), Color.argb(0, 46, 140, 255)), null, android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawCircle(gx, gy, w * 0.32f, fill)
+            fill.shader = null
+
+            // Hex cells lighting up and fading.
+            if (cells.isNotEmpty()) for (l in lit) {
+                var p = (now - l.t0).toFloat() / l.dur
+                if (p >= 1f) { l.cell = pickCell(); l.t0 = now; l.dur = 2200L + rnd.nextInt(2200); p = 0f }
+                val a = Math.sin(p * Math.PI).toFloat()
+                val c = cells[l.cell.coerceIn(0, cells.size - 1)]
+                fill.color = Color.parseColor("#2EA8FF"); fill.alpha = (a * 38 * c.k + 6 * a).toInt()
+                hex(canvas, c.x, c.y, r * 0.90f, fill)
+                stroke.strokeWidth = 1.6f * density; stroke.color = Color.parseColor("#7CC8FF"); stroke.alpha = (a * 150 * c.k).toInt()
+                hex(canvas, c.x, c.y, r * 0.96f, stroke)
+            }
+
+            // Light streaks gliding across (top right and bottom left).
+            streak(canvas, w, h * 0.125f, t, 9.0f, 0.0f, true)
+            streak(canvas, w, h * 0.885f, t, 11.0f, 0.45f, false)
+
+            // Rising particles.
+            for (d in dots) {
+                d.y -= d.v / 30f
+                if (d.y < -4f) { d.y = h + 4f; d.x = rnd.nextFloat() * w }
+                val tw = 0.55f + 0.45f * Math.sin(t * 1.7 + d.ph).toFloat()
+                fill.color = Color.parseColor("#9FD3FF"); fill.alpha = (tw * 120).toInt()
+                canvas.drawCircle(d.x, d.y, d.size, fill)
+            }
+
+            // ~30 fps is plenty for slow motion and keeps the CPU free for video.
+            val next = maxOf(0L, 33L - (now - lastDraw))
+            lastDraw = now
+            postInvalidateDelayed(next)
+        }
+
+        private fun streak(c: Canvas, w: Float, y: Float, t: Float, period: Float, offset: Float, rightSide: Boolean) {
+            val p = ((t / period) + offset) % 1f
+            val len = w * 0.38f
+            val x = -len + p * (w + 2 * len)
+            val edge = if (rightSide) (x / w).coerceIn(0f, 1f) else (1f - x / w).coerceIn(0f, 1f)
+            val a = (Math.sin(p * Math.PI).toFloat() * (0.35f + 0.65f * edge) * 150).toInt()
+            fill.shader = android.graphics.LinearGradient(x, y, x + len, y,
+                intArrayOf(Color.argb(0, 80, 170, 255), Color.argb(a, 140, 205, 255), Color.argb(0, 80, 170, 255)),
+                null, android.graphics.Shader.TileMode.CLAMP)
+            c.drawRect(x, y - density, x + len, y + density, fill)
+            fill.shader = null
+        }
+
+        private fun hex(c: Canvas, cx: Float, cy: Float, rr: Float, p: Paint) {
             path.reset()
             for (i in 0..5) {
                 val a = Math.toRadians((60.0 * i) - 30.0)
-                val px = cx + r * Math.cos(a).toFloat()
-                val py = cy + r * Math.sin(a).toFloat()
+                val px = cx + rr * Math.cos(a).toFloat(); val py = cy + rr * Math.sin(a).toFloat()
                 if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
             }
             path.close()
-            c.drawPath(path, paint)
+            c.drawPath(path, p)
         }
 
-        private fun dist(x1: Float, y1: Float, x2: Float, y2: Float): Float {
-            val a = x1 - x2; val b = y1 - y2
-            return Math.sqrt((a * a + b * b).toDouble()).toFloat()
+        private fun hyp(a: Float, b: Float) = Math.sqrt((a * a + b * b).toDouble()).toFloat()
+
+        override fun onDetachedFromWindow() {
+            super.onDetachedFromWindow()
+            base?.recycle(); base = null
+        }
+    }
+
+    /** The glow line under the title, with a highlight sweeping along it. */
+    private class GlowLineView(ctx: Context) : View(ctx) {
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val start = SystemClock.uptimeMillis()
+        private val d = ctx.resources.displayMetrics.density
+
+        override fun onDraw(c: Canvas) {
+            val w = width.toFloat(); val h = height.toFloat(); val cy = h / 2
+            p.shader = android.graphics.LinearGradient(0f, 0f, w, 0f,
+                intArrayOf(Color.TRANSPARENT, Color.parseColor("#2EA8FF"), Color.parseColor("#7CC8FF"), Color.parseColor("#2EA8FF"), Color.TRANSPARENT),
+                null, android.graphics.Shader.TileMode.CLAMP)
+            c.drawRect(0f, cy - d, w, cy + d, p)
+            // Soft halo.
+            p.shader = android.graphics.LinearGradient(0f, 0f, w, 0f,
+                intArrayOf(Color.TRANSPARENT, Color.argb(60, 46, 168, 255), Color.TRANSPARENT), null, android.graphics.Shader.TileMode.CLAMP)
+            c.drawRect(0f, cy - 3 * d, w, cy + 3 * d, p)
+            // Sweep every 3.2 s.
+            val t = ((SystemClock.uptimeMillis() - start) % 3200L) / 3200f
+            val x = -w * 0.2f + t * w * 1.4f
+            p.shader = android.graphics.LinearGradient(x - w * 0.12f, 0f, x + w * 0.12f, 0f,
+                intArrayOf(Color.TRANSPARENT, Color.WHITE, Color.TRANSPARENT), null, android.graphics.Shader.TileMode.CLAMP)
+            c.drawRect(maxOf(0f, x - w * 0.12f), cy - d, minOf(w, x + w * 0.12f), cy + d, p)
+            p.shader = null
+            postInvalidateDelayed(33)
+        }
+    }
+
+    /** The app's smile, with a glint passing over it every few seconds. */
+    private class SmileView(ctx: Context, private val bmp: android.graphics.Bitmap) : View(ctx) {
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        private val glint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_ATOP)
+        }
+        private val dst = android.graphics.RectF()
+        private val start = SystemClock.uptimeMillis()
+
+        override fun onDraw(c: Canvas) {
+            val w = width.toFloat(); val h = height.toFloat()
+            dst.set(0f, 0f, w, h)
+            val save = c.saveLayer(0f, 0f, w, h, null)
+            c.drawBitmap(bmp, null, dst, p)
+            val t = ((SystemClock.uptimeMillis() - start) % 4500L) / 4500f
+            if (t < 0.35f) {
+                val x = -w * 0.3f + (t / 0.35f) * w * 1.6f
+                glint.shader = android.graphics.LinearGradient(x - w * 0.15f, 0f, x + w * 0.15f, h,
+                    intArrayOf(Color.TRANSPARENT, Color.argb(170, 255, 255, 255), Color.TRANSPARENT), null,
+                    android.graphics.Shader.TileMode.CLAMP)
+                c.drawRect(0f, 0f, w, h, glint)
+            }
+            c.restoreToCount(save)
+            postInvalidateDelayed(33)
         }
     }
 
