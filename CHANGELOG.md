@@ -1,3 +1,10 @@
+# [1.65.0](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.64.0...v1.65.0) (2026-12-12)
+
+
+### Features
+
+* **primevideo:** add an opt-in slate that covers live sports commercial breaks ([#389](https://github.com/ajstrick81/morphe-androidtv-patches/issues/389)) ([20741e8](https://github.com/ajstrick81/morphe-androidtv-patches/commit/20741e831a6f54da2864a9662194883e66045ccd)), closes [#381](https://github.com/ajstrick81/morphe-androidtv-patches/issues/381)
+
 # [1.64.0](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.63.3...v1.64.0) (2026-12-11)
 
 
