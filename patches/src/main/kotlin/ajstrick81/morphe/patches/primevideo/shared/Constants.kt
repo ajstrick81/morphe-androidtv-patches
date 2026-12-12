@@ -71,4 +71,24 @@ object Constants {
             AppTarget("6.24.15+v16.0.1.422-allAbis", isExperimental = true),
         )
     )
+
+    // "Prime Video live commercial-break slate" only. Its hook points were read
+    // from 6.24.15's smali on 2026-12-11 (MainActivity onStart/onStop,
+    // MediaPipelineBackendEngine init/setProperty/shutdown/destroy, media3
+    // MediaCodecVideoRenderer.processOutputBuffer). Device-tested 2026-12-11 on
+    // the onn 4K Plus (armeabi-v7a) during a live NBA game (stock package, not
+    // a clone): the slate covered and muted each break, entering 0.24-0.57 s
+    // after the decoder's ad edge and lifting ~1 s after the game resumed.
+    // EXPERIMENTAL until other TVs report. Not verified: clone installs, 50 Hz
+    // regions, arm64 (the hooks are Java, so the ABI shouldn't matter), and
+    // older v16 builds (left off until someone checks the same hooks there).
+    val LIVE_SLATE_COMPATIBILITY = Compatibility(
+        name = "Prime Video Android TV",
+        packageName = "com.amazon.amazonvideo.livingroom",
+        formFactor = FormFactor.TV,
+        appIconColor = 0x177BCE,
+        targets = listOf(
+            AppTarget("6.24.15+v16.0.1.422-allAbis", isExperimental = true),
+        )
+    )
 }

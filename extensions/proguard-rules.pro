@@ -179,6 +179,19 @@
     public static byte[] alignSlateToLive(java.lang.String, java.lang.String);
 }
 
+# Prime Video ATV — live commercial-break slate. Called only from injected
+# smali: MainActivity.onStart/onStop, MediaPipelineBackendEngine
+# init/setProperty/shutdown/destroy, and media3
+# MediaCodecVideoRenderer.processOutputBuffer (onFrame).
+-keep class ajstrick81.morphe.extension.primevideo.live.PrimeVideoLiveSlateHelper {
+    public static void registerActivity(android.app.Activity);
+    public static void unregisterActivity(android.app.Activity);
+    public static void onEngine(java.lang.Object);
+    public static void onEngineGone(java.lang.Object);
+    public static java.lang.String filterProperty(java.lang.Object, java.lang.String, java.lang.String);
+    public static void onFrame(long);
+}
+
 # ESPN Android TV — live passthrough-SSAI slate overlay helper. Called directly
 # from injected smali via invoke-static {} in PlayerActivity.onResume()/onPause(),
 # MediaPlayerViewModel.attachSession(), sessionListener.onEvent(),
