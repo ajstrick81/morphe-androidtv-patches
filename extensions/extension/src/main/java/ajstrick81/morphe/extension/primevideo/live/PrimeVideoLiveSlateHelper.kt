@@ -560,18 +560,21 @@ object PrimeVideoLiveSlateHelper {
             column.addView(TextView(ctx).apply {
                 text = "prime video"
                 setTextColor(Color.WHITE)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 40f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 54f)
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                 setShadowLayer(18f, 0f, 3f, Color.parseColor("#AA000000"))
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             // The smile comes from the app's own splash image at runtime.
             val smile = appSmile(ctx)
             if (smile != null) {
-                // Sized and tucked under "me vid" as in the reference artwork.
-                val sw = dp(ctx, 112f)
-                column.addView(SmileView(ctx, smile), LinearLayout.LayoutParams(sw, sw * smile.height / smile.width).apply {
-                    topMargin = -dp(ctx, 9f); bottomMargin = dp(ctx, 26f)
-                })
+                // Sized to the wordmark as in the reference artwork, set clear of
+                // the letters, and nudged left so the arc (not the arrowhead)
+                // sits under the centre of the wordmark.
+                val sw = dp(ctx, 150f)
+                column.addView(SmileView(ctx, smile).apply { translationX = -dp(ctx, 6f).toFloat() },
+                    LinearLayout.LayoutParams(sw, sw * smile.height / smile.width).apply {
+                        topMargin = dp(ctx, 4f); bottomMargin = dp(ctx, 26f)
+                    })
             } else {
                 column.addView(View(ctx), LinearLayout.LayoutParams(1, dp(ctx, 26f)))
             }
@@ -579,7 +582,7 @@ object PrimeVideoLiveSlateHelper {
         column.addView(TextView(ctx).apply {
             text = "We’ll Be Right Back"
             setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 46f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 38f)
             typeface = Typeface.DEFAULT_BOLD
             setShadowLayer(22f, 0f, 4f, Color.parseColor("#B0000000"))
         }, wrap())
