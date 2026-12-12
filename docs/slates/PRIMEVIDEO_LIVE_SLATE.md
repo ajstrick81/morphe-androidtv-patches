@@ -16,7 +16,7 @@ Live games are broadcast at 60 frames per second (50 in some regions). The
 inserted ads run at 30 (or 25). The patch watches the timing of each video
 frame inside the app's player:
 
-- The slate appears after **2 seconds** of half-rate video.
+- The slate appears after **half a second** of half-rate video.
 - It lifts **about half a second** after full-rate video is back.
 - A stream must play at full rate for 10 seconds before it can trigger, so
   ordinary 24/30 fps shows never do.
@@ -35,8 +35,10 @@ UP/DOWN to move, OK to choose, BACK to close. Your choice is remembered.
 | **Live scores** | Rotates through games in progress, from ESPN's public scoreboard. This is the only style that goes online, and only while it's on screen. |
 | **Blank** | Plain black. |
 
-No logo art ships with the patch: the card's wordmark is plain text. To use
-your own artwork, copy it into the app's files folder (below):
+No logo art ships with the patch. The "prime video" wordmark is text, and the
+smile under it is read at runtime from the app's own splash screen
+(`assets/ignite-assets.tar`, `images/splash_HD.png`). To use your own artwork
+instead, copy it into the app's files folder (below):
 
 - `pv_slate_bg.png` (or `.jpg`/`.webp`): background picture, cropped to fill
 - `pv_slate_logo.png`: shown in place of the text wordmark
@@ -51,7 +53,7 @@ value is shown.
 |---|---|
 | `slate_off` | Turns the slate off; breaks play normally. |
 | `slate_mode` | `graphic`, `scores` or `blank` (the picker writes this for you). |
-| `slate_hold_ms` | Delay before the slate appears, in ms (500–10000, default 2000). |
+| `slate_hold_ms` | Delay before the slate appears, in ms (500–10000, default 500). |
 | `slate_leagues` | Scores leagues, comma-separated, e.g. `basketball/nba,football/nfl,basketball/wnba`. |
 | `slate_preview` | Shows the slate for 15 s a few seconds after the app opens, to check the look without a game. Delete it afterwards. |
 

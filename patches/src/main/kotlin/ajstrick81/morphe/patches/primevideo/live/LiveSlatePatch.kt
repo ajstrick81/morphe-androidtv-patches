@@ -17,8 +17,8 @@ import app.morphe.patcher.patch.bytecodePatch
 //
 // Trigger: the ads run at 30 fps inside a 60 fps game (25 in 50). The extension
 // reads each decoded frame's presentation time in media3's
-// processOutputBuffer and raises the slate after 2 s of half-rate frames on a
-// stream that has shown 10 s of full-rate frames first, so 24/30 fps VOD never
+// processOutputBuffer and raises the slate after 0.5 s of half-rate frames on
+// a stream that has shown 10 s of full-rate frames first, so 24/30 fps VOD never
 // triggers. Mute is the player's own volume (engine audioVolume property).
 //
 // Opt-in and experimental: verified statically on 6.24.15 only (hook points,

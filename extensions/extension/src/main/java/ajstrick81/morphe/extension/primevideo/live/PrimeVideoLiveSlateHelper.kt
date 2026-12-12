@@ -65,7 +65,7 @@ import org.json.JSONObject
  *   slate_preview      show the slate for 15 s when the app starts (to check
  *                      the look without a live game)
  *   slate_hold_ms      how long 30 fps must last before the slate shows
- *                      (default 2000)
+ *                      (default 500)
  *   slate_leagues      scores mode leagues, e.g. "basketball/nba,football/nfl"
  *   pv_slate_bg.png    optional background art for the graphic mode
  *   pv_slate_logo.png  optional logo art (replaces the text wordmark)
@@ -76,7 +76,7 @@ object PrimeVideoLiveSlateHelper {
 
     // ── cadence detector tuning (content time, microseconds) ──────────────────
     private const val ARM_US = 10_000_000L          // 10 s of fast frames arms a stream
-    private const val DEFAULT_ON_HOLD_US = 2_000_000L
+    private const val DEFAULT_ON_HOLD_US = 500_000L    // 0.5 s of 30 fps raises the slate
     private const val OFF_HOLD_US = 600_000L        // lift fast once the game is back
     private const val DISCONTINUITY_US = 250_000L   // gaps beyond this reset the runs
     private val FAM60_FAST = 15_000L..18_500L       // 59.94/60 fps (16.7 ms)
@@ -533,9 +533,18 @@ object PrimeVideoLiveSlateHelper {
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 40f)
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                 setShadowLayer(18f, 0f, 3f, Color.parseColor("#AA000000"))
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = dp(ctx, 26f)
-            })
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            // The smile comes from the app's own splash image at runtime.
+            val smile = appSmile(ctx)
+            if (smile != null) {
+                column.addView(ImageView(ctx).apply {
+                    setImageBitmap(smile); adjustViewBounds = true; scaleType = ImageView.ScaleType.FIT_CENTER
+                }, LinearLayout.LayoutParams(dp(ctx, 170f), ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    topMargin = -dp(ctx, 6f); marginStart = dp(ctx, 28f); bottomMargin = dp(ctx, 22f)
+                })
+            } else {
+                column.addView(View(ctx), LinearLayout.LayoutParams(1, dp(ctx, 26f)))
+            }
         }
         column.addView(TextView(ctx).apply {
             text = "We’ll Be Right Back"
@@ -573,6 +582,79 @@ object PrimeVideoLiveSlateHelper {
 
         startFade(line1, line2)
         return frame
+    }
+
+    // The Prime Video smile from the app's OWN splash screen
+    // (assets/ignite-assets.tar -> images/splash_HD.png, a blue smile on
+    // black), cropped and keyed to transparent. Nothing is bundled.
+    @Volatile private var smileCache: android.graphics.Bitmap? = null
+    private var smileTried = false
+
+    private fun appSmile(ctx: Context): android.graphics.Bitmap? {
+        smileCache?.let { return it }
+        if (smileTried) return null
+        smileTried = true
+        try {
+            val png = ctx.assets.open("ignite-assets.tar").use { tarEntry(it, "images/splash_HD.png") } ?: run {
+                Log.i(TAG, "app smile: splash_HD.png not found in ignite-assets.tar"); return null
+            }
+            val src = android.graphics.BitmapFactory.decodeByteArray(png, 0, png.size) ?: return null
+            val w = src.width; val h = src.height
+            val px = IntArray(w * h)
+            src.getPixels(px, 0, w, 0, 0, w, h)
+            var x0 = w; var y0 = h; var x1 = -1; var y1 = -1
+            for (y in 0 until h) for (x in 0 until w) {
+                val c = px[y * w + x]
+                val m = maxOf((c shr 16) and 0xFF, (c shr 8) and 0xFF, c and 0xFF)
+                if (m > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y }
+            }
+            if (x1 < 0) return null
+            val cw = x1 - x0 + 1; val ch = y1 - y0 + 1
+            val out = IntArray(cw * ch)
+            for (y in 0 until ch) for (x in 0 until cw) {
+                val c = px[(y + y0) * w + (x + x0)]
+                val r = (c shr 16) and 0xFF; val g = (c shr 8) and 0xFF; val b = c and 0xFF
+                val a = maxOf(r, g, b)
+                out[y * cw + x] = if (a == 0) 0 else
+                    (a shl 24) or ((r * 255 / a) shl 16) or ((g * 255 / a) shl 8) or (b * 255 / a)
+            }
+            val bmp = android.graphics.Bitmap.createBitmap(out, cw, ch, android.graphics.Bitmap.Config.ARGB_8888)
+            smileCache = bmp
+            Log.i(TAG, "app smile loaded from splash (${cw}x${ch})")
+            return bmp
+        } catch (t: Throwable) {
+            Log.w(TAG, "app smile failed: $t")
+            return null
+        }
+    }
+
+    // Minimal ustar reader: returns the bytes of [name], or null.
+    private fun tarEntry(input: java.io.InputStream, name: String): ByteArray? {
+        val ins = java.io.BufferedInputStream(input)
+        val hdr = ByteArray(512)
+        while (true) {
+            if (!readFully(ins, hdr)) return null
+            if (hdr.all { it.toInt() == 0 }) return null
+            val entry = String(hdr, 0, 100, Charsets.US_ASCII).trimEnd('\u0000').trim()
+            val ustar = String(hdr, 257, 5, Charsets.US_ASCII) == "ustar"
+            val prefix = if (ustar) String(hdr, 345, 155, Charsets.US_ASCII).trimEnd('\u0000').trim() else ""
+            val full = if (prefix.isNotEmpty()) "$prefix/$entry" else entry
+            val size = String(hdr, 124, 12, Charsets.US_ASCII).trim('\u0000', ' ').toLongOrNull(8) ?: return null
+            val padded = (size + 511) / 512 * 512
+            if (full == name || full == "./$name") {
+                val data = ByteArray(size.toInt())
+                if (!readFully(ins, data)) return null
+                return data
+            }
+            var skip = padded
+            while (skip > 0) { val n = ins.skip(skip); if (n <= 0) return null; skip -= n }
+        }
+    }
+
+    private fun readFully(ins: java.io.InputStream, buf: ByteArray): Boolean {
+        var off = 0
+        while (off < buf.size) { val n = ins.read(buf, off, buf.size - off); if (n < 0) return false; off += n }
+        return true
     }
 
     private fun subtitle(ctx: Context, s: String) = TextView(ctx).apply {
