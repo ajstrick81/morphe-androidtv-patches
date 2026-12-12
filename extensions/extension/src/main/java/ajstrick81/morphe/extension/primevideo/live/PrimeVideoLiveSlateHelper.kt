@@ -595,7 +595,14 @@ object PrimeVideoLiveSlateHelper {
         if (smileTried) return null
         smileTried = true
         try {
-            val png = ctx.assets.open("ignite-assets.tar").use { tarEntry(it, "images/splash_HD.png") } ?: run {
+            // The asset is named .tar but is gzip-compressed (1f 8b) on 6.24.15.
+            val png = ctx.assets.open("ignite-assets.tar").use { raw ->
+                val buf = java.io.BufferedInputStream(raw)
+                buf.mark(2)
+                val gz = buf.read() == 0x1f && buf.read() == 0x8b
+                buf.reset()
+                tarEntry(if (gz) java.util.zip.GZIPInputStream(buf, 65536) else buf, "images/splash_HD.png")
+            } ?: run {
                 Log.i(TAG, "app smile: splash_HD.png not found in ignite-assets.tar"); return null
             }
             val src = android.graphics.BitmapFactory.decodeByteArray(png, 0, png.size) ?: return null
@@ -647,7 +654,12 @@ object PrimeVideoLiveSlateHelper {
                 return data
             }
             var skip = padded
-            while (skip > 0) { val n = ins.skip(skip); if (n <= 0) return null; skip -= n }
+            val scratch = ByteArray(8192)
+            while (skip > 0) {
+                val n = ins.read(scratch, 0, minOf(skip, scratch.size.toLong()).toInt())
+                if (n < 0) return null
+                skip -= n
+            }
         }
     }
 
@@ -665,7 +677,7 @@ object PrimeVideoLiveSlateHelper {
         gravity = Gravity.CENTER
     }
 
-    // Slow cross-fade between the two subtitle lines: hold ~4 s, fade 1.6 s.
+    // Slow fade between the two subtitle lines: hold ~4 s, 0.8 s out, 0.8 s in.
     private const val FADE_HOLD_MS = 4_000L
     private const val FADE_MS = 1_600L
 
@@ -674,8 +686,11 @@ object PrimeVideoLiveSlateHelper {
             val (a, b) = fadeViews ?: return
             val out = if (fadeShowingFirst) a else b
             val inn = if (fadeShowingFirst) b else a
-            out.animate().alpha(0f).setDuration(FADE_MS).start()
-            inn.animate().alpha(1f).setDuration(FADE_MS).start()
+            // Fade the current line fully out, then the next one in, so the two
+            // phrases never overlap on screen.
+            out.animate().alpha(0f).setDuration(FADE_MS / 2).withEndAction {
+                inn.animate().alpha(1f).setDuration(FADE_MS / 2).start()
+            }.start()
             fadeShowingFirst = !fadeShowingFirst
             mainHandler.postDelayed(this, FADE_HOLD_MS + FADE_MS)
         }
