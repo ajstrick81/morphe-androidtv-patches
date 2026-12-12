@@ -1,7 +1,8 @@
 # Prime Video live commercial-break slate
 
-> **Experimental.** Prime Video 6.24.15 (Android TV) only. Checked against the
-> app's code, not yet run during a live game. Opt-in: select
+> **Experimental.** Prime Video 6.24.15 (Android TV) only. Tested during one
+> live NBA game on an onn 4K Plus (32-bit); other TVs, clone installs and 50 Hz
+> regions haven't been tested yet. Opt-in: select
 > "Prime Video live commercial-break slate" when you patch.
 
 During **live** sports, Prime Video stitches the commercials into the game
@@ -16,8 +17,13 @@ Live games are broadcast at 60 frames per second (50 in some regions). The
 inserted ads run at 30 (or 25). The patch watches the timing of each video
 frame inside the app's player:
 
-- The slate appears after **half a second** of half-rate video.
-- It lifts **about half a second** after full-rate video is back.
+- The slate appears after **half a second** of half-rate video, or sooner
+  when the stream's clock also jumps back, as it did at the first ad frame of
+  every break we measured. On the test game it went up 0.24 to 0.57 s after
+  the ads began.
+- It lifts once full-rate video has been back for **0.6 s**, about a second
+  after the game returns, and fades out over the game. The short wait keeps a
+  brief return to 60 fps in the middle of an ad from lifting it.
 - A stream must play at full rate for 10 seconds before it can trigger, so
   ordinary 24/30 fps shows never do.
 
@@ -31,7 +37,7 @@ UP/DOWN to move, OK to choose, BACK to close. Your choice is remembered.
 
 | Style | What you see |
 |---|---|
-| **Prime Video slate** (default) | "We'll Be Right Back" card. Its bottom line slowly fades between *LIVE SPORTS BROADCAST* and *COMMERCIAL BREAK IN PROGRESS*. |
+| **Prime Video slate** (default) | Animated "We'll Be Right Back" card: drifting glow, hexagons lighting up, light streaks and rising particles, with the current time (your TV's timezone and 12/24-hour setting) in the top-right corner. Its bottom line slowly fades between *LIVE SPORTS BROADCAST* and *COMMERCIAL BREAK IN PROGRESS*. |
 | **Live scores** | Rotates through games in progress, from ESPN's public scoreboard. This is the only style that goes online, and only while it's on screen. |
 | **Blank** | Plain black. |
 
