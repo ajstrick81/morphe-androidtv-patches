@@ -71,4 +71,21 @@ object Constants {
             AppTarget("6.24.15+v16.0.1.422-allAbis", isExperimental = true),
         )
     )
+
+    // "Prime Video live commercial-break slate" only. Its hook points were read
+    // from 6.24.15's smali on 2026-12-11 (MainActivity onStart/onStop,
+    // MediaPipelineBackendEngine init/setProperty/shutdown/destroy, media3
+    // MediaCodecVideoRenderer.processOutputBuffer). Static checks only: not yet
+    // run during a live game, so EXPERIMENTAL. Older v16 builds are left off
+    // until someone checks the same hooks there; arm64 is unverified (the hooks
+    // are Java, so the ABI shouldn't matter, but no 64-bit TV has run it).
+    val LIVE_SLATE_COMPATIBILITY = Compatibility(
+        name = "Prime Video Android TV",
+        packageName = "com.amazon.amazonvideo.livingroom",
+        formFactor = FormFactor.TV,
+        appIconColor = 0x177BCE,
+        targets = listOf(
+            AppTarget("6.24.15+v16.0.1.422-allAbis", isExperimental = true),
+        )
+    )
 }

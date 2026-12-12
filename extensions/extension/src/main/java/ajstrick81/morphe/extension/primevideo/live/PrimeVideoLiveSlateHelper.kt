@@ -1,0 +1,881 @@
+package ajstrick81.morphe.extension.primevideo.live
+
+import android.app.Activity
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import java.io.File
+import java.lang.ref.WeakReference
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
+import org.json.JSONObject
+
+/**
+ * Prime Video Android TV: "We'll Be Right Back" slate + mute over LIVE sports
+ * commercial breaks, lifted when the game returns.
+ *
+ * WHY A MASK (learned on-device 2026-12-11, NBA on coffey, PV 6.24.15):
+ * live games play through Amazon's Sye player as ONE UDP flow with the ads
+ * stitched in server-side. There is no ad manifest, no cue list and no Java
+ * break event, and the v16 chapteringAdBreak kill was active yet every break
+ * played. Nothing can be removed client-side, so the ceiling is to cover the
+ * break, as the ESPN (#150) and Paramount+ live slates do.
+ *
+ * TRIGGER: frame cadence. The game is 60 fps (50 fps in 50 Hz regions) and the
+ * stitched ads are 30 (25) fps. On 7/7 measured breaks the decoder's frame
+ * duration flipped 16.7 ms -> 33.3 ms at the first ad frame and back at the
+ * last. Live frames go through PV's media3 1.3.1 MediaCodecVideoRenderer
+ * (non-tunneled, one ExoPlayer for the whole game), so [onFrame] is fed the
+ * presentation time of every decoded output buffer, dropped frames included,
+ * from processOutputBuffer. A stream only "arms" after [ARM_US] of fast frames,
+ * so 24/30 fps VOD can never trigger.
+ *
+ * MUTE: MediaPipelineBackendEngine.setProperty("audioVolume", v) is the
+ * player's own volume (native calls it by name, so the name is stable).
+ * [filterProperty] rewrites the value to 0 while the slate is up, so the app
+ * can't un-mute mid-break, and records the app's last value to restore.
+ *
+ * MODES (D-pad on the slate opens a picker; choice persists in `slate_mode`):
+ *   graphic  - built-in Prime Video-style "We'll Be Right Back" card (default)
+ *   scores   - in-progress games from ESPN's public scoreboard API
+ *              (the only mode that makes a network call; not project-owned)
+ *   blank    - plain black
+ *
+ * Markers in /sdcard/Android/data/<pkg>/files/ (nothing is bundled):
+ *   slate_off          disable the slate (ads play normally)
+ *   slate_mode         graphic | scores | blank
+ *   slate_preview      show the slate for 15 s when the app starts (to check
+ *                      the look without a live game)
+ *   slate_hold_ms      how long 30 fps must last before the slate shows
+ *                      (default 2000)
+ *   slate_leagues      scores mode leagues, e.g. "basketball/nba,football/nfl"
+ *   pv_slate_bg.png    optional background art for the graphic mode
+ *   pv_slate_logo.png  optional logo art (replaces the text wordmark)
+ */
+object PrimeVideoLiveSlateHelper {
+
+    private const val TAG = "MORPHE-PV-SLATE"
+
+    // ── cadence detector tuning (content time, microseconds) ──────────────────
+    private const val ARM_US = 10_000_000L          // 10 s of fast frames arms a stream
+    private const val DEFAULT_ON_HOLD_US = 2_000_000L
+    private const val OFF_HOLD_US = 600_000L        // lift fast once the game is back
+    private const val DISCONTINUITY_US = 250_000L   // gaps beyond this reset the runs
+    private const val FAST_MAX_DELTA_US = 22_000L   // 50/60 fps baseline (20/16.7 ms)
+    private const val DIAG_EVERY_US = 30_000_000L
+
+    private const val FAILSAFE_HIDE_MS = 480_000L   // never mask longer than 8 min
+    private const val STALL_HIDE_MS = 15_000L       // frames stopped (playback ended)
+    private const val PREVIEW_MS = 15_000L
+    private const val TICK_MS = 1_000L
+
+    private const val DISABLE_MARKER = "slate_off"
+    private const val MODE_MARKER = "slate_mode"
+    private const val PREVIEW_MARKER = "slate_preview"
+    private const val HOLD_MARKER = "slate_hold_ms"
+    private const val LEAGUES_MARKER = "slate_leagues"
+    private const val BG_FILE = "pv_slate_bg"
+    private const val LOGO_FILE = "pv_slate_logo"
+
+    private enum class Mode(val token: String, val label: String) {
+        GRAPHIC("graphic", "Prime Video slate"),
+        SCORES("scores", "Live scores"),
+        BLANK("blank", "Blank"),
+    }
+
+    private val PICKER_MODES = listOf(Mode.GRAPHIC, Mode.SCORES, Mode.BLANK)
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val netExecutor = Executors.newSingleThreadExecutor()
+
+    // ── state touched only on the playback thread (onFrame) ───────────────────
+    private var lastPtsUs = Long.MIN_VALUE
+    private var baseDeltaUs = 0L
+    private var fastRunUs = 0L
+    private var slowRunUs = 0L
+    private var fastTotalUs = 0L
+    private var armed = false
+    private var inBreak = false
+    private var diagAccUs = 0L
+    private var diagFast = 0
+    private var diagSlow = 0
+    private var diagOther = 0
+    private var onHoldUs = DEFAULT_ON_HOLD_US
+
+    @Volatile private var lastFrameAt = 0L
+    @Volatile private var resetRequested = false
+
+    // ── main-thread state ──────────────────────────────────────────────────────
+    private var activityRef: WeakReference<Activity> = WeakReference(null)
+    private var overlay: FrameLayout? = null
+    private var previousFocus: WeakReference<View> = WeakReference(null)
+    private var shownAt = 0L
+    private var shown = false
+    private var previewing = false
+    private var currentMode = Mode.GRAPHIC
+    private var pickerView: LinearLayout? = null
+    private var pickerIndex = 0
+    private var fadeViews: Pair<TextView, TextView>? = null
+    private var fadeShowingFirst = true
+
+    // ── engine (mute) ──────────────────────────────────────────────────────────
+    private var engineRef: WeakReference<Any> = WeakReference(null)
+    @Volatile private var muted = false
+    @Volatile private var appVolume = "1.0"
+
+    // ═══════════════════════ entry points (injected smali) ═════════════════════
+
+    /** MainActivity.onStart: the slate's host is this activity's content root. */
+    @JvmStatic
+    fun registerActivity(activity: Activity) {
+        activityRef = WeakReference(activity)
+        mainHandler.removeCallbacks(tick)
+        mainHandler.postDelayed(tick, TICK_MS)
+        onHoldUs = readHoldUs(activity)
+        Log.i(TAG, "registered ${activity.javaClass.simpleName} (onHold=${onHoldUs / 1000} ms)")
+        if (markerExists(activity, PREVIEW_MARKER)) {
+            mainHandler.postDelayed({
+                Log.i(TAG, "preview: showing slate for ${PREVIEW_MS / 1000} s")
+                previewing = true
+                showSlate("preview")
+                mainHandler.postDelayed({ if (previewing) { previewing = false; hideSlate("preview end") } }, PREVIEW_MS)
+            }, 3_000L)
+        }
+    }
+
+    /** MainActivity.onStop. */
+    @JvmStatic
+    fun unregisterActivity(activity: Activity) {
+        if (activityRef.get() === activity) {
+            hideSlate("activity stopped")
+            mainHandler.removeCallbacks(tick)
+            activityRef = WeakReference(null)
+        }
+    }
+
+    /** MediaPipelineBackendEngine.init: a new playback session. */
+    @JvmStatic
+    fun onEngine(engine: Any?) {
+        if (engine == null) return
+        engineRef = WeakReference(engine)
+        resetRequested = true
+        Log.i(TAG, "engine captured (${engine.javaClass.simpleName}@${Integer.toHexString(System.identityHashCode(engine))})")
+    }
+
+    /** MediaPipelineBackendEngine.shutdown/destroy: the session is ending. */
+    @JvmStatic
+    fun onEngineGone(engine: Any?) {
+        if (engine != null && engineRef.get() === engine) {
+            resetRequested = true
+            mainHandler.post { if (!previewing) hideSlate("engine shutdown") }
+        }
+    }
+
+    /**
+     * MediaPipelineBackendEngine.setProperty(key, value): returns the value to
+     * use. While muted, audioVolume becomes 0 so nothing un-mutes the break.
+     */
+    @JvmStatic
+    fun filterProperty(engine: Any?, key: String?, value: String?): String? {
+        if (key != "audioVolume" || value == null) return value
+        if (!muted) {
+            appVolume = value
+            return value
+        }
+        if (value != "0.0") appVolume = value   // remember the app's wish for the restore
+        return "0.0"
+    }
+
+    /**
+     * MediaCodecVideoRenderer.processOutputBuffer: presentation time of each
+     * decoded video buffer. Runs on the playback thread ~60x/s, so keep it cheap.
+     */
+    @JvmStatic
+    fun onFrame(ptsUs: Long) {
+        try {
+            frame(ptsUs)
+        } catch (t: Throwable) {
+            Log.w(TAG, "onFrame failed: $t")
+        }
+    }
+
+    // ═══════════════════════════ cadence detector ══════════════════════════════
+
+    private fun frame(ptsUs: Long) {
+        if (resetRequested) {
+            resetRequested = false
+            resetCadence()
+        }
+        lastFrameAt = SystemClock.uptimeMillis()
+        val prev = lastPtsUs
+        if (ptsUs == prev) return                    // same buffer offered again
+        lastPtsUs = ptsUs
+        if (prev == Long.MIN_VALUE) return
+        val d = ptsUs - prev
+        if (d <= 0 || d > DISCONTINUITY_US) {        // seek, splice, time jump back
+            fastRunUs = 0; slowRunUs = 0
+            return
+        }
+
+        // Baseline: the stream's fast frame spacing (16.7 ms at 60 fps, 20 ms at 50).
+        if (d <= FAST_MAX_DELTA_US && (baseDeltaUs == 0L || d < baseDeltaUs * 5 / 4)) {
+            baseDeltaUs = if (baseDeltaUs == 0L) d else (baseDeltaUs * 15 + d) / 16
+        }
+        val base = baseDeltaUs
+        val isFast = base > 0 && d <= base * 5 / 4
+        val isSlow = base > 0 && d >= base * 8 / 5 && d <= base * 12 / 5
+
+        when {
+            isFast -> { fastRunUs += d; slowRunUs = 0; fastTotalUs += d; diagFast++ }
+            isSlow -> { slowRunUs += d; fastRunUs = 0; diagSlow++ }
+            else -> { diagOther++ }
+        }
+
+        if (!armed && fastTotalUs >= ARM_US) {
+            armed = true
+            Log.i(TAG, "cadence armed: fast baseline ${base} us (~${fps(base)} fps)")
+        }
+
+        if (armed && !inBreak && slowRunUs >= onHoldUs) {
+            inBreak = true
+            Log.i(TAG, "PVLIVE break=on (slow ${slowRunUs / 1000} ms at ~${fps(d)} fps, base ~${fps(base)} fps)")
+            mainHandler.post { showSlate("cadence") }
+        } else if (inBreak && fastRunUs >= OFF_HOLD_US) {
+            inBreak = false
+            Log.i(TAG, "PVLIVE break=off (fast ${fastRunUs / 1000} ms)")
+            mainHandler.post { if (!previewing) hideSlate("cadence") }
+        }
+
+        diagAccUs += d
+        if (diagAccUs >= DIAG_EVERY_US) {
+            Log.i(TAG, "cadence: fast=$diagFast slow=$diagSlow other=$diagOther base=${base}us armed=$armed inBreak=$inBreak")
+            diagAccUs = 0; diagFast = 0; diagSlow = 0; diagOther = 0
+        }
+    }
+
+    private fun resetCadence() {
+        lastPtsUs = Long.MIN_VALUE
+        baseDeltaUs = 0; fastRunUs = 0; slowRunUs = 0; fastTotalUs = 0
+        armed = false
+        diagAccUs = 0; diagFast = 0; diagSlow = 0; diagOther = 0
+        if (inBreak) {
+            inBreak = false
+            mainHandler.post { if (!previewing) hideSlate("new session") }
+        }
+    }
+
+    private fun fps(deltaUs: Long): Long = if (deltaUs > 0) Math.round(1_000_000.0 / deltaUs) else 0
+
+    // Main-thread watchdog: stalled frames, failsafe and mute re-assert.
+    private val tick = object : Runnable {
+        override fun run() {
+            if (shown && !previewing) {
+                val now = SystemClock.uptimeMillis()
+                if (now - lastFrameAt > STALL_HIDE_MS) hideSlate("frames stopped")
+                else if (now - shownAt > FAILSAFE_HIDE_MS) hideSlate("failsafe")
+            }
+            if (activityRef.get() != null) mainHandler.postDelayed(this, TICK_MS)
+        }
+    }
+
+    // ═══════════════════════════════ show / hide ═══════════════════════════════
+
+    private fun showSlate(reason: String) {
+        if (shown) return
+        val activity = activityRef.get() ?: run { Log.w(TAG, "no activity; slate skipped"); return }
+        val root = activity.findViewById<ViewGroup>(android.R.id.content) ?: return
+        if (markerExists(activity, DISABLE_MARKER)) {
+            Log.i(TAG, "slate_off present; break left alone")
+            return
+        }
+        currentMode = readMode(activity)
+        previousFocus = WeakReference(activity.currentFocus)
+        attach(root, currentMode)
+        setMuted(true)
+        shown = true
+        shownAt = SystemClock.uptimeMillis()
+        Log.i(TAG, "slate shown mode=${currentMode.token} reason=$reason")
+    }
+
+    private fun hideSlate(reason: String) {
+        if (!shown) return
+        teardownLayer()
+        setMuted(false)
+        shown = false
+        previewing = false
+        previousFocus.get()?.let { v -> if (v.isAttachedToWindow) v.requestFocus() }
+        previousFocus = WeakReference(null)
+        Log.i(TAG, "slate hidden ($reason) after ${(SystemClock.uptimeMillis() - shownAt) / 1000} s")
+    }
+
+    private fun attach(root: ViewGroup, mode: Mode) {
+        val ctx = root.context
+        val layer = when (mode) {
+            Mode.GRAPHIC -> buildGraphic(ctx)
+            Mode.SCORES -> buildScores(ctx)
+            Mode.BLANK -> FrameLayout(ctx).apply { setBackgroundColor(Color.BLACK) }
+        }
+        layer.isClickable = true
+        layer.isFocusable = true
+        layer.isFocusableInTouchMode = true
+        layer.setOnKeyListener { _, keyCode, event -> onKey(root, keyCode, event) }
+        root.addView(layer, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        layer.bringToFront()
+        layer.requestFocus()
+        overlay = layer
+    }
+
+    private fun teardownLayer() {
+        closePicker()
+        stopFade()
+        stopScores()
+        overlay?.let { (it.parent as? ViewGroup)?.removeView(it) }
+        overlay = null
+    }
+
+    private fun setMuted(on: Boolean) {
+        muted = on
+        val engine = engineRef.get() ?: return
+        try {
+            // Our own call passes through filterProperty, which turns it into 0
+            // while muted and lets the app's last volume through when not.
+            engine.javaClass.getMethod("setProperty", String::class.java, String::class.java)
+                .invoke(engine, "audioVolume", appVolume)
+            Log.i(TAG, if (on) "player muted" else "player volume restored to $appVolume")
+        } catch (t: Throwable) {
+            Log.w(TAG, "setMuted($on) failed: $t")
+        }
+    }
+
+    // ═══════════════════════════ picker (D-pad) ════════════════════════════════
+
+    private fun onKey(root: ViewGroup, keyCode: Int, event: KeyEvent): Boolean {
+        if (event.action != KeyEvent.ACTION_DOWN) {
+            return pickerView != null && keyCode != KeyEvent.KEYCODE_BACK
+        }
+        if (pickerView == null) {
+            return when (keyCode) {
+                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> { openPicker(); true }
+                else -> false
+            }
+        }
+        return when (keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP -> { movePicker(-1); true }
+            KeyEvent.KEYCODE_DPAD_DOWN -> { movePicker(1); true }
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> { applyPicker(root); true }
+            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE -> { closePicker(); true }
+            else -> true
+        }
+    }
+
+    private fun openPicker() {
+        val layer = overlay ?: return
+        val ctx = layer.context
+        pickerIndex = PICKER_MODES.indexOf(currentMode).coerceAtLeast(0)
+        val menu = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                cornerRadius = dp(ctx, 14f).toFloat()
+                setColor(Color.parseColor("#E00B1726"))
+                setStroke(dp(ctx, 1f), Color.parseColor("#3A4B60"))
+            }
+            setPadding(dp(ctx, 28f), dp(ctx, 18f), dp(ctx, 28f), dp(ctx, 18f))
+        }
+        menu.addView(TextView(ctx).apply {
+            text = "SELECT SLATE"
+            setTextColor(Color.parseColor("#9FB0C3"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            letterSpacing = 0.18f
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, dp(ctx, 10f))
+        })
+        PICKER_MODES.forEach { m ->
+            menu.addView(
+                TextView(ctx).apply {
+                    text = m.label
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+                    typeface = Typeface.DEFAULT_BOLD
+                    gravity = Gravity.CENTER
+                    setPadding(dp(ctx, 24f), dp(ctx, 8f), dp(ctx, 24f), dp(ctx, 8f))
+                },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+            )
+        }
+        layer.addView(menu, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+        menu.bringToFront()
+        pickerView = menu
+        renderPicker()
+    }
+
+    private fun renderPicker() {
+        val menu = pickerView ?: return
+        val ctx = menu.context
+        for (i in PICKER_MODES.indices) {
+            val tv = menu.getChildAt(i + 1) as? TextView ?: continue
+            if (i == pickerIndex) {
+                tv.background = GradientDrawable().apply {
+                    cornerRadius = dp(ctx, 8f).toFloat(); setColor(Color.parseColor("#1A98FF"))
+                }
+                tv.setTextColor(Color.WHITE)
+            } else {
+                tv.background = null
+                tv.setTextColor(Color.parseColor("#C9D3DE"))
+            }
+        }
+    }
+
+    private fun movePicker(delta: Int) {
+        pickerIndex = (pickerIndex + delta + PICKER_MODES.size) % PICKER_MODES.size
+        renderPicker()
+    }
+
+    private fun closePicker() {
+        pickerView?.let { (it.parent as? ViewGroup)?.removeView(it) }
+        pickerView = null
+    }
+
+    private fun applyPicker(root: ViewGroup) {
+        val chosen = PICKER_MODES[pickerIndex]
+        persistMode(root.context, chosen)
+        if (chosen == currentMode) { closePicker(); return }
+        teardownLayer()
+        currentMode = chosen
+        attach(root, chosen)
+        Log.i(TAG, "slate swapped -> ${chosen.token}")
+    }
+
+    // ═══════════════════════════ graphic mode ══════════════════════════════════
+
+    private fun buildGraphic(ctx: Context): FrameLayout {
+        val frame = FrameLayout(ctx)
+        val bg = loadImage(ctx, BG_FILE)
+        if (bg != null) {
+            frame.setBackgroundColor(Color.BLACK)
+            frame.addView(ImageView(ctx).apply {
+                setImageBitmap(bg); scaleType = ImageView.ScaleType.CENTER_CROP
+            }, matchParent())
+        } else {
+            frame.background = GradientDrawable().apply {
+                gradientType = GradientDrawable.RADIAL_GRADIENT
+                gradientRadius = ctx.resources.displayMetrics.widthPixels * 0.75f
+                setGradientCenter(0.5f, 0.42f)
+                colors = intArrayOf(Color.parseColor("#13304D"), Color.parseColor("#0A1B2E"), Color.parseColor("#040A13"))
+            }
+            frame.addView(HexPatternView(ctx), matchParent())
+        }
+
+        // Top-right pill.
+        frame.addView(TextView(ctx).apply {
+            text = "Commercial Break"
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            typeface = Typeface.DEFAULT_BOLD
+            background = GradientDrawable().apply {
+                cornerRadius = dp(ctx, 20f).toFloat()
+                setColor(Color.parseColor("#8C1B2633"))
+                setStroke(dp(ctx, 1f), Color.parseColor("#5F7084"))
+            }
+            setPadding(dp(ctx, 16f), dp(ctx, 7f), dp(ctx, 16f), dp(ctx, 7f))
+        }, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END,
+        ).apply { topMargin = dp(ctx, 22f); marginEnd = dp(ctx, 26f) })
+
+        // Centre column: wordmark, title, glow line, cross-fading subtitle.
+        val column = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+        val logo = loadImage(ctx, LOGO_FILE)
+        if (logo != null) {
+            column.addView(ImageView(ctx).apply {
+                setImageBitmap(logo); adjustViewBounds = true; scaleType = ImageView.ScaleType.FIT_CENTER
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(ctx, 74f)).apply { bottomMargin = dp(ctx, 26f) })
+        } else {
+            // Plain text wordmark; no logo art is bundled (same rule as the ESPN card).
+            column.addView(TextView(ctx).apply {
+                text = "prime video"
+                setTextColor(Color.WHITE)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 40f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                setShadowLayer(18f, 0f, 3f, Color.parseColor("#AA000000"))
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(ctx, 26f)
+            })
+        }
+        column.addView(TextView(ctx).apply {
+            text = "We’ll Be Right Back"
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 46f)
+            typeface = Typeface.DEFAULT_BOLD
+            setShadowLayer(22f, 0f, 4f, Color.parseColor("#B0000000"))
+        }, wrap())
+        column.addView(View(ctx).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.TRANSPARENT, Color.parseColor("#2EA8FF"), Color.parseColor("#7CC8FF"), Color.parseColor("#2EA8FF"), Color.TRANSPARENT),
+            )
+        }, LinearLayout.LayoutParams(dp(ctx, 380f), dp(ctx, 2f)).apply {
+            topMargin = dp(ctx, 16f); bottomMargin = dp(ctx, 16f)
+        })
+        val line1 = subtitle(ctx, "LIVE SPORTS BROADCAST").apply { alpha = 1f }
+        val line2 = subtitle(ctx, "COMMERCIAL BREAK IN PROGRESS").apply { alpha = 0f }
+        column.addView(FrameLayout(ctx).apply {
+            addView(line1, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+            addView(line2, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+        }, wrap())
+        frame.addView(column, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+
+        // Footer.
+        frame.addView(TextView(ctx).apply {
+            text = "PRIME VIDEO SPORTS"
+            setTextColor(Color.parseColor("#8090A2"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+            letterSpacing = 0.08f
+        }, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
+        ).apply { bottomMargin = dp(ctx, 18f) })
+
+        startFade(line1, line2)
+        return frame
+    }
+
+    private fun subtitle(ctx: Context, s: String) = TextView(ctx).apply {
+        text = s
+        setTextColor(Color.parseColor("#DCE4EE"))
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+        letterSpacing = 0.06f
+        gravity = Gravity.CENTER
+    }
+
+    // Slow cross-fade between the two subtitle lines: hold ~4 s, fade 1.6 s.
+    private const val FADE_HOLD_MS = 4_000L
+    private const val FADE_MS = 1_600L
+
+    private val fadeStep = object : Runnable {
+        override fun run() {
+            val (a, b) = fadeViews ?: return
+            val out = if (fadeShowingFirst) a else b
+            val inn = if (fadeShowingFirst) b else a
+            out.animate().alpha(0f).setDuration(FADE_MS).start()
+            inn.animate().alpha(1f).setDuration(FADE_MS).start()
+            fadeShowingFirst = !fadeShowingFirst
+            mainHandler.postDelayed(this, FADE_HOLD_MS + FADE_MS)
+        }
+    }
+
+    private fun startFade(a: TextView, b: TextView) {
+        stopFade()
+        fadeViews = a to b
+        fadeShowingFirst = true
+        mainHandler.postDelayed(fadeStep, FADE_HOLD_MS)
+    }
+
+    private fun stopFade() {
+        mainHandler.removeCallbacks(fadeStep)
+        fadeViews?.let { (a, b) -> a.animate().cancel(); b.animate().cancel() }
+        fadeViews = null
+    }
+
+    /** Faint hexagon grid in the top-right and bottom-left corners. */
+    private class HexPatternView(ctx: Context) : View(ctx) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = ctx.resources.displayMetrics.density * 1f
+            color = Color.parseColor("#2EA8FF")
+        }
+        private val path = Path()
+
+        override fun onDraw(canvas: Canvas) {
+            val w = width.toFloat(); val h = height.toFloat()
+            val r = h / 13f
+            val dx = r * Math.sqrt(3.0).toFloat()
+            val dy = r * 1.5f
+            var row = 0
+            var y = 0f
+            while (y < h + r) {
+                var x = if (row % 2 == 0) 0f else dx / 2
+                while (x < w + dx) {
+                    // Fade with distance from the two corners.
+                    val tr = dist(x, y, w, 0f) / (w * 0.45f)
+                    val bl = dist(x, y, 0f, h) / (w * 0.40f)
+                    val k = (1f - minOf(tr, bl)).coerceIn(0f, 1f)
+                    if (k > 0.02f) {
+                        paint.alpha = (k * k * 70).toInt()
+                        hex(canvas, x, y, r * 0.96f)
+                    }
+                    x += dx
+                }
+                y += dy; row++
+            }
+        }
+
+        private fun hex(c: Canvas, cx: Float, cy: Float, r: Float) {
+            path.reset()
+            for (i in 0..5) {
+                val a = Math.toRadians((60.0 * i) - 30.0)
+                val px = cx + r * Math.cos(a).toFloat()
+                val py = cy + r * Math.sin(a).toFloat()
+                if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+            }
+            path.close()
+            c.drawPath(path, paint)
+        }
+
+        private fun dist(x1: Float, y1: Float, x2: Float, y2: Float): Float {
+            val a = x1 - x2; val b = y1 - y2
+            return Math.sqrt((a * a + b * b).toDouble()).toFloat()
+        }
+    }
+
+    // ═══════════════════════════ scores mode ═══════════════════════════════════
+    // In-progress games from ESPN's public site API (no auth). PV gives us no
+    // event id for the game being watched, so this rotates through every live
+    // game in the chosen leagues. Endpoint shape as used by the ESPN slate.
+
+    private val DEFAULT_LEAGUES = listOf("basketball/nba", "football/nfl")
+    private const val SCORE_ROTATE_MS = 8_000L
+    private var scoreCard: LinearLayout? = null
+    @Volatile private var scoreGames: List<JSONObject> = emptyList()
+    private var scoreIndex = 0
+    private var scoreTicks = 0
+    private var scoreLeagues: List<String> = DEFAULT_LEAGUES
+
+    private val scoreStep = object : Runnable {
+        override fun run() {
+            if (scoreCard == null) return
+            if (scoreTicks % 2 == 0) fetchScores()
+            renderScore()
+            scoreIndex++; scoreTicks++
+            mainHandler.postDelayed(this, SCORE_ROTATE_MS)
+        }
+    }
+
+    private fun buildScores(ctx: Context): FrameLayout {
+        scoreLeagues = readLeagues(ctx)
+        val frame = FrameLayout(ctx).apply {
+            background = GradientDrawable().apply {
+                gradientType = GradientDrawable.RADIAL_GRADIENT
+                gradientRadius = ctx.resources.displayMetrics.widthPixels * 0.75f
+                colors = intArrayOf(Color.parseColor("#102740"), Color.parseColor("#040A13"))
+            }
+        }
+        val card = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            background = GradientDrawable().apply {
+                cornerRadius = dp(ctx, 18f).toFloat()
+                setColor(Color.parseColor("#E6101B29"))
+                setStroke(dp(ctx, 1f), Color.parseColor("#26384D"))
+            }
+            setPadding(dp(ctx, 40f), dp(ctx, 26f), dp(ctx, 40f), dp(ctx, 26f))
+            minimumWidth = dp(ctx, 520f)
+        }
+        frame.addView(card, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+        scoreCard = card
+        scoreGames = emptyList(); scoreIndex = 0; scoreTicks = 0
+        renderMessage("Loading scores…")
+        mainHandler.post(scoreStep)
+        Log.i(TAG, "scores mode leagues=$scoreLeagues")
+        return frame
+    }
+
+    private fun stopScores() {
+        mainHandler.removeCallbacks(scoreStep)
+        scoreCard = null
+        scoreGames = emptyList()
+    }
+
+    private fun fetchScores() {
+        val leagues = scoreLeagues
+        netExecutor.execute {
+            val games = ArrayList<JSONObject>()
+            for (lg in leagues) {
+                val body = httpGet("https://site.api.espn.com/apis/site/v2/sports/$lg/scoreboard") ?: continue
+                val events = try { JSONObject(body).optJSONArray("events") } catch (_: Throwable) { null } ?: continue
+                for (i in 0 until events.length()) {
+                    val comp = events.optJSONObject(i)?.optJSONArray("competitions")?.optJSONObject(0) ?: continue
+                    if (comp.optJSONObject("status")?.optJSONObject("type")?.optString("state") == "in") games.add(comp)
+                }
+            }
+            mainHandler.post {
+                if (scoreCard == null) return@post
+                val first = scoreGames.isEmpty()
+                scoreGames = games
+                if (games.isEmpty()) renderMessage("No live games right now.")
+                else if (first) { scoreIndex = 0; renderScore() }
+            }
+        }
+    }
+
+    private fun renderMessage(msg: String) {
+        val card = scoreCard ?: return
+        val ctx = card.context
+        card.removeAllViews()
+        card.addView(eyebrow(ctx, "COMMERCIAL BREAK"))
+        card.addView(TextView(ctx).apply {
+            text = msg; setTextColor(Color.parseColor("#C9D3DE"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f); gravity = Gravity.CENTER
+            setPadding(0, dp(ctx, 18f), 0, dp(ctx, 6f))
+        }, wrap())
+    }
+
+    private fun renderScore() {
+        val card = scoreCard ?: return
+        val games = scoreGames
+        if (games.isEmpty()) return
+        val ctx = card.context
+        val idx = scoreIndex % games.size
+        val comp = games[idx]
+        val detail = comp.optJSONObject("status")?.optJSONObject("type")?.let {
+            it.optString("detail").ifBlank { it.optString("shortDetail") }
+        }.orEmpty()
+        var home: JSONObject? = null; var away: JSONObject? = null
+        val cs = comp.optJSONArray("competitors")
+        if (cs != null) for (j in 0 until cs.length()) {
+            val c = cs.optJSONObject(j) ?: continue
+            if (c.optString("homeAway") == "home") home = c else away = c
+        }
+        if (home == null || away == null) return
+        val hs = home.optString("score", "0").toIntOrNull() ?: 0
+        val aws = away.optString("score", "0").toIntOrNull() ?: 0
+
+        card.removeAllViews()
+        card.addView(eyebrow(ctx, "● LIVE  ·  COMMERCIAL BREAK"))
+        if (detail.isNotBlank()) card.addView(TextView(ctx).apply {
+            text = detail; setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f); typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER; setPadding(0, dp(ctx, 4f), 0, dp(ctx, 16f))
+        }, wrap())
+        card.addView(teamRow(ctx, away, aws, aws > hs))
+        card.addView(teamRow(ctx, home, hs, hs > aws))
+        if (games.size > 1) card.addView(TextView(ctx).apply {
+            text = (0 until games.size).joinToString("  ") { if (it == idx) "●" else "○" }
+            setTextColor(Color.parseColor("#1A98FF")); setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+            gravity = Gravity.CENTER; setPadding(0, dp(ctx, 14f), 0, 0)
+        }, wrap())
+    }
+
+    private fun teamRow(ctx: Context, c: JSONObject, score: Int, lead: Boolean): LinearLayout {
+        val team = c.optJSONObject("team")
+        val name = team?.optString("shortDisplayName").orEmpty().ifBlank { team?.optString("abbreviation").orEmpty() }
+        val record = c.optJSONArray("records")?.optJSONObject(0)?.optString("summary").orEmpty()
+        val color = if (lead) Color.WHITE else Color.parseColor("#9AA6B5")
+        return LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(ctx, 6f), 0, dp(ctx, 6f))
+            addView(LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(TextView(ctx).apply {
+                    text = name; setTextColor(color)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f); typeface = Typeface.DEFAULT_BOLD
+                })
+                if (record.isNotBlank()) addView(TextView(ctx).apply {
+                    text = record; setTextColor(Color.parseColor("#7F8C9C"))
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                })
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(TextView(ctx).apply {
+                text = score.toString(); setTextColor(color)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 34f); typeface = Typeface.DEFAULT_BOLD
+                setPadding(dp(ctx, 40f), 0, 0, 0)
+            })
+        }.also { it.layoutParams = LinearLayout.LayoutParams(dp(ctx, 440f), ViewGroup.LayoutParams.WRAP_CONTENT) }
+    }
+
+    private fun eyebrow(ctx: Context, s: String) = TextView(ctx).apply {
+        text = s; setTextColor(Color.parseColor("#8FA0B4"))
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f); letterSpacing = 0.2f; gravity = Gravity.CENTER
+    }
+
+    private fun httpGet(urlStr: String): String? {
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 4000; readTimeout = 4000; requestMethod = "GET"
+                // ESPN's site API refuses browser and default-Java user agents.
+                setRequestProperty("User-Agent", "okhttp/4.9.0")
+            }
+            if (conn.responseCode != 200) {
+                Log.w(TAG, "scores: HTTP ${conn.responseCode} for $urlStr"); null
+            } else conn.inputStream.bufferedReader().use { it.readText() }
+        } catch (t: Throwable) {
+            Log.w(TAG, "scores: fetch failed for $urlStr: $t"); null
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    // ═══════════════════════════════ helpers ═══════════════════════════════════
+
+    private fun filesDir(ctx: Context): File? = try { ctx.getExternalFilesDir(null) } catch (_: Throwable) { null }
+
+    private fun markerExists(ctx: Context, name: String): Boolean =
+        filesDir(ctx)?.let { File(it, name).exists() } == true
+
+    private fun readMarker(ctx: Context, name: String): String? = try {
+        filesDir(ctx)?.let { File(it, name) }?.takeIf { it.exists() }?.readText()?.trim()
+    } catch (_: Throwable) { null }
+
+    private fun readMode(ctx: Context): Mode {
+        val t = readMarker(ctx, MODE_MARKER)?.lowercase() ?: return Mode.GRAPHIC
+        return Mode.values().firstOrNull { it.token == t } ?: Mode.GRAPHIC
+    }
+
+    private fun persistMode(ctx: Context, mode: Mode) {
+        try {
+            val f = File(filesDir(ctx) ?: return, MODE_MARKER)
+            // A marker pushed with adb is owned by shell and not writable by the
+            // app; the app owns the directory, so replace the file.
+            if (f.exists() && !f.canWrite()) f.delete()
+            f.writeText(mode.token)
+            Log.i(TAG, "slate mode persisted -> ${mode.token}")
+        } catch (t: Throwable) {
+            Log.w(TAG, "persistMode failed: $t")
+        }
+    }
+
+    private fun readHoldUs(ctx: Context): Long =
+        readMarker(ctx, HOLD_MARKER)?.toLongOrNull()?.coerceIn(500L, 10_000L)?.times(1000L) ?: DEFAULT_ON_HOLD_US
+
+    private fun readLeagues(ctx: Context): List<String> =
+        readMarker(ctx, LEAGUES_MARKER)?.split(',', '\n')?.map { it.trim() }
+            ?.filter { it.matches(Regex("[a-z0-9-]+/[a-z0-9.-]+")) }?.takeIf { it.isNotEmpty() }
+            ?: DEFAULT_LEAGUES
+
+    private fun loadImage(ctx: Context, base: String): android.graphics.Bitmap? {
+        val dir = filesDir(ctx) ?: return null
+        for (ext in listOf("png", "jpg", "jpeg", "webp")) {
+            val f = File(dir, "$base.$ext")
+            if (f.exists()) return try { android.graphics.BitmapFactory.decodeFile(f.absolutePath) } catch (_: Throwable) { null }
+        }
+        return null
+    }
+
+    private fun dp(ctx: Context, v: Float): Int =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, ctx.resources.displayMetrics).toInt()
+
+    private fun matchParent() = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+
+    private fun wrap() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+}

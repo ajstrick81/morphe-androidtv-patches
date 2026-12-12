@@ -1,0 +1,76 @@
+# Prime Video live commercial-break slate
+
+> **Experimental.** Prime Video 6.24.15 (Android TV) only. Checked against the
+> app's code, not yet run during a live game. Opt-in: select
+> "Prime Video live commercial-break slate" when you patch.
+
+During **live** sports, Prime Video stitches the commercials into the game
+stream on Amazon's servers, so no patch can remove them. This patch covers each
+break with a full-screen slate and mutes the player until the game returns, the
+same approach as the ESPN and Paramount+ live slates. VOD (movies, episodes,
+replays) is not affected.
+
+## How it knows a break started
+
+Live games are broadcast at 60 frames per second (50 in some regions). The
+inserted ads run at 30 (or 25). The patch watches the timing of each video
+frame inside the app's player:
+
+- The slate appears after **2 seconds** of half-rate video.
+- It lifts **about half a second** after full-rate video is back.
+- A stream must play at full rate for 10 seconds before it can trigger, so
+  ordinary 24/30 fps shows never do.
+
+Short glitches (a reconnect that briefly drops to 30 fps) can flash the slate
+for a moment. Raise the delay with `slate_hold_ms` (below) if that bothers you.
+
+## Slate styles
+
+While the slate is up, press any D-pad direction or OK to open the picker. Use
+UP/DOWN to move, OK to choose, BACK to close. Your choice is remembered.
+
+| Style | What you see |
+|---|---|
+| **Prime Video slate** (default) | "We'll Be Right Back" card. Its bottom line slowly fades between *LIVE SPORTS BROADCAST* and *COMMERCIAL BREAK IN PROGRESS*. |
+| **Live scores** | Rotates through games in progress, from ESPN's public scoreboard. This is the only style that goes online, and only while it's on screen. |
+| **Blank** | Plain black. |
+
+No logo art ships with the patch: the card's wordmark is plain text. To use
+your own artwork, copy it into the app's files folder (below):
+
+- `pv_slate_bg.png` (or `.jpg`/`.webp`): background picture, cropped to fill
+- `pv_slate_logo.png`: shown in place of the text wordmark
+
+## Marker files
+
+Folder: `/sdcard/Android/data/com.amazon.amazonvideo.livingroom/files/`
+(clone installs use their own package name). An empty file is enough unless a
+value is shown.
+
+| File | Effect |
+|---|---|
+| `slate_off` | Turns the slate off; breaks play normally. |
+| `slate_mode` | `graphic`, `scores` or `blank` (the picker writes this for you). |
+| `slate_hold_ms` | Delay before the slate appears, in ms (500–10000, default 2000). |
+| `slate_leagues` | Scores leagues, comma-separated, e.g. `basketball/nba,football/nfl,basketball/wnba`. |
+| `slate_preview` | Shows the slate for 15 s a few seconds after the app opens, to check the look without a game. Delete it afterwards. |
+
+Example from a PC with adb (PowerShell):
+
+```powershell
+adb shell "mkdir -p /sdcard/Android/data/com.amazon.amazonvideo.livingroom/files && touch /sdcard/Android/data/com.amazon.amazonvideo.livingroom/files/slate_preview"
+```
+
+## Checking it works
+
+`adb logcat -s MORPHE-PV-SLATE` shows what the patch decided:
+
+- `engine captured` when playback starts
+- `cadence armed` once a 60 fps stream is recognised
+- `PVLIVE break=on` / `PVLIVE break=off` at each break edge
+- `slate shown mode=...` / `slate hidden (...)`
+- a `cadence:` counter line every 30 s
+
+Background: the live NBA capture analysis in
+[PR #388](https://github.com/ajstrick81/morphe-androidtv-patches/pull/388)
+(`docs/analysis/primevideo/live-nba-2026-12-11.md`).
