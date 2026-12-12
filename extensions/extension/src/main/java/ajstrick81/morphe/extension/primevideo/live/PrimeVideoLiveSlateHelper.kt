@@ -396,7 +396,7 @@ object PrimeVideoLiveSlateHelper {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply {
                 cornerRadius = dp(ctx, 14f).toFloat()
-                setColor(Color.parseColor("#E00B1726"))
+                setColor(Color.parseColor("#FA0B1726"))
                 setStroke(dp(ctx, 1f), Color.parseColor("#3A4B60"))
             }
             setPadding(dp(ctx, 28f), dp(ctx, 18f), dp(ctx, 28f), dp(ctx, 18f))
