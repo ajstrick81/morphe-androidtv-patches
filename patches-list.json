@@ -1,5 +1,5 @@
 {
-  "version": "1.68.0",
+  "version": "1.69.0",
   "appNames": {
     "bbc.iplayer.android": "BBC iPlayer (Android TV)",
     "com.discovery.dplay": "discovery+ Android TV",
@@ -21,6 +21,7 @@
     "it.rainet.androidtv": "RaiPlay Android TV",
     "com.twentyfouri.tvbridge.rte": "RTÉ Player Android TV",
     "com.tubitv": "Tubi Android TV",
+    "com.google.android.youtube.tvunplugged": "YouTube TV (Android TV)",
     "tv.twitch.android.app": "Twitch",
     "com.univision.prendetv": "ViX Android TV",
     "com.xumo.xumo.tv": "Xumo Play Android TV",
@@ -973,6 +974,81 @@
         }
       ],
       "options": []
+    },
+    {
+      "name": "Live ad-break slate",
+      "description": "Covers YouTube TV's live commercial breaks with a full-screen, looping \"we'll be right back\" slate and mutes the channel while it's up. The ads still play underneath (YouTube TV stitches them into the live stream on its servers, so they can't be removed); the slate only hides them, and the stream stays at the live edge. Hold OK for one second to show or hide it. While it's up, press OK (or Up/Down) for scene tiles to pick from, Left/Right to switch scenes directly, and Back to hide it; your scene is remembered. With the slate down, a short OK press works as normal. The clips are YouTube TV's own house-ad loops, cleaned up and upscaled to 4K, and are bundled in the app: nothing is downloaded. Each scene adds 10-21 MB to the app; untick the ones you don't want.",
+      "use": false,
+      "dependencies": [
+        "BytecodePatch"
+      ],
+      "compatiblePackages": {
+        "com.google.android.youtube.tvunplugged": [
+          "3.83.01"
+        ]
+      },
+      "compatibility": [
+        {
+          "name": "YouTube TV (Android TV)",
+          "packageName": "com.google.android.youtube.tvunplugged",
+          "description": null,
+          "appIconColor": 16711680,
+          "formFactor": "TV",
+          "targets": [
+            {
+              "version": "3.83.01",
+              "experimental": true
+            }
+          ]
+        }
+      ],
+      "options": [
+        {
+          "key": "slatePool",
+          "title": "Scene: Pool",
+          "description": "Sunlit pool water (AW-03). Bundle this scene in the app.",
+          "required": true,
+          "type": "kotlin.Boolean",
+          "default": true,
+          "values": null
+        },
+        {
+          "key": "slateBeach",
+          "title": "Scene: Beach",
+          "description": "Tropical beach with palms (AW-04). Bundle this scene in the app.",
+          "required": true,
+          "type": "kotlin.Boolean",
+          "default": true,
+          "values": null
+        },
+        {
+          "key": "slateStream",
+          "title": "Scene: Stream",
+          "description": "Stream running through a forest (AW-05). Bundle this scene in the app.",
+          "required": true,
+          "type": "kotlin.Boolean",
+          "default": true,
+          "values": null
+        },
+        {
+          "key": "slateRainforest",
+          "title": "Scene: Rainforest",
+          "description": "Misty rainforest pond (AW-06). Bundle this scene in the app.",
+          "required": true,
+          "type": "kotlin.Boolean",
+          "default": true,
+          "values": null
+        },
+        {
+          "key": "slateSunrise",
+          "title": "Scene: Sunrise",
+          "description": "Sunrise that plays once, then holds on the risen sun with moving clouds (AW-02). Bundle this scene in the app.",
+          "required": true,
+          "type": "kotlin.Boolean",
+          "default": true,
+          "values": null
+        }
+      ]
     },
     {
       "name": "Load native ad-strip hook",

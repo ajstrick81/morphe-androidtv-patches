@@ -1,3 +1,10 @@
+# [1.69.0](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.68.0...v1.69.0) (2026-12-13)
+
+
+### Features
+
+* **tvunplugged:** live ad-break slate for YouTube TV 3.83.01 ([#395](https://github.com/ajstrick81/morphe-androidtv-patches/issues/395)) ([622b094](https://github.com/ajstrick81/morphe-androidtv-patches/commit/622b09467ef26094c6420361cd3ba84d72f06458))
+
 # [1.68.0](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.67.0...v1.68.0) (2026-12-13)
 
 
