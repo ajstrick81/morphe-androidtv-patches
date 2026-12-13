@@ -25,6 +25,11 @@
 -->
 <style>
   html, body { margin: 0; height: 100%; background: #03070d; overflow: hidden; }
+  /* A fixed, clipped viewport box: the 1920px stage inside it can't widen the
+     page's layout. Without it, an Android WebView grows its layout viewport to
+     the stage's width before the fit runs, reports innerWidth 1920, and the
+     page is drawn at 1x (only the top-left quarter shows on a 2x TV). */
+  #vp { position: fixed; inset: 0; overflow: hidden; }
   #stage { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; transform-origin: top left; overflow: hidden;
            font-family: "Amazon Ember", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: #fff; }
   #bg { position: absolute; inset: 0; width: 1920px; height: 1080px; }
@@ -63,6 +68,7 @@
 </style>
 </head>
 <body>
+<div id="vp">
 <div id="stage">
   <canvas id="bg" width="1920" height="1080"></canvas>
 
@@ -84,6 +90,7 @@
   </div>
 
   <div id="footer">PRIME VIDEO SPORTS</div>
+</div>
 </div>
 
 <div id="panel">
@@ -107,11 +114,18 @@
 
   // ---------- scale to fit ----------
   const stage = document.getElementById('stage');
+  const vp = document.getElementById('vp');
   function fit() {
-    const s = Math.min(innerWidth / W, innerHeight / H);
-    stage.style.transform = `translate(${(innerWidth - W * s) / 2}px, ${(innerHeight - H * s) / 2}px) scale(${s})`;
+    // The fixed box's own size is the visible screen, whatever the layout viewport says.
+    const w = vp.clientWidth || innerWidth, h = vp.clientHeight || innerHeight;
+    if (!w || !h) return;
+    const s = Math.min(w / W, h / H);
+    stage.style.transform = `translate(${(w - W * s) / 2}px, ${(h - H * s) / 2}px) scale(${s})`;
   }
-  addEventListener('resize', fit); fit();
+  addEventListener('resize', fit);
+  if (window.visualViewport) visualViewport.addEventListener('resize', fit);
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(vp);
+  fit();
 
   // ---------- seeded random (stable layout, like Random(7) in the patch) ----------
   let seed = 7;
