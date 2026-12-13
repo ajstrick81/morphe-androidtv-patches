@@ -1,5 +1,5 @@
 {
-  "version": "1.67.0",
+  "version": "1.68.0",
   "appNames": {
     "bbc.iplayer.android": "BBC iPlayer (Android TV)",
     "com.discovery.dplay": "discovery+ Android TV",
@@ -11,7 +11,7 @@
     "com.wbd.hbomax": "HBO Max Android TV",
     "de.prosiebensat1digital.seventv": "Joyn Android TV",
     "it.mediaset.infinitytv": "Mediaset Infinity Android TV",
-    "com.mitelelite": "Mediaset Infinity España",
+    "tv.accedo.mitele_xdk": "Mediaset Infinity España TV",
     "com.bamnetworks.mobile.android.gameday.atbat": "MLB.tv Android TV",
     "com.netflix.ninja": "Netflix Android TV",
     "com.cbs.ott": "Paramount+ Android TV",
@@ -1694,24 +1694,24 @@
     },
     {
       "name": "Skip ads",
-      "description": "Turns off the Google IMA ads Mediaset Infinity España plays before and during on-demand videos and before live channels, and skips the app-open ad and page interstitials. Live channels that use Google DAI (ads stitched into the stream on the server) are not affected.",
+      "description": "Turns off the Google IMA pre-roll and mid-roll ads in Mediaset Infinity España TV on demand and before live channels, skips the ad shown at launch, and hides the pause-screen and in-video banner ads. Live channels that use Google DAI (ads stitched into the stream on the server) and the channels' own broadcast ad breaks are not affected.",
       "use": true,
       "dependencies": [],
       "compatiblePackages": {
-        "com.mitelelite": [
-          "7.0.21"
+        "tv.accedo.mitele_xdk": [
+          "2.15.1"
         ]
       },
       "compatibility": [
         {
-          "name": "Mediaset Infinity España",
-          "packageName": "com.mitelelite",
+          "name": "Mediaset Infinity España TV",
+          "packageName": "tv.accedo.mitele_xdk",
           "description": null,
           "appIconColor": 12058876,
           "formFactor": "TV",
           "targets": [
             {
-              "version": "7.0.21",
+              "version": "2.15.1",
               "experimental": true
             }
           ]
