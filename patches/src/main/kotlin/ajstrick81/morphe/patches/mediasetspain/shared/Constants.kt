@@ -5,21 +5,21 @@ import app.morphe.patcher.patch.Compatibility
 import app.morphe.patcher.patch.FormFactor
 
 object Constants {
-    // Mediaset Infinity España (formerly Mitele). One universal APK serves phones and
-    // TVs; 7.0.21 is the newest build APKMirror lists with the leanback capability.
-    // 7.2.x (e.g. 7.2.19) needs Android 12L and declares no TV support, so it's not
-    // listed until someone confirms it runs on an Android TV.
+    // Mediaset Infinity España TV (launcher name "MiTele"), the Android TV / Fire TV app.
+    // It is a separate app from the phone/tablet app com.mitelelite, which an earlier
+    // patch targeted by mistake (#390). This package has a LEANBACK_LAUNCHER activity and
+    // the Amazon Fire TV permission, so one build serves Google TV and Fire TV.
     val COMPATIBILITY = Compatibility(
-        name = "Mediaset Infinity España",
-        packageName = "com.mitelelite",
+        name = "Mediaset Infinity España TV",
+        packageName = "tv.accedo.mitele_xdk",
         formFactor = FormFactor.TV,
         appIconColor = 0xB800FC,
         targets = listOf(
-            // 2026-12-12 (#390): static-only. All three hooks verified in 7.0.21 smali,
-            // the patch applies with the Morphe CLI and the APK builds. NOT installed or
-            // played on any device (the app is Spain-only), neither armeabi-v7a nor
-            // arm64. Experimental until a tester in Spain confirms no ads on VOD and live.
-            AppTarget("7.0.21", isExperimental = true),
+            // 2026-12-13 (#390): static-only. All four hooks verified in the 2.15.1
+            // (versionCode 597) smali. NOT installed or played on any device yet (the app
+            // only streams in Spain). Experimental until the reporter (Fire TV and Xiaomi
+            // TV Box, Spain) confirms no ads on VOD, live and at launch.
+            AppTarget("2.15.1", isExperimental = true),
         ),
     )
 }

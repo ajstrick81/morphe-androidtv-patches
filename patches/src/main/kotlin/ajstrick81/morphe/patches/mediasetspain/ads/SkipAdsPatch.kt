@@ -10,43 +10,49 @@ private const val EXTENSION =
 @Suppress("unused")
 val mediasetSpainSkipAdsPatch = bytecodePatch(
     name = "Skip ads",
-    description = "Turns off the Google IMA ads Mediaset Infinity España plays before and " +
-        "during on-demand videos and before live channels, and skips the app-open ad and " +
-        "page interstitials. Live channels that use Google DAI (ads stitched into the " +
-        "stream on the server) are not affected.",
+    description = "Turns off the Google IMA pre-roll and mid-roll ads in Mediaset Infinity " +
+        "España TV on demand and before live channels, skips the ad shown at launch, and " +
+        "hides the pause-screen and in-video banner ads. Live channels that use Google DAI " +
+        "(ads stitched into the stream on the server) and the channels' own broadcast ad " +
+        "breaks are not affected.",
 ) {
     compatibleWith(Constants.COMPATIBILITY)
 
     extendWith("extensions/extension.mpe")
 
     execute {
-        // Hook 1: AdProviderConfig.enabled() -> FALSE (logged by the extension).
-        // .locals 1 on 7.0.21, so v0 is free.
-        AdProviderEnabledFingerprint.methodOrNull?.addInstructions(
+        // Hook 1: showPrerolls -> false, so no IMA request (no pre-roll, no mid-rolls).
+        // p2 is the boolean parameter; the extension logs and returns false.
+        PreparePlaybackFingerprint.methodOrNull?.addInstructions(
             0,
             """
-                invoke-static {}, $EXTENSION->adProviderEnabled()Ljava/lang/Boolean;
-                move-result-object v0
-                return-object v0
+                invoke-static {p2}, $EXTENSION->showPrerolls(Z)Z
+                move-result p2
             """,
         )
 
-        // Hook 2: showOpenAppAdCallFragment returns Unit without showing the ad.
-        // .locals 8 on 7.0.21.
-        ShowOpenAppAdFingerprint.methodOrNull?.addInstructions(
+        // Hook 2: launch ad -> straight to the home screen (the onAdsError path).
+        AdActivityInitAdsFingerprint.methodOrNull?.addInstructions(
             0,
             """
-                invoke-static {}, $EXTENSION->skippedOpenAppAd()V
-                sget-object v0, Lkotlin/Unit;->INSTANCE:Lkotlin/Unit;
-                return-object v0
+                invoke-static {}, $EXTENSION->skippedLaunchAd()V
+                invoke-direct {p0}, Les/mediaset/apptv/ui/ad/AdActivity;->goToMainActivity()V
+                return-void
             """,
         )
 
-        // Hook 3: showInterstitialAd(IPage) returns before posting the ad event.
-        ShowInterstitialAdFingerprint.methodOrNull?.addInstructions(
+        // Hooks 3 and 4: pause-screen and in-content banner ads stay hidden.
+        TvShowAdOnPauseFingerprint.methodOrNull?.addInstructions(
             0,
             """
-                invoke-static {}, $EXTENSION->skippedInterstitial()V
+                invoke-static {}, $EXTENSION->skippedPauseAd()V
+                return-void
+            """,
+        )
+        TvShowAdInContentFingerprint.methodOrNull?.addInstructions(
+            0,
+            """
+                invoke-static {}, $EXTENSION->skippedInContentAd()V
                 return-void
             """,
         )

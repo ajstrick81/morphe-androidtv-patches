@@ -3,69 +3,71 @@ package ajstrick81.morphe.patches.mediasetspain.ads
 import app.morphe.patcher.Fingerprint
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Mediaset Infinity España (com.mitelelite, formerly Mitele) — ad seams.
+// Mediaset Infinity España TV (tv.accedo.mitele_xdk) — ad seams.
 //
-// Recon of 7.0.21 (#390), the build APKMirror lists with the leanback capability
-// (minSdk 24). Newer 7.2.x builds need Android 12L and don't declare TV support,
-// so they aren't targeted.
+// Recon of 2.15.1 (versionCode 597, #390). Despite the "accedo xdk" package name
+// this is a native leanback app, not a WebView shell. The app code
+// (es.mediaset.apptv) plays through Mediaset's own player SDK
+// (com.mediaset.player_sdk_android, ExoPlayer 2) and its ad module
+// (com.mediaset.videoads). Neither is obfuscated, so every hook pins a real name.
 //
-// Unlike the Italian Mediaset Infinity TV app (a WebView shell, see ../mediaset),
-// this is a native Kotlin app. Playback goes through Mediaset's own player kit
-// (it.mediaset.lab.player.kit, the RTI Lab player) on media3, with ads from the
-// Google IMA SDK:
-//   • VOD / restart / live pre-roll: client-side IMA VAST. The kit reads a
-//     GoogleIMA config (an AdProviderConfig) from the remote player config and
-//     only starts the ad flow when its enabled() flag is true.
-//   • Live DAI: when daiEnabled() is set and the channel has a DAI asset key,
-//     the kit builds an IMA DAI stream. Not touched here (see SkipAdsPatch).
-//   • App-open ad: OpenAppAdCallHelper shows a full-screen IMA ad at launch.
-//   • Interstitials: page view models post a Google Ad Manager interstitial.
-//
-// The player-kit config classes and the open-app helper keep their real names
-// (they are (de)serialized config / Koin-injected), so the fingerprints pin
-// those names. The rest of the app is heavily R8-renamed and is avoided.
+//   • VOD + live pre-roll and VOD mid-rolls: client-side Google IMA. The player
+//     makes ONE IMA request, in BasePlayerFragment.onPlayerServiceBound, only when
+//     showPrerolls is true. Mid-rolls (PlayerVodFragment.playMidroll) start that
+//     same AdsManager, so with no request there are no mid-rolls either.
+//   • Live DAI (PlayerLiveFragment.playDaiContent): ads stitched into the stream
+//     on the server. Not touched.
+//   • Launch ad: SplashActivity always routes through AdActivity, which plays an
+//     IMA ad (VideoAdsComponent) and then opens the home screen.
+//   • Pause ad (TVAdPauseView) and in-content "L" banner (AdInContentView): image
+//     ads drawn over the player.
 // ─────────────────────────────────────────────────────────────────────────────
 
-// Hook 1: AdProviderConfig.enabled() on 7.0.21.
+// Hook 1: BasePlayerFragment.preparePlayback(String adTag, boolean showPrerolls).
 //
-// The master switch for the client IMA ad flow. Two readers on 7.0.21:
-//   • PlayerView's play path (static a(PlayerView, internal.d)): ads run only when
-//     the GoogleIMA config exists, enabled() is true and the kit's own skip-ads
-//     check (skipAdsVod/Restart/Live) is false. Otherwise it goes straight to the
-//     content, the same path a disabled config takes.
-//   • The IMA ad controller's constructor (player.kit.x): enabled() false leaves
-//     its "ads on" field false, so it never requests a tag.
-// Returning FALSE takes the app's own "ads disabled" branch, so it is content-safe.
-// GoogleIMA is the only subclass; the getter is defined once, on the base class.
-object AdProviderEnabledFingerprint : Fingerprint(
-    definingClass = "Lit/mediaset/lab/player/kit/config/AdProviderConfig;",
-    name = "enabled",
-    returnType = "Ljava/lang/Boolean;",
-    parameters = listOf(),
-)
-
-// Hook 2: OpenAppAdCallHelper.showOpenAppAdCallFragment(FragmentActivity, Continuation)
-// on 7.0.21.
-//
-// The suspend function that shows the app-open (welcome) ad. Its own "nothing to
-// show" branch (open-app status flag false) just unlocks its mutex and returns
-// Unit; returning Unit at the top is that same outcome, so launch continues normally.
-object ShowOpenAppAdFingerprint : Fingerprint(
-    definingClass = "Lcom/mediaset/mediasetplay/ui/openapp/OpenAppAdCallHelper;",
-    name = "showOpenAppAdCallFragment",
-    returnType = "Ljava/lang/Object;",
-    parameters = listOf("Landroidx/fragment/app/FragmentActivity;", "Lkotlin/coroutines/Continuation;"),
-)
-
-// Hook 3: showInterstitialAd(IPage) on the base page view model (cv/h on 7.0.21).
-//
-// Posts an "interstitial" event carrying the page's AdvContext to the app's event
-// manager, which shows a Google Ad Manager interstitial. Pure fire-and-forget (no
-// return value, nothing waits on it), so return-void is content-safe. The class
-// is R8-renamed, so it's pinned by the kept method name plus the unobfuscated
-// IPage parameter type.
-object ShowInterstitialAdFingerprint : Fingerprint(
-    name = "showInterstitialAd",
+// The only place adTag/showPrerolls are stored; VOD (onVideoDelivered), live
+// (onPlaybackAllowedByOffersAndParentalControl) and offline playback all call it.
+// With showPrerolls false, onPlayerServiceBound takes the app's own no-ads branch:
+// hideAdPlayer(), then onPlayerDidSetup() after 2 s, the path subscribers get. The
+// adTag is kept, because the true-but-null-tag branch does nothing at all (a stall).
+object PreparePlaybackFingerprint : Fingerprint(
+    definingClass = "Lcom/mediaset/player_sdk_android/ui/fragments/BasePlayerFragment;",
+    name = "preparePlayback",
     returnType = "V",
-    parameters = listOf("Lit/mediaset/rtiuikitcore/model/graphql/IPage;"),
+    parameters = listOf("Ljava/lang/String;", "Z"),
+)
+
+// Hook 2: AdActivity.initAds(String adTag).
+//
+// Called once the launch ad's tag has loaded; it hands the tag to VideoAdsComponent.
+// Calling the activity's own goToMainActivity() instead is exactly what onAdsError()
+// does, so launch carries on to ScreenHostActivity with the intent's deep link,
+// action and Fire TV autoplay extra intact.
+object AdActivityInitAdsFingerprint : Fingerprint(
+    definingClass = "Les/mediaset/apptv/ui/ad/AdActivity;",
+    name = "initAds",
+    returnType = "V",
+    parameters = listOf("Ljava/lang/String;"),
+)
+
+// Hook 3: TVAdPauseView.showAdOnPause(AdDataResponse).
+//
+// Loads the pause-ad image and makes the view visible. Display only: nothing
+// waits on it, and the view simply stays hidden.
+object TvShowAdOnPauseFingerprint : Fingerprint(
+    definingClass = "Lcom/mediaset/videoads/components/ui/TVAdPauseView;",
+    name = "showAdOnPause",
+    returnType = "V",
+    parameters = listOf("Lcom/mediaset/videoads/provider/entities/AdDataResponse;"),
+)
+
+// Hook 4: AdInContentView.showAdInContent(AdDataResponse).
+//
+// The TV in-content banner: loads the image, makes the view visible and sets a
+// click listener. Display only, like hook 3.
+object TvShowAdInContentFingerprint : Fingerprint(
+    definingClass = "Lcom/mediaset/videoads/components/ui/AdInContentView;",
+    name = "showAdInContent",
+    returnType = "V",
+    parameters = listOf("Lcom/mediaset/videoads/provider/entities/AdDataResponse;"),
 )
