@@ -22,8 +22,11 @@ the original slate's, ported from the helper:
 | Live clock, 12 or 24 hour | clock pill |
 | New: lamp flicker, bank bloom breathing, glints running down the beams | redesign |
 
-No network, fonts or logo art are loaded. The swoosh is a placeholder: the
-patch uses the smile from the app's own splash screen at runtime.
+No network or fonts are loaded, and no logo art is committed. To see the real
+logo, put a transparent `pv_slate_logo.png` beside `index.html` (git ignores
+it). This is the same file the patch shows on the TV in place of the text
+wordmark when it is in the app's files folder. Without it the page falls back to
+a text wordmark and a placeholder swoosh.
 
 Query params: `speed` (0 freezes, default 1), `hex=0`, `beams=0`, `h24=1`.
 Press **D** for a panel that toggles each layer.

@@ -23,7 +23,7 @@
   #stage { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; transform-origin: top left; overflow: hidden;
            font-family: "Amazon Ember", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: #fff; }
   #bg { position: absolute; inset: 0; width: 1920px; height: 1080px; }
-  #smile, #line { display: block; }
+  #smile, #line, #logo { display: block; }
 
   #clock { position: absolute; top: 58px; right: 62px; padding: 10px 30px 11px; border-radius: 40px;
            font-size: 38px; font-weight: 700; letter-spacing: .01em;
@@ -40,6 +40,7 @@
   #wordmark { font-size: 94px; font-weight: 600; letter-spacing: -.01em; line-height: 1;
               text-shadow: 0 3px 18px rgba(0,0,0,.65); }
   #smile { margin-top: 2px; width: 236px; height: 66px; transform: translateX(-4px); }
+  #logo { width: 428px; height: 141px; margin-top: 12px; }
   #title { margin-top: 56px; font-size: 140px; font-weight: 700; line-height: 1; letter-spacing: -.005em;
            text-shadow: 0 4px 22px rgba(0,0,0,.7); white-space: nowrap; }
   #line { margin-top: 44px; width: 1000px; height: 16px; }
@@ -63,9 +64,11 @@
   <div id="clock">8:42 PM</div>
 
   <div id="column">
+    <!-- Logo art is not committed. Put your own pv_slate_logo.png (transparent
+         PNG) beside this page, the same file the patch reads on the TV; without
+         it the page falls back to a text wordmark and a placeholder swoosh. -->
+    <canvas id="logo" width="574" height="189" style="display:none"></canvas>
     <div id="wordmark">prime video</div>
-    <!-- Placeholder swoosh. The patch draws the app's own smile from its splash
-         screen at runtime; nothing is bundled. -->
     <canvas id="smile" width="472" height="132"></canvas>
     <div id="title">We’ll Be Right Back</div>
     <canvas id="line" width="2000" height="32"></canvas>
@@ -316,7 +319,7 @@
       c.fillStyle = `rgba(159,211,255,${tw * 0.45})`; c.beginPath(); c.arc(d.x, d.y, d.s, 0, 6.283); c.fill();
     });
 
-    drawLine(); drawSmile();
+    drawLine(); if (logoImg) drawLogo(); else drawSmile();
     requestAnimationFrame(frame);
   }
 
@@ -356,6 +359,34 @@
       sc.fillStyle = g; sc.fillRect(0, 0, w, h);
     }
     sc.restore();
+  }
+
+  // ---------- logo image with the smile glint (bottom part only) ----------
+  let logoImg = null;
+  const logoCv = document.getElementById('logo'), lg = logoCv.getContext('2d');
+  const li = new Image();
+  li.onload = () => {
+    logoCv.width = li.naturalWidth; logoCv.height = li.naturalHeight;
+    logoCv.style.width = (428 * li.naturalWidth / 574) + 'px'; logoCv.style.height = 'auto';
+    logoCv.style.display = 'block';
+    document.getElementById('wordmark').style.display = 'none';
+    document.getElementById('smile').style.display = 'none';
+    document.getElementById('title').style.marginTop = '65px';
+    logoImg = li;
+  };
+  li.src = window.PV_LOGO || 'pv_slate_logo.png';
+  function drawLogo() {
+    const w = logoCv.width, h = logoCv.height;
+    lg.globalCompositeOperation = 'source-over';
+    lg.clearRect(0, 0, w, h); lg.drawImage(logoImg, 0, 0);
+    const p = (t % 4.5) / 4.5;
+    if (p < 0.35) {
+      const x = -w * 0.3 + (p / 0.35) * w * 1.6;
+      lg.globalCompositeOperation = 'source-atop';
+      const g = lg.createLinearGradient(x - w * .15, 0, x + w * .15, h);
+      g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.5, 'rgba(255,255,255,.67)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      lg.fillStyle = g; lg.fillRect(0, h * 0.58, w, h * 0.42);
+    }
   }
 
   requestAnimationFrame(frame);
