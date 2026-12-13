@@ -14,7 +14,7 @@ How each app delivers ads, where our patches cut in, and what proves it worked. 
 | Engine | Apps | How ads arrive | Seams that port within the family |
 |---|---|---|---|
 | **Google IMA / DAI client SDK** | paramount, mlbtv, tubi, foxone, rte, vix, mediasetspain | The app's player asks Google's IMA SDK (client-side) or DAI (server-stitched pods) for ad breaks. The ad schedule surfaces in Java/Kotlin as cue points, ad-break lists or an AdsManager. | Empty the cue-point / ad-break accessor; neuter AdsManager.start; null the SSAI AdsLoader getter; redirect live pods to a slate. Seams found in one IMA app usually port to the next (Fox One = Tubi-class). |
-| **Server-side stitching (SSAI) via manifest** | hbomax, pluto, espn, peacock, discoveryplus | The CDN stitches ads into the stream itself. The only client-visible trace is the manifest (ad periods, DateRanges, ID3/beacon tags) and the host names that serve it. | Force a clean manifest (origin block, CDN fallback, ad-free URL swap); strip ad periods; or, for live passthrough SSAI, detect the break and MASK it (slate + mute). |
+| **Server-side stitching (SSAI) via manifest** | hbomax, pluto, espn, peacock, discoveryplus, tvunplugged | The CDN stitches ads into the stream itself. The only client-visible trace is the manifest (ad periods, DateRanges, ID3/beacon tags) and the host names that serve it. | Force a clean manifest (origin block, CDN fallback, ad-free URL swap); strip ad periods; or, for live passthrough SSAI, detect the break and MASK it (slate + mute). |
 | **Proprietary native / JS ad engine** | primevideo, netflix, disney, twitchatv, mediaset, joyn | The ad decision lives in the app's own runtime — a native library, a JS VM inside a .so, or a WebView — not in a standard SDK. | Find where the ad schedule crosses into the player (a response buffer, a JS function, an insertion-point accessor) and empty it there; native seams need re-pointing per version. |
 
 ## Coverage
@@ -41,6 +41,7 @@ How each app delivers ads, where our patches cut in, and what proves it worked. 
 | [raiplay](#raiplay) | ? | 5.0.1, 5.0.0 | 3 | 3 | **no** | **no** |
 | [rte](#rte) | Google IMA / DAI client SDK | 3.160.3 | 1 | 3 | **no** | **no** |
 | [tubi](#tubi) | Google IMA / DAI client SDK | 10.40.5000 | 2 | 13 | yes (2 lines) | **no** |
+| [tvunplugged](#tvunplugged) | Server-side stitching (SSAI) via manifest | 3.83.01 | 1 | 3 | yes (14 lines) | **no** |
 | [twitchatv](#twitchatv) | Proprietary native / JS ad engine | 13.0.0.2 | 2 | 2 | yes (22 lines) | **no** |
 | [vix](#vix) | Google IMA / DAI client SDK | 4.46.0_tv, 4.47.2_tv, 4.50.1_tv, 4.51.0_tv, 4.52.0_tv | 3 | 3 | yes (1 lines) | **no** |
 | [xumo](#xumo) | ? | 4.9.147 | 1 | 2 | **no** | **no** |
@@ -743,6 +744,45 @@ Runtime evidence (tags `MORPHE-TUBI-PRIVACY`; first 12 of 2):
 
 - I `blocked ` — TrackerBlocker.java:106
 - W `install failed: ` — TrackerBlocker.java:130
+
+</details>
+
+## tvunplugged
+
+**Package** `com.google.android.youtube.tvunplugged` · **Targets** `3.83.01` · **Engine** Server-side stitching (SSAI) via manifest
+
+| Layer | |
+|---|---|
+| Runtime | YouTube TV (com.google.android.youtube.tvunplugged) on Starboard Cobalt: the UI is a web app drawn with GL into a surface Cobalt takes from the activity window; media goes through Cobalt's Java MediaCodecBridge / AudioTrackBridge. |
+| Delivery | Live: Google DAI stitched server-side into the same stream as the channel. Ads arrive conformed to the channel's encode (same 59.94 fps cadence, same 5.1 Dolby audio, one decoder session), so nothing client-side removes them. |
+| Code seam | Mask only. CobaltActivity.onCreate (attach overlay), AudioTrackBridge.write (mute), androidx activity base dispatchKeyEvent (remote keys). |
+| Patch action | Mask: own SurfaceView on top (zOrderOnTop) playing bundled 4K HEVC loops via MediaCodec without flushing at the loop point, channel PCM zero-filled while up. Manual (hold OK); setBreakActive(boolean) is the entry point for a future trigger. |
+| Patch evidence | Tag MorpheYttvSlate: `attached: N slate scene(s)`, `slate shown: <scene>`, `slate first frame after N ms`, `slate hidden`. |
+| Device signature | _unknown_ |
+| Drift history | dispatchKeyEvent is found through GameActivity's superclass (R8-renamed `Len;` on 3.83.01) and has `.locals 0`, so the hook uses p-registers only. Injected invokes use /range: the p-registers sit above v15 in the large Cobalt methods. |
+
+**Gaps:** No automatic break trigger. Ruled out 2026-12-13 on coffey: video frame rate, exact frame timing (identical 16685.62 us mean across game and ads) and audio format/decoder restarts. See docs/analysis/tvunplugged/live-break-trigger-2026-12-13.md. · Device signature of a stitched ad not captured.
+
+<details><summary>Patches and fingerprints (generated)</summary>
+
+| Patch | Fingerprint | Class / method | Returns | Strings | Action |
+|---|---|---|---|---|---|
+| Live ad-break slate _(opt-in)_ | — | — | — |  |  |
+
+Runtime evidence (tags `MorpheYttvSlate`; first 12 of 14):
+
+- W `slate clip has no video track` — LoopPlayer.java:209
+- I `slate hold clip headers sent in-stream` — LoopPlayer.java:274
+- I `slate first frame after ` — LoopPlayer.java:318
+- W `slate ` — LoopPlayer.java:378
+- W `scene tiles failed to open` — ScenePicker.java:187
+- I `scene tiles open` — ScenePicker.java:193
+- W `no thumbnail for ` — ScenePicker.java:297
+- W `no slate clips in assets/` — SlateController.java:269
+- I `attached: ` — SlateController.java:308
+- I `slate shown: ` — SlateController.java:381
+- I `slate hidden` — SlateController.java:393
+- I `slate scene: ` — SlateController.java:413
 
 </details>
 

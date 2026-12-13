@@ -267,3 +267,17 @@
     public static void skippedOpenAppAd();
     public static void skippedInterstitial();
 }
+
+# YouTube TV (com.google.android.youtube.tvunplugged) — "Live ad-break slate".
+# SlateController's hooks are called only from smali injected into
+# CobaltActivity.onCreate, AudioTrackBridge.write and the activity base class's
+# dispatchKeyEvent (see tvunplugged/slate/LiveSlatePatch.kt), so R8 would strip
+# them. setBreakActive/isShowing are the entry points for an automatic trigger.
+-keep class ajstrick81.morphe.extension.tvunplugged.slate.SlateController {
+    public static void onActivityCreate(android.app.Activity);
+    public static android.view.KeyEvent onKey(android.app.Activity, android.view.KeyEvent);
+    public static void muteBytes(byte[]);
+    public static void muteFloats(float[]);
+    public static void setBreakActive(boolean);
+    public static boolean isShowing();
+}

@@ -4744,6 +4744,177 @@
         "runtimeMessages": 2
       }
     },
+    "tvunplugged": {
+      "app": "tvunplugged",
+      "sourceRoots": [
+        "patches/src/main/kotlin/ajstrick81/morphe/patches/tvunplugged"
+      ],
+      "fingerprints": [
+        {
+          "id": "CobaltActivityOnCreateFingerprint",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/tvunplugged/slate/Fingerprints.kt",
+          "line": 24,
+          "definingClass": "Ldev/cobalt/coat/CobaltActivity;",
+          "name": "onCreate",
+          "returnType": "V",
+          "parameters": [
+            "Landroid/os/Bundle;"
+          ],
+          "hasCustomMatcher": false,
+          "note": "Hook 1 — CobaltActivity.onCreate(Bundle). The real launcher activity (…tvunplugged.activity.MainActivity) extends it, so this runs once per app start. The extension posts its attach to the main looper, so the overlay is added after Cobalt's own onCreate (and its addContentView) has finished. Content-safe: it only adds a hidden, non-focusable SurfaceView.",
+          "usedBy": []
+        },
+        {
+          "id": "AudioTrackBridgeWriteBytesFingerprint",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/tvunplugged/slate/Fingerprints.kt",
+          "line": 37,
+          "definingClass": "Ldev/cobalt/media/AudioTrackBridge;",
+          "name": "write",
+          "returnType": "I",
+          "parameters": [
+            "[B",
+            "I",
+            "J"
+          ],
+          "hasCustomMatcher": false,
+          "note": "Hook 2 — AudioTrackBridge.write, both PCM variants. AudioTrackBridge is Cobalt's only Java audio path (it wraps the one android.media.AudioTrack); native code feeds it over JNI. On 3.83.01: `private write([BIJ)I` and `private write([FI)I`. While the slate is up, the extension zero-fills the buffer before AudioTrack sees it. The stream keeps decoding, so playback timing is untouched, and audio returns as soon as the slate drops.",
+          "usedBy": []
+        },
+        {
+          "id": "AudioTrackBridgeWriteFloatsFingerprint",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/tvunplugged/slate/Fingerprints.kt",
+          "line": 44,
+          "definingClass": "Ldev/cobalt/media/AudioTrackBridge;",
+          "name": "write",
+          "returnType": "I",
+          "parameters": [
+            "[F",
+            "I"
+          ],
+          "hasCustomMatcher": false,
+          "usedBy": []
+        }
+      ],
+      "patches": [
+        {
+          "id": "liveSlatePatch",
+          "kind": "resourcePatch",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/tvunplugged/slate/LiveSlatePatch.kt",
+          "line": 115,
+          "name": "Live ad-break slate",
+          "description": "Covers YouTube TV's live commercial breaks with a full-screen, looping \\\"we'll be right back\\\" slate and mutes the channel while it's up. The ads still play underneath (YouTube TV stitches them into the live stream on its servers, so they can't be removed); the slate only hides them, and the stream stays at the live edge. Hold OK for one second to show or hide it. While it's up, press OK (or Up/Down) for scene tiles to pick from, Left/Right to switch scenes directly, and Back to hide it; your scene is remembered. With the slate down, a short OK press works as normal. The clips are YouTube TV's own house-ad loops, cleaned up and upscaled to 4K, and are bundled in the app: nothing is downloaded. Each scene adds 10-21 MB to the app; untick the ones you don't want.",
+          "default": false,
+          "uses": []
+        }
+      ],
+      "runtime": {
+        "tags": [
+          "MorpheYttvSlate"
+        ],
+        "messages": [
+          {
+            "level": "W",
+            "text": "slate clip has no video track",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/tvunplugged/slate/LoopPlayer.java",
+            "line": 209
+          },
+          {
+            "level": "I",
+            "text": "slate hold clip headers sent in-stream",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/tvunplugged/slate/LoopPlayer.java",
+            "line": 274
+          },
+          {
+            "level": "I",
+            "text": "slate first frame after ",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/tvunplugged/slate/LoopPlayer.java",
+            "line": 318
+          },
+          {
+            "level": "W",
+            "text": "slate ",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/tvunplugged/slate/LoopPlayer.java",
+            "line": 378
+          },
+          {
+            "level": "W",
+            "text": "scene tiles failed to open",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/tvunplugged/slate/ScenePicker.java",
+            "line": 187
+          },
+          {
+            "level": "I",
+            "text": "scene tiles open",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/tvunplugged/slate/ScenePicker.java",
+            "line": 193
+          },
+          {
+            "level": "W",
+            "text": "no thumbnail for ",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/tvunplugged/slate/ScenePicker.java",
+            "line": 297
+          },
+          {
+            "level": "W",
+            "text": "no slate clips in assets/",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/tvunplugged/slate/SlateController.java",
+            "line": 269
+          },
+          {
+            "level": "I",
+            "text": "attached: ",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/tvunplugged/slate/SlateController.java",
+            "line": 308
+          },
+          {
+            "level": "I",
+            "text": "slate shown: ",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/tvunplugged/slate/SlateController.java",
+            "line": 381
+          },
+          {
+            "level": "I",
+            "text": "slate hidden",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/tvunplugged/slate/SlateController.java",
+            "line": 393
+          },
+          {
+            "level": "I",
+            "text": "slate scene: ",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/tvunplugged/slate/SlateController.java",
+            "line": 413
+          },
+          {
+            "level": "W",
+            "text": "slate clip failed: ",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/tvunplugged/slate/SlateController.java",
+            "line": 469
+          },
+          {
+            "level": "I",
+            "text": "copied compressed clip to ",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/tvunplugged/slate/SlateController.java",
+            "line": 511
+          }
+        ]
+      },
+      "packages": [
+        "com.google.android.youtube.tvunplugged"
+      ],
+      "targets": [
+        "3.83.01"
+      ],
+      "summary": {
+        "patches": 1,
+        "fingerprints": 3,
+        "unusedFingerprints": [
+          "CobaltActivityOnCreateFingerprint",
+          "AudioTrackBridgeWriteBytesFingerprint",
+          "AudioTrackBridgeWriteFloatsFingerprint"
+        ],
+        "runtimeMessages": 14
+      }
+    },
     "twitchatv": {
       "app": "twitchatv",
       "sourceRoots": [

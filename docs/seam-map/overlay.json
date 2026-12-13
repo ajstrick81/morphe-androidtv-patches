@@ -271,6 +271,20 @@
         "Expected device signature (unconfirmed): the app's own log line \"Ads are disabled; skipping Ad SDK setup on the player\" at playback start.",
         "Unknown whether live channels carry server-stitched ads that the Ad SDK only tracks."
       ]
+    },
+    "tvunplugged": {
+      "engine": "ssai-manifest",
+      "runtime": "YouTube TV (com.google.android.youtube.tvunplugged) on Starboard Cobalt: the UI is a web app drawn with GL into a surface Cobalt takes from the activity window; media goes through Cobalt's Java MediaCodecBridge / AudioTrackBridge.",
+      "delivery": "Live: Google DAI stitched server-side into the same stream as the channel. Ads arrive conformed to the channel's encode (same 59.94 fps cadence, same 5.1 Dolby audio, one decoder session), so nothing client-side removes them.",
+      "seam": "Mask only. CobaltActivity.onCreate (attach overlay), AudioTrackBridge.write (mute), androidx activity base dispatchKeyEvent (remote keys).",
+      "action": "Mask: own SurfaceView on top (zOrderOnTop) playing bundled 4K HEVC loops via MediaCodec without flushing at the loop point, channel PCM zero-filled while up. Manual (hold OK); setBreakActive(boolean) is the entry point for a future trigger.",
+      "patch_evidence": "Tag MorpheYttvSlate: `attached: N slate scene(s)`, `slate shown: <scene>`, `slate first frame after N ms`, `slate hidden`.",
+      "device_signature": null,
+      "drift": "dispatchKeyEvent is found through GameActivity's superclass (R8-renamed `Len;` on 3.83.01) and has `.locals 0`, so the hook uses p-registers only. Injected invokes use /range: the p-registers sit above v15 in the large Cobalt methods.",
+      "gaps": [
+        "No automatic break trigger. Ruled out 2026-12-13 on coffey: video frame rate, exact frame timing (identical 16685.62 us mean across game and ads) and audio format/decoder restarts. See docs/analysis/tvunplugged/live-break-trigger-2026-12-13.md.",
+        "Device signature of a stitched ad not captured."
+      ]
     }
   }
 }

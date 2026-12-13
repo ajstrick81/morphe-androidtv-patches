@@ -40,6 +40,7 @@
 | 🟡 [Joyn](#joyn) | Pre/mid-roll ads (Joyn's Ad SDK turned off) · 🇩🇪 geo-locked · not yet device-verified | [`6.5.2-ATV-605282491`](https://www.apkmirror.com/apk/sevenone-entertainment-group-gmbh/joyn-deine-streaming-app-android-tv/joyn-deine-streaming-app-android-tv-6-5-2-atv-605282491-release/) ⚠️ experimental | 11/20/26 |
 | 🟢 [Fawesome](#fawesome) | Pre/mid-roll, banner + pause ads · update prompt | `19.7` | 10/26/26 |
 | 🟢 [F1 TV](#f1-tv) | No ads involved: unlocks 4K (UHD) · needs F1 TV Premium | `3.0.49.4-SP166.4.1-release-R54.2-tv` | 10/16/26 |
+| 🟡 [YouTube TV](#youtube-tv) | Live breaks masked with a slate (manual, hold OK) · ads not removed | `3.83.01` ⚠️ experimental | 12/13/26 |
 | 🟡 [YouTube (Android TV)](#youtube) | Video ads + sponsored feed items · needs MicroG RE | [`7.31.300`](https://www.apkmirror.com/apk/google-inc/youtube-for-android-tv/youtube-for-android-tv-7-31-300-release/) ⚠️ experimental · `7.05.301` static only | 11/16/26 |
 | 🟡 [BBC iPlayer](#bbc-iplayer) | TV compatibility · 🇬🇧 UK only | [`1.0.1` (101)](https://www.apkmirror.com/apk/british-broadcasting-corporation/bbc-iplayer-android-tv-2/bbc-iplayer-android-tv-1-0-1-release/bbc-iplayer-android-tv-1-0-1-android-apk-download/) ⚠️ experimental | 11/27/26 |
 
@@ -326,6 +327,19 @@ Read more: [system design teardown](docs/PLUTO_TV_ATV_SYSTEM_DESIGN.md)
 - **Ads can come back.** The ad logic is JavaScript served from `youtube.com/tv`, so it can change without an app update. If an ad shows up, update to the newest patch first.
 
 </details>
+<a id="youtube-tv"></a>
+<details>
+<summary><b>📡 YouTube TV</b> · live breaks masked with a slate · manual for now</summary>
+
+- **Version:** exactly `3.83.01` (package `com.google.android.youtube.tvunplugged`), the Android TV app for the paid live-TV service. It's a different app from YouTube (Android TV) above and from the phone app (`com.google.android.apps.youtube.unplugged`).
+- **What it does:** YouTube TV stitches its ads into the live stream on Google's servers, so they can't be removed. **Live ad-break slate** (off by default) covers the screen with a calm looping scene and mutes the channel while it's up. The stream keeps playing underneath, so you're still at the live edge when you drop it.
+- **Controls:** hold **OK** for one second to show or hide the slate. While it's up, press **OK** (or Up/Down) for scene tiles, **Left/Right** to switch scenes directly, and **Back** to hide it. Your scene is remembered. With the slate down, a short OK press works as normal.
+- **Manual only:** there's no automatic ad-break trigger yet. The ads are conformed to the channel's own encode, so the frame-rate trick used on Prime Video doesn't work here.
+- **Scenes:** Pool, Beach, Stream, Rainforest and Sunrise, YouTube TV's own "Enjoy the zen" house-ad loops, bundled in 4K HEVC (10–21 MB each; untick the ones you don't want). See [`slates/README.md`](patches/src/main/resources/tvunplugged/slates/README.md) for attribution.
+- **Signing in:** a patched app can't install over the Play Store copy, so uninstall YouTube TV first and sign in again afterwards.
+
+</details>
+
 <a id="bbc-iplayer"></a>
 <details>
 <summary><b>📺 BBC iPlayer</b> · Android TV compatibility</summary>
