@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prime Video live slate (animated redesign)</title>
+<!--
+  Animated preview of the redesigned Prime Video live commercial-break slate.
+  Layout and look follow the 2026-12 redesign (stadium lights, diagonal light
+  beams, clock pill); the motion is the original slate's, ported from
+  PrimeVideoLiveSlateHelper.kt (MotionBackdropView, GlowLineView, SmileView,
+  caption fade, entrance). Self-contained: no network, no fonts or art fetched.
+
+  Query params (all optional):
+    speed=0..3      motion speed, 0 freezes (default 1)
+    hex=0           hide the hexagon layer
+    beams=0         hide the diagonal light beams
+    h24=1           24-hour clock
+  Press D to toggle the layer panel.
+-->
+<style>
+  html, body { margin: 0; height: 100%; background: #03070d; overflow: hidden; }
+  #stage { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; transform-origin: top left; overflow: hidden;
+           font-family: "Amazon Ember", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: #fff; }
+  #bg { position: absolute; inset: 0; width: 1920px; height: 1080px; }
+  #smile, #line { display: block; }
+
+  #clock { position: absolute; top: 58px; right: 62px; padding: 10px 30px 11px; border-radius: 40px;
+           font-size: 38px; font-weight: 700; letter-spacing: .01em;
+           background: linear-gradient(180deg, rgba(120,140,165,.38), rgba(40,55,75,.42));
+           border: 2px solid rgba(190,205,225,.45);
+           box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 6px 24px rgba(0,0,0,.35);
+           backdrop-filter: blur(6px); }
+
+  #column { position: absolute; left: 0; right: 0; top: 296px; display: flex; flex-direction: column; align-items: center;
+            opacity: 0; transform: translateY(26px) scale(.97);
+            transition: opacity .52s ease-out, transform .52s cubic-bezier(.2,.8,.2,1); }
+  #column.in { opacity: 1; transform: none; }
+
+  #wordmark { font-size: 94px; font-weight: 600; letter-spacing: -.01em; line-height: 1;
+              text-shadow: 0 3px 18px rgba(0,0,0,.65); }
+  #smile { margin-top: 2px; width: 236px; height: 66px; transform: translateX(-4px); }
+  #title { margin-top: 56px; font-size: 140px; font-weight: 700; line-height: 1; letter-spacing: -.005em;
+           text-shadow: 0 4px 22px rgba(0,0,0,.7); white-space: nowrap; }
+  #line { margin-top: 44px; width: 1000px; height: 16px; }
+  #captions { position: relative; margin-top: 30px; height: 50px; width: 1200px; }
+  .cap { position: absolute; inset: 0; text-align: center; font-size: 44px; font-weight: 500; letter-spacing: .14em;
+         color: #c9d1db; transition: opacity .8s ease; }
+  #footer { position: absolute; left: 0; right: 0; bottom: 92px; text-align: center; font-size: 28px; letter-spacing: .06em;
+            color: #8a97aa; }
+
+  #panel { position: fixed; left: 12px; bottom: 12px; z-index: 9; display: none; padding: 10px 14px; border-radius: 8px;
+           background: rgba(10,16,26,.9); color: #cfd8e3; font: 13px/1.7 system-ui, sans-serif; border: 1px solid #2a3a50; }
+  #panel.show { display: block; }
+  #panel label { display: block; cursor: pointer; }
+  @media (prefers-reduced-motion: reduce) { #column { transition: none; } }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="bg" width="1920" height="1080"></canvas>
+
+  <div id="clock">8:42 PM</div>
+
+  <div id="column">
+    <div id="wordmark">prime video</div>
+    <!-- Placeholder swoosh. The patch draws the app's own smile from its splash
+         screen at runtime; nothing is bundled. -->
+    <canvas id="smile" width="472" height="132"></canvas>
+    <div id="title">We’ll Be Right Back</div>
+    <canvas id="line" width="2000" height="32"></canvas>
+    <div id="captions">
+      <div class="cap" id="cap1">LIVE SPORTS BROADCAST</div>
+      <div class="cap" id="cap2" style="opacity:0">COMMERCIAL BREAK IN PROGRESS</div>
+    </div>
+  </div>
+
+  <div id="footer">PRIME VIDEO SPORTS</div>
+</div>
+
+<div id="panel">
+  <b>Layers</b> (D to hide)
+  <label><input type="checkbox" data-k="lights" checked> Stadium lights flicker</label>
+  <label><input type="checkbox" data-k="beams" checked> Diagonal beams + glints</label>
+  <label><input type="checkbox" data-k="glow" checked> Drifting glow</label>
+  <label><input type="checkbox" data-k="hex" checked> Hexagons lighting up</label>
+  <label><input type="checkbox" data-k="streaks" checked> Light streaks</label>
+  <label><input type="checkbox" data-k="dots" checked> Rising particles</label>
+</div>
+
+<script>
+(() => {
+  const W = 1920, H = 1080;
+  const q = new URLSearchParams(location.search);
+  const SPEED = q.has('speed') ? Math.max(0, +q.get('speed') || 0) : 1;
+  const H24 = q.get('h24') === '1';
+  const on = { lights: true, beams: q.get('beams') !== '0', glow: true, hex: q.get('hex') !== '0', streaks: true, dots: true };
+
+  // ---------- scale to fit ----------
+  const stage = document.getElementById('stage');
+  function fit() {
+    const s = Math.min(innerWidth / W, innerHeight / H);
+    stage.style.transform = `translate(${(innerWidth - W * s) / 2}px, ${(innerHeight - H * s) / 2}px) scale(${s})`;
+  }
+  addEventListener('resize', fit); fit();
+
+  // ---------- seeded random (stable layout, like Random(7) in the patch) ----------
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+  // ---------- clock ----------
+  const clock = document.getElementById('clock');
+  function tick() {
+    const d = new Date();
+    let h = d.getHours(); const m = String(d.getMinutes()).padStart(2, '0');
+    clock.textContent = H24 ? `${String(h).padStart(2, '0')}:${m}` : `${(h % 12) || 12}:${m} ${h < 12 ? 'AM' : 'PM'}`;
+  }
+  tick(); setInterval(tick, 1000);
+
+  // ---------- caption fade: hold 4 s, 0.8 s out, 0.8 s in (FADE_HOLD_MS / FADE_MS) ----------
+  const caps = [document.getElementById('cap1'), document.getElementById('cap2')];
+  let first = true;
+  function fadeStep() {
+    const out = first ? caps[0] : caps[1], inn = first ? caps[1] : caps[0];
+    out.style.opacity = 0;
+    setTimeout(() => { inn.style.opacity = 1; }, 800);
+    first = !first;
+    setTimeout(fadeStep, 4000 + 1600);
+  }
+  setTimeout(fadeStep, 4000);
+
+  // ---------- entrance ----------
+  requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById('column').classList.add('in')));
+
+  // ---------- static stadium base (drawn once) ----------
+  const base = document.createElement('canvas'); base.width = W; base.height = H;
+  const b = base.getContext('2d');
+
+  // Light banks: centre, rows, cols, lamp spacing, tilt (rad), lamp radius.
+  const banks = [
+    { x: 45,   y: 185, rows: 3, cols: 4, sp: 42, tilt: 0.30, r: 11 },
+    { x: 250,  y: 245, rows: 3, cols: 5, sp: 36, tilt: 0.24, r: 9.5 },
+    { x: 470,  y: 290, rows: 3, cols: 5, sp: 30, tilt: 0.12, r: 7.5 },
+  ];
+  // Mirror to the right side.
+  banks.slice().forEach(k => banks.push({ ...k, x: W - k.x, tilt: -k.tilt }));
+  const lamps = [];
+  banks.forEach((k, bi) => {
+    for (let r = 0; r < k.rows; r++) for (let c = 0; c < k.cols; c++) {
+      const lx = (c - (k.cols - 1) / 2) * k.sp, ly = (r - (k.rows - 1) / 2) * k.sp * 0.95;
+      const ct = Math.cos(k.tilt), st = Math.sin(k.tilt);
+      lamps.push({ x: k.x + lx * ct - ly * st, y: k.y + lx * st + ly * ct, r: k.r * (0.85 + rnd() * 0.3),
+                   ph: rnd() * 6.28, f: 0.6 + rnd() * 1.4, bank: bi });
+    }
+  });
+
+  (function drawBase() {
+    // Navy base (deeper than the original #13304D centre, to match the redesign).
+    let g = b.createRadialGradient(W / 2, H * 0.45, 0, W / 2, H * 0.45, W * 0.75);
+    g.addColorStop(0, '#112640'); g.addColorStop(0.5, '#0a1a2e'); g.addColorStop(1, '#040912');
+    b.fillStyle = g; b.fillRect(0, 0, W, H);
+
+    // Light cones falling from each bank toward the field.
+    b.save(); b.filter = 'blur(40px)'; b.globalCompositeOperation = 'lighter';
+    banks.forEach(k => {
+      const tx = W / 2 + (k.x - W / 2) * 0.25, ty = H * 0.62;
+      const cg = b.createLinearGradient(k.x, k.y, tx, ty);
+      cg.addColorStop(0, 'rgba(120,180,255,.22)'); cg.addColorStop(1, 'rgba(60,120,220,0)');
+      b.fillStyle = cg; b.beginPath();
+      b.moveTo(k.x - 60, k.y); b.lineTo(k.x + 60, k.y); b.lineTo(tx + 260, ty); b.lineTo(tx - 260, ty); b.closePath(); b.fill();
+    });
+    b.restore();
+
+    // Stands: blurred crowd specks and the bright rim of the upper deck.
+    const crowd = document.createElement('canvas'); crowd.width = W; crowd.height = H;
+    const cr = crowd.getContext('2d');
+    for (let i = 0; i < 2600; i++) {
+      const y = 430 + rnd() * 330, x = rnd() * W;
+      const edge = Math.min(1, Math.abs(x - W / 2) / (W * 0.5));
+      cr.fillStyle = `rgba(${90 + rnd() * 60|0},${120 + rnd() * 60|0},${170 + rnd() * 60|0},${(0.04 + rnd() * 0.08) * (0.4 + edge)})`;
+      cr.fillRect(x, y, 2 + rnd() * 4, 2 + rnd() * 3);
+    }
+    b.save(); b.filter = 'blur(3px)'; b.drawImage(crowd, 0, 0); b.restore();
+    b.save(); b.filter = 'blur(14px)'; b.globalCompositeOperation = 'lighter';
+    [[0, 540, 520, 'rgba(60,150,255,.28)'], [W, 540, 520, 'rgba(60,150,255,.28)']].forEach(([x, y, r, c]) => {
+      const rg = b.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, c); rg.addColorStop(1, 'rgba(0,0,0,0)');
+      b.fillStyle = rg; b.fillRect(0, y - 60, W, 120);
+    });
+    b.restore();
+
+    // Vignette, darker at the bottom, so the text stays readable.
+    g = b.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, 'rgba(2,6,12,.25)'); g.addColorStop(0.45, 'rgba(2,6,12,0)'); g.addColorStop(1, 'rgba(2,6,12,.65)');
+    b.fillStyle = g; b.fillRect(0, 0, W, H);
+  })();
+
+  // ---------- hex grid (top-right and bottom-left corners, as in the original) ----------
+  const R = H / 13, DX = R * Math.sqrt(3), DY = R * 1.5;
+  const cells = [];
+  for (let row = 0, y = 0; y < H + R; y += DY, row++)
+    for (let x = row % 2 ? DX / 2 : 0; x < W + DX; x += DX) {
+      const tr = Math.hypot(x - W, y) / (W * 0.45), bl = Math.hypot(x, y - H) / (W * 0.40);
+      const k = Math.max(0, Math.min(1, 1 - Math.min(tr, bl)));
+      if (k > 0.02) cells.push({ x, y, k });
+    }
+  const hexBase = document.createElement('canvas'); hexBase.width = W; hexBase.height = H;
+  const hb = hexBase.getContext('2d');
+  function hexPath(c, cx, cy, rr) {
+    c.beginPath();
+    for (let i = 0; i < 6; i++) { const a = (60 * i - 30) * Math.PI / 180; c[i ? 'lineTo' : 'moveTo'](cx + rr * Math.cos(a), cy + rr * Math.sin(a)); }
+    c.closePath();
+  }
+  hb.lineWidth = 1.5; hb.strokeStyle = '#2ea8ff';
+  cells.forEach(c => { hb.globalAlpha = c.k * c.k * 0.22; hexPath(hb, c.x, c.y, R * 0.96); hb.stroke(); });
+  const pickCell = () => { for (let i = 0; i < 6; i++) { const j = rnd() * cells.length | 0; if (cells[j].k > 0.35) return j; } return rnd() * cells.length | 0; };
+  const lit = Array.from({ length: 7 }, () => ({ cell: pickCell(), t0: -rnd() * 3, dur: 2.2 + rnd() * 2.2 }));
+
+  // ---------- particles ----------
+  const dots = Array.from({ length: 60 }, () => ({ x: rnd() * W, y: rnd() * H, v: 9 + rnd() * 21, s: 1.2 + rnd() * 2.4, ph: rnd() * 6.28 }));
+
+  // ---------- diagonal beams (from the redesign) ----------
+  const beams = [
+    { x1: 330, y1: -10, x2: -40, y2: 720, w: 2.2, a: .55, period: 6.5, off: 0.0 },
+    { x1: 410, y1: -10, x2: 60,  y2: 690, w: 1.2, a: .25, period: 8.0, off: 0.5 },
+    { x1: 1900, y1: 370, x2: 1560, y2: 1090, w: 2.4, a: .6, period: 7.0, off: 0.3 },
+    { x1: 1990, y1: 470, x2: 1690, y2: 1090, w: 1.2, a: .28, period: 9.0, off: 0.75 },
+  ];
+
+  // One lamp, drawn once and stamped for every lamp each frame.
+  const lampSprite = document.createElement('canvas'); lampSprite.width = lampSprite.height = 64;
+  (() => {
+    const lc = lampSprite.getContext('2d'), g = lc.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.28, 'rgba(250,253,255,.95)'); g.addColorStop(0.4, 'rgba(190,225,255,.35)'); g.addColorStop(1, 'rgba(120,180,255,0)');
+    lc.fillStyle = g; lc.fillRect(0, 0, 64, 64);
+  })();
+
+  // ---------- main animated layer ----------
+  const cv = document.getElementById('bg'), c = cv.getContext('2d');
+  let t = 0, last = performance.now();
+
+  function frame(now) {
+    const dt = Math.min(0.1, (now - last) / 1000) * SPEED; last = now; t += dt;
+    c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
+    c.drawImage(base, 0, 0);
+
+    // Drifting glow behind the title.
+    if (on.glow) {
+      const gx = W * (0.5 + 0.06 * Math.sin(t * 0.21)), gy = H * (0.45 + 0.04 * Math.cos(t * 0.17)), gr = W * 0.32;
+      const g = c.createRadialGradient(gx, gy, 0, gx, gy, gr);
+      g.addColorStop(0, 'rgba(46,140,255,.2)'); g.addColorStop(1, 'rgba(46,140,255,0)');
+      c.fillStyle = g; c.fillRect(gx - gr, gy - gr, gr * 2, gr * 2);
+    }
+
+    // Hex grid and cells lighting up and fading.
+    if (on.hex) {
+      c.drawImage(hexBase, 0, 0);
+      lit.forEach(l => {
+        let p = (t - l.t0) / l.dur;
+        if (p >= 1 || p < 0) { l.cell = pickCell(); l.t0 = t; l.dur = 2.2 + rnd() * 2.2; p = 0; }
+        const a = Math.sin(p * Math.PI), cell = cells[l.cell];
+        c.fillStyle = `rgba(46,168,255,${(a * 38 * cell.k + 6 * a) / 255})`; hexPath(c, cell.x, cell.y, R * 0.9); c.fill();
+        c.lineWidth = 2.4; c.strokeStyle = `rgba(124,200,255,${a * 150 * cell.k / 255})`; hexPath(c, cell.x, cell.y, R * 0.96); c.stroke();
+      });
+    }
+
+    c.globalCompositeOperation = 'lighter';
+
+    // Stadium lamps: bloom per bank (slow breathing) and a slight flicker per lamp.
+    banks.forEach((k, i) => {
+      const br = on.lights ? 0.85 + 0.15 * Math.sin(t * 0.6 + i * 1.7) : 1;
+      const gr = k.sp * k.cols * 1.3;
+      const g = c.createRadialGradient(k.x, k.y, 0, k.x, k.y, gr);
+      g.addColorStop(0, `rgba(150,200,255,${0.26 * br})`); g.addColorStop(1, 'rgba(60,130,255,0)');
+      c.fillStyle = g; c.fillRect(k.x - gr, k.y - gr, gr * 2, gr * 2);
+    });
+    lamps.forEach(l => {
+      c.globalAlpha = on.lights ? 0.82 + 0.18 * Math.sin(t * l.f * 2.3 + l.ph) : 1;
+      const s = l.r * 2.6; c.drawImage(lampSprite, l.x - s, l.y - s, s * 2, s * 2);
+    });
+    c.globalAlpha = 1;
+
+    // Diagonal beams with a glint running down each one.
+    if (on.beams) beams.forEach(bm => {
+      const dx = bm.x2 - bm.x1, dy = bm.y2 - bm.y1;
+      let g = c.createLinearGradient(bm.x1, bm.y1, bm.x2, bm.y2);
+      g.addColorStop(0, `rgba(90,180,255,${bm.a * .2})`); g.addColorStop(0.5, `rgba(120,200,255,${bm.a})`); g.addColorStop(1, `rgba(90,180,255,${bm.a * .2})`);
+      c.strokeStyle = g; c.lineWidth = bm.w; c.beginPath(); c.moveTo(bm.x1, bm.y1); c.lineTo(bm.x2, bm.y2); c.stroke();
+      c.lineWidth = bm.w * 7; c.globalAlpha = 0.12; c.stroke(); c.globalAlpha = 1;
+      const p = ((t / bm.period) + bm.off) % 1, L = 0.18;
+      const px = bm.x1 + dx * p, py = bm.y1 + dy * p;
+      g = c.createLinearGradient(px - dx * L, py - dy * L, px + dx * L, py + dy * L);
+      const a = Math.sin(p * Math.PI);
+      g.addColorStop(0, 'rgba(160,215,255,0)'); g.addColorStop(0.5, `rgba(235,248,255,${0.9 * a})`); g.addColorStop(1, 'rgba(160,215,255,0)');
+      c.strokeStyle = g; c.lineWidth = bm.w * 1.8; c.beginPath();
+      c.moveTo(px - dx * L, py - dy * L); c.lineTo(px + dx * L, py + dy * L); c.stroke();
+    });
+
+    // Light streaks gliding across (top right and bottom left), as in the original.
+    if (on.streaks) {
+      const streak = (y, period, offset, rightSide) => {
+        const p = ((t / period) + offset) % 1, len = W * 0.38, x = -len + p * (W + 2 * len);
+        const edge = Math.max(0, Math.min(1, rightSide ? x / W : 1 - x / W));
+        const a = Math.sin(p * Math.PI) * (0.35 + 0.65 * edge) * 0.6;
+        const g = c.createLinearGradient(x, y, x + len, y);
+        g.addColorStop(0, 'rgba(80,170,255,0)'); g.addColorStop(0.5, `rgba(140,205,255,${a})`); g.addColorStop(1, 'rgba(80,170,255,0)');
+        c.fillStyle = g; c.fillRect(x, y - 1.5, len, 3);
+      };
+      streak(H * 0.125, 9, 0, true); streak(H * 0.885, 11, 0.45, false);
+    }
+
+    // Rising particles.
+    if (on.dots) dots.forEach(d => {
+      d.y -= d.v * dt;
+      if (d.y < -4) { d.y = H + 4; d.x = rnd() * W; }
+      const tw = 0.55 + 0.45 * Math.sin(t * 1.7 + d.ph);
+      c.fillStyle = `rgba(159,211,255,${tw * 0.45})`; c.beginPath(); c.arc(d.x, d.y, d.s, 0, 6.283); c.fill();
+    });
+
+    drawLine(); drawSmile();
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- glow line with a highlight sweeping every 3.2 s ----------
+  const lc = document.getElementById('line').getContext('2d');
+  function drawLine() {
+    const w = 2000, h = 32, cy = h / 2;
+    lc.clearRect(0, 0, w, h);
+    let g = lc.createLinearGradient(0, 0, w, 0);
+    g.addColorStop(0, 'rgba(46,168,255,0)'); g.addColorStop(.25, '#2ea8ff'); g.addColorStop(.5, '#7cc8ff'); g.addColorStop(.75, '#2ea8ff'); g.addColorStop(1, 'rgba(46,168,255,0)');
+    lc.fillStyle = g; lc.fillRect(0, cy - 2, w, 4);
+    g = lc.createLinearGradient(0, 0, w, 0);
+    g.addColorStop(0, 'rgba(46,168,255,0)'); g.addColorStop(.5, 'rgba(46,168,255,.3)'); g.addColorStop(1, 'rgba(46,168,255,0)');
+    lc.fillStyle = g; lc.fillRect(0, cy - 8, w, 16);
+    const p = (t % 3.2) / 3.2, x = -w * 0.2 + p * w * 1.4;
+    g = lc.createLinearGradient(x - w * .12, 0, x + w * .12, 0);
+    g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.5, '#fff'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    lc.fillStyle = g; lc.fillRect(Math.max(0, x - w * .12), cy - 2, Math.min(w, w * .24), 4);
+  }
+
+  // ---------- placeholder swoosh with a glint every 4.5 s ----------
+  const sc = document.getElementById('smile').getContext('2d');
+  function drawSmile() {
+    const w = 472, h = 132;
+    sc.clearRect(0, 0, w, h);
+    sc.save();
+    sc.lineCap = 'round'; sc.strokeStyle = '#1aa3ef'; sc.fillStyle = '#1aa3ef';
+    sc.lineWidth = 15;
+    sc.beginPath(); sc.moveTo(20, 30); sc.quadraticCurveTo(220, 140, 420, 40); sc.stroke();
+    sc.beginPath(); sc.moveTo(372, 22); sc.lineTo(452, 14); sc.lineTo(430, 92); sc.closePath(); sc.fill();
+    const p = (t % 4.5) / 4.5;
+    if (p < 0.35) {
+      const x = -w * 0.3 + (p / 0.35) * w * 1.6;
+      sc.globalCompositeOperation = 'source-atop';
+      const g = sc.createLinearGradient(x - w * .15, 0, x + w * .15, h);
+      g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.5, 'rgba(255,255,255,.67)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      sc.fillStyle = g; sc.fillRect(0, 0, w, h);
+    }
+    sc.restore();
+  }
+
+  requestAnimationFrame(frame);
+
+  // ---------- layer panel ----------
+  const panel = document.getElementById('panel');
+  panel.querySelectorAll('input').forEach(i => { i.checked = on[i.dataset.k]; i.onchange = () => { on[i.dataset.k] = i.checked; }; });
+  addEventListener('keydown', e => { if (e.key === 'd' || e.key === 'D') panel.classList.toggle('show'); });
+})();
+</script>
+</body>
+</html>

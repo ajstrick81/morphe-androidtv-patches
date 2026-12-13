@@ -32,6 +32,9 @@ for a moment. Raise the delay with `slate_hold_ms` (below) if that bothers you.
 
 ## Slate styles
 
+An animated preview of the redesigned default style lives in
+[primevideo_overlay/](primevideo_overlay/README.md).
+
 While the slate is up, press any D-pad direction or OK to open the picker. Use
 UP/DOWN to move, OK to choose, BACK to close. Your choice is remembered.
 
