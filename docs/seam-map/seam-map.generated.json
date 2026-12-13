@@ -338,7 +338,7 @@
             {
               "fingerprint": "PauseAdStartedFingerprint",
               "call": "addInstructions",
-              "smali": "\n                    return-void\n                "
+              "smali": "\r\n                    return-void\r\n                "
             },
             {
               "fingerprint": "InsertionGetPointsFingerprint",
@@ -948,7 +948,7 @@
             {
               "fingerprint": "DeviceNeedsNoPostProcessFingerprint",
               "call": "addInstructions",
-              "smali": "\n                const/4 v0, 0x0\n                return v0\n            "
+              "smali": "\r\n                const/4 v0, 0x0\r\n                return v0\r\n            "
             },
             {
               "fingerprint": "GetDefaultDisplaySizeFingerprint",
@@ -957,7 +957,7 @@
             {
               "fingerprint": "IsVideoQualityEnabledFingerprint",
               "call": "addInstructions",
-              "smali": "\n                const/4 v0, 0x1\n                return v0\n            "
+              "smali": "\r\n                const/4 v0, 0x1\r\n                return v0\r\n            "
             }
           ]
         }
@@ -1159,12 +1159,12 @@
             {
               "fingerprint": "FoxImaVodStreamRequestFingerprint",
               "call": "addInstructions",
-              "smali": "\n                const-string v0, "
+              "smali": "\r\n                const-string v0, "
             },
             {
               "fingerprint": "FoxImaLiveStreamRequestFingerprint",
               "call": "addInstructions",
-              "smali": "\n                const-string v0, "
+              "smali": "\r\n                const-string v0, "
             },
             {
               "fingerprint": "YospaceDispatchAdEventFingerprint",
@@ -1305,8 +1305,7 @@
           "uses": [
             {
               "fingerprint": "CheckCurrentAppVersionFingerprint",
-              "call": "apply",
-              "smali": "Lcom/future/util/Utilities;->updateAlert("
+              "call": "apply"
             },
             {
               "fingerprint": "SplashUpdateStateMethodFingerprint",
@@ -1504,7 +1503,7 @@
             {
               "fingerprint": "NowtilusEnabledFingerprint",
               "call": "addInstructions",
-              "smali": "\n                const/4 v0, 0x0\n                return v0\n            "
+              "smali": "\r\n                const/4 v0, 0x0\r\n                return v0\r\n            "
             }
           ]
         },
@@ -1875,6 +1874,128 @@
         "runtimeMessages": 2
       }
     },
+    "mediasetspain": {
+      "app": "mediasetspain",
+      "sourceRoots": [
+        "patches/src/main/kotlin/ajstrick81/morphe/patches/mediasetspain"
+      ],
+      "fingerprints": [
+        {
+          "id": "AdProviderEnabledFingerprint",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/mediasetspain/ads/Fingerprints.kt",
+          "line": 40,
+          "definingClass": "Lit/mediaset/lab/player/kit/config/AdProviderConfig;",
+          "name": "enabled",
+          "returnType": "Ljava/lang/Boolean;",
+          "parameters": [],
+          "hasCustomMatcher": false,
+          "note": "Hook 1: AdProviderConfig.enabled() on 7.0.21. The master switch for the client IMA ad flow. Two readers on 7.0.21: • PlayerView's play path (static a(PlayerView, internal.d)): ads run only when the GoogleIMA config exists, enabled() is true and the kit's own skip-ads check (skipAdsVod/Restart/Live) is false. Otherwise it goes straight to the content, the same path a disabled config takes. • The IMA ad controller's constructor (player.kit.x): enabled() false leaves its \"ads on\" field false, so it never requests a tag. Returning FALSE takes the app's own \"ads disabled\" branch, so it is content-safe. GoogleIMA is the only subclass; the getter is defined once, on the base class.",
+          "usedBy": [
+            "Skip ads"
+          ]
+        },
+        {
+          "id": "ShowOpenAppAdFingerprint",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/mediasetspain/ads/Fingerprints.kt",
+          "line": 53,
+          "definingClass": "Lcom/mediaset/mediasetplay/ui/openapp/OpenAppAdCallHelper;",
+          "name": "showOpenAppAdCallFragment",
+          "returnType": "Ljava/lang/Object;",
+          "parameters": [
+            "Landroidx/fragment/app/FragmentActivity;",
+            "Lkotlin/coroutines/Continuation;"
+          ],
+          "hasCustomMatcher": false,
+          "note": "Hook 2: OpenAppAdCallHelper.showOpenAppAdCallFragment(FragmentActivity, Continuation) on 7.0.21. The suspend function that shows the app-open (welcome) ad. Its own \"nothing to show\" branch (open-app status flag false) just unlocks its mutex and returns Unit; returning Unit at the top is that same outcome, so launch continues normally.",
+          "usedBy": [
+            "Skip ads"
+          ]
+        },
+        {
+          "id": "ShowInterstitialAdFingerprint",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/mediasetspain/ads/Fingerprints.kt",
+          "line": 67,
+          "name": "showInterstitialAd",
+          "returnType": "V",
+          "parameters": [
+            "Lit/mediaset/rtiuikitcore/model/graphql/IPage;"
+          ],
+          "hasCustomMatcher": false,
+          "note": "Hook 3: showInterstitialAd(IPage) on the base page view model (cv/h on 7.0.21). Posts an \"interstitial\" event carrying the page's AdvContext to the app's event manager, which shows a Google Ad Manager interstitial. Pure fire-and-forget (no return value, nothing waits on it), so return-void is content-safe. The class is R8-renamed, so it's pinned by the kept method name plus the unobfuscated IPage parameter type.",
+          "usedBy": [
+            "Skip ads"
+          ]
+        }
+      ],
+      "patches": [
+        {
+          "id": "mediasetSpainSkipAdsPatch",
+          "kind": "bytecodePatch",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/mediasetspain/ads/SkipAdsPatch.kt",
+          "line": 11,
+          "name": "Skip ads",
+          "description": "Turns off the Google IMA ads Mediaset Infinity España plays before and during on-demand videos and before live channels, and skips the app-open ad and page interstitials. Live channels that use Google DAI (ads stitched into the stream on the server) are not affected.",
+          "uses": [
+            {
+              "fingerprint": "AdProviderEnabledFingerprint",
+              "call": "addInstructions"
+            },
+            {
+              "fingerprint": "ShowOpenAppAdFingerprint",
+              "call": "addInstructions"
+            },
+            {
+              "fingerprint": "ShowInterstitialAdFingerprint",
+              "call": "addInstructions",
+              "smali": "\n                invoke-static {}, $EXTENSION->skippedInterstitial()V\n                return-void\n            "
+            }
+          ]
+        }
+      ],
+      "runtime": {
+        "tags": [
+          "MediasetSpainAds"
+        ],
+        "messages": [
+          {
+            "level": "I",
+            "text": "IMA ad provider disabled (AdProviderConfig.enabled -> false)",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/mediasetspain/ads/MediasetSpainAds.java",
+            "line": 29
+          },
+          {
+            "level": "D",
+            "text": "IMA ad provider disabled",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/mediasetspain/ads/MediasetSpainAds.java",
+            "line": 31
+          },
+          {
+            "level": "I",
+            "text": "skipped the app-open ad",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/mediasetspain/ads/MediasetSpainAds.java",
+            "line": 38
+          },
+          {
+            "level": "I",
+            "text": "skipped an interstitial ad",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/mediasetspain/ads/MediasetSpainAds.java",
+            "line": 43
+          }
+        ]
+      },
+      "packages": [
+        "com.mitelelite"
+      ],
+      "targets": [
+        "7.0.21"
+      ],
+      "summary": {
+        "patches": 1,
+        "fingerprints": 3,
+        "unusedFingerprints": [],
+        "runtimeMessages": 4
+      }
+    },
     "mlbtv": {
       "app": "mlbtv",
       "sourceRoots": [
@@ -1995,17 +2116,17 @@
             {
               "fingerprint": "SsaiMediaSourceStartupFingerprint",
               "call": "addInstructions",
-              "smali": "\n                return-void\n            "
+              "smali": "\r\n                return-void\r\n            "
             },
             {
               "fingerprint": "DaiStreamManagerHandlerFingerprint",
               "call": "addInstructions",
-              "smali": "\n                return-void\n            "
+              "smali": "\r\n                return-void\r\n            "
             },
             {
               "fingerprint": "ExoMediaPlayerMetadataFingerprint",
               "call": "addInstructions",
-              "smali": "\n                return-void\n            "
+              "smali": "\r\n                return-void\r\n            "
             },
             {
               "fingerprint": "SsaiDisplayContainerFingerprint",
@@ -2015,7 +2136,7 @@
             {
               "fingerprint": "AdBreakStartedFingerprint",
               "call": "addInstructions",
-              "smali": ".trimIndent(),\n        )\n\n        AdBreakEndedFingerprint.method.addInstructions(\n            0,\n            "
+              "smali": ".trimIndent(),\r\n        )\r\n\r\n        AdBreakEndedFingerprint.method.addInstructions(\r\n            0,\r\n            "
             },
             {
               "fingerprint": "AdBreakEndedFingerprint",
@@ -2204,7 +2325,7 @@
             {
               "fingerprint": "NetflixApplicationOnCreateFingerprint",
               "call": "addInstructions",
-              "smali": "\n                const-string v0, "
+              "smali": "\r\n                const-string v0, "
             }
           ]
         }
@@ -2277,12 +2398,12 @@
             {
               "fingerprint": "ShouldPlayAdFingerprint",
               "call": "addInstructions",
-              "smali": "\n                const/4 v0, 0x0\n                return v0\n            "
+              "smali": "\r\n                const/4 v0, 0x0\r\n                return v0\r\n            "
             },
             {
               "fingerprint": "PauseAdOverlayFingerprint",
               "call": "addInstructions",
-              "smali": "\n                return-void\n            "
+              "smali": "\r\n                return-void\r\n            "
             },
             {
               "fingerprint": "AviaNetworkInterceptorFingerprint",
@@ -2454,22 +2575,22 @@
             {
               "fingerprint": "MediaTailorProxyHostFingerprint",
               "call": "addInstructions",
-              "smali": "\n                const-string v0, "
+              "smali": "\r\n                const-string v0, "
             },
             {
               "fingerprint": "MediaTailorAdServiceMethodFingerprint",
               "call": "addInstructions",
-              "smali": "\n                const/4 v0, 0x0\n                return-object v0\n            "
+              "smali": "\r\n                const/4 v0, 0x0\r\n                return-object v0\r\n            "
             },
             {
               "fingerprint": "SsaiConfigurationProviderFingerprint",
               "call": "addInstructions",
-              "smali": "\n                const/4 v0, 0x0\n                return-object v0\n            "
+              "smali": "\r\n                const/4 v0, 0x0\r\n                return-object v0\r\n            "
             },
             {
               "fingerprint": "HandleAdBreakStartedFingerprint",
               "call": "addInstructions",
-              "smali": "\n                return-void\n            "
+              "smali": "\r\n                return-void\r\n            "
             },
             {
               "fingerprint": "FreewheelModuleSkipFingerprint",
@@ -3198,6 +3319,97 @@
           ]
         },
         {
+          "id": "MainActivityOnStartFingerprint",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/primevideo/live/Fingerprints.kt",
+          "line": 17,
+          "definingClass": "Lcom/amazon/ignitionshared/MainActivity;",
+          "name": "onStart",
+          "returnType": "V",
+          "hasCustomMatcher": false,
+          "note": "Hook L1 — slate host. com.amazon.ignitionshared.MainActivity is the app's single activity (Ignite UI on a SurfaceView; the video SurfaceView uses setZOrderMediaOverlay, which stays behind the window, so a View added to android.R.id.content draws over the picture). It overrides onStart/onStop (no onResume/onPause), so the slate registers there.",
+          "usedBy": [
+            "Prime Video live commercial-break slate"
+          ]
+        },
+        {
+          "id": "MainActivityOnStopFingerprint",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/primevideo/live/Fingerprints.kt",
+          "line": 24,
+          "definingClass": "Lcom/amazon/ignitionshared/MainActivity;",
+          "name": "onStop",
+          "returnType": "V",
+          "hasCustomMatcher": false,
+          "usedBy": [
+            "Prime Video live commercial-break slate"
+          ]
+        },
+        {
+          "id": "EngineInitFingerprint",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/primevideo/live/Fingerprints.kt",
+          "line": 38,
+          "name": "init",
+          "returnType": "I",
+          "parameters": [
+            "J"
+          ],
+          "hasCustomMatcher": false,
+          "usedBy": [
+            "Prime Video live commercial-break slate"
+          ]
+        },
+        {
+          "id": "EngineSetPropertyFingerprint",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/primevideo/live/Fingerprints.kt",
+          "line": 48,
+          "name": "setProperty",
+          "returnType": "I",
+          "parameters": [
+            "Ljava/lang/String;",
+            "Ljava/lang/String;"
+          ],
+          "hasCustomMatcher": false,
+          "note": "setProperty(\"audioVolume\", \"<float>\") parses the value into the engine and posts setAudioVolumeOnPlayer -> ExoPlayer.setVolume. Rewriting the value here is the player's own mute, the way the ESPN slate mutes the DMP player.",
+          "usedBy": [
+            "Prime Video live commercial-break slate"
+          ]
+        },
+        {
+          "id": "EngineShutdownFingerprint",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/primevideo/live/Fingerprints.kt",
+          "line": 55,
+          "name": "shutdown",
+          "returnType": "I",
+          "hasCustomMatcher": false,
+          "usedBy": [
+            "Prime Video live commercial-break slate"
+          ]
+        },
+        {
+          "id": "EngineDestroyFingerprint",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/primevideo/live/Fingerprints.kt",
+          "line": 62,
+          "name": "destroy",
+          "returnType": "I",
+          "hasCustomMatcher": false,
+          "usedBy": [
+            "Prime Video live commercial-break slate"
+          ]
+        },
+        {
+          "id": "VideoProcessOutputBufferFingerprint",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/primevideo/live/Fingerprints.kt",
+          "line": 82,
+          "returnType": "Z",
+          "strings": [
+            "dropVideoBuffer"
+          ],
+          "hasCustomMatcher": true,
+          "note": "Hook L3 — frame cadence. media3 1.3.1 MediaCodecVideoRenderer .processOutputBuffer(long positionUs, long elapsedRealtimeUs, MediaCodecAdapter codec, ByteBuffer buffer, int bufferIndex, int bufferFlags, int sampleCount, long bufferPresentationTimeUs, boolean isDecodeOnlyBuffer, boolean isLastBuffer, Format format): boolean. On 6.24.15 it is Lj1/j;->h0(JJLc1/k;Ljava/nio/ByteBuffer;IIIJZZLq0/p;)Z. Every decoded video buffer passes through it (rendered, skipped or dropped), so the presentation time in p10/p11 gives the stream's true frame spacing even when the TV drops frames. The audio renderer's processOutputBuffer has the same shape but not the \"dropVideoBuffer\" trace string, which only this method contains (one match in the dex). PV's own renderer subclass (Lm5/s0;) does not override it. Live is non-tunneled on coffey (AudioTrack tunneling=false, C2VdecComponent no-tunnel), so this path is the one live frames take.",
+          "usedBy": [
+            "Prime Video live commercial-break slate"
+          ]
+        },
+        {
           "id": "ApplicationOnCreateFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/primevideo/nativehook/Fingerprints.kt",
           "line": 44,
@@ -3236,6 +3448,52 @@
             {
               "fingerprint": "BasicNetworkPerformRequestFingerprint",
               "call": "addInstructions"
+            }
+          ]
+        },
+        {
+          "id": "primeVideoLiveSlatePatch",
+          "kind": "bytecodePatch",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/primevideo/live/LiveSlatePatch.kt",
+          "line": 51,
+          "name": "Prime Video live commercial-break slate",
+          "description": "Covers LIVE sports commercial breaks (stitched into the stream, so they can't be removed) with a full-screen \\\"We'll Be Right Back\\\" slate and mutes the player until the game returns. Breaks are detected from the switch from 60 to 30 fps that the ads use. Press the D-pad on the slate to pick a style: the animated Prime Video stadium slate, the classic slate, live scores (fetched from ESPN's public scoreboard), or blank. VOD is not affected. Experimental; turn off at runtime with a `slate_off` marker file.",
+          "default": false,
+          "uses": [
+            {
+              "fingerprint": "MainActivityOnStartFingerprint",
+              "call": "addInstructions",
+              "smali": "invoke-static/range { p0 .. p0 }, $HELPER->registerActivity(Landroid/app/Activity;)V"
+            },
+            {
+              "fingerprint": "MainActivityOnStopFingerprint",
+              "call": "addInstructions",
+              "smali": "invoke-static/range { p0 .. p0 }, $HELPER->unregisterActivity(Landroid/app/Activity;)V"
+            },
+            {
+              "fingerprint": "EngineInitFingerprint",
+              "call": "addInstructions",
+              "smali": "invoke-static/range { p0 .. p0 }, $HELPER->onEngine(Ljava/lang/Object;)V"
+            },
+            {
+              "fingerprint": "EngineSetPropertyFingerprint",
+              "call": "addInstructions",
+              "smali": ",\r\n        )\r\n        EngineShutdownFingerprint.methodOrNull?.addInstructions(\r\n            0, "
+            },
+            {
+              "fingerprint": "EngineShutdownFingerprint",
+              "call": "addInstructions",
+              "smali": "invoke-static/range { p0 .. p0 }, $HELPER->onEngineGone(Ljava/lang/Object;)V"
+            },
+            {
+              "fingerprint": "EngineDestroyFingerprint",
+              "call": "addInstructions",
+              "smali": "invoke-static/range { p0 .. p0 }, $HELPER->onEngineGone(Ljava/lang/Object;)V"
+            },
+            {
+              "fingerprint": "VideoProcessOutputBufferFingerprint",
+              "call": "addInstructions",
+              "smali": "invoke-static/range { p10 .. p11 }, $HELPER->onFrame(J)V"
             }
           ]
         },
@@ -3304,6 +3562,7 @@
       "runtime": {
         "tags": [
           "SkipAdsPatch",
+          "MORPHE-PV-SLATE",
           "PVNativeHook"
         ],
         "messages": [
@@ -3342,6 +3601,168 @@
             "text": "enforceAdBlock: blocking ",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/ads/SkipAdsPatch.java",
             "line": 218
+          },
+          {
+            "level": "I",
+            "text": "registered … (onHold=… ms)",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
+            "line": 178
+          },
+          {
+            "level": "I",
+            "text": "preview: showing slate for … s",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
+            "line": 181
+          },
+          {
+            "level": "I",
+            "text": "engine captured (…@…)",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
+            "line": 205
+          },
+          {
+            "level": "W",
+            "text": "onFrame failed: …",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
+            "line": 241
+          },
+          {
+            "level": "I",
+            "text": "splice: stream clock jumped back … ms",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
+            "line": 264
+          },
+          {
+            "level": "I",
+            "text": "cadence armed: ${if (fam == 0) ",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
+            "line": 286
+          },
+          {
+            "level": "I",
+            "text": "PVLIVE break=on (slow … ms at ~… fps, base ~… fps${if (spliceHit) ",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
+            "line": 303
+          },
+          {
+            "level": "I",
+            "text": "PVLIVE break=off (fast … ms)",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
+            "line": 307
+          },
+          {
+            "level": "I",
+            "text": "cadence: fast=… slow=… other=… spacing[…] armed=… inBreak=…",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
+            "line": 315
+          },
+          {
+            "level": "W",
+            "text": "no activity; slate skipped",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
+            "line": 350
+          },
+          {
+            "level": "I",
+            "text": "slate_off present; break left alone",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
+            "line": 353
+          },
+          {
+            "level": "I",
+            "text": "slate shown mode=… reason=…",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
+            "line": 362
+          },
+          {
+            "level": "I",
+            "text": "slate hidden (…) after … s",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
+            "line": 373
+          },
+          {
+            "level": "W",
+            "text": "stadium: no page (asset or …/index.html); classic card",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
+            "line": 431
+          },
+          {
+            "level": "W",
+            "text": "stadium: WebView unavailable (…); classic card",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
+            "line": 450
+          },
+          {
+            "level": "I",
+            "text": "stadium page loading …",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
+            "line": 455
+          },
+          {
+            "level": "W",
+            "text": "smile cache write failed: …",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
+            "line": 487
+          },
+          {
+            "level": "W",
+            "text": "setMuted(…) failed: …",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
+            "line": 503
+          },
+          {
+            "level": "I",
+            "text": "slate swapped -> …",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
+            "line": 604
+          },
+          {
+            "level": "I",
+            "text": "app smile: splash_HD.png not found in ignite-assets.tar",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
+            "line": 735
+          },
+          {
+            "level": "I",
+            "text": "app smile loaded from splash (…x…)",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
+            "line": 759
+          },
+          {
+            "level": "W",
+            "text": "app smile failed: …",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
+            "line": 762
+          },
+          {
+            "level": "I",
+            "text": "scores mode leagues=…",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
+            "line": 1090
+          },
+          {
+            "level": "W",
+            "text": "scores: HTTP … for …",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
+            "line": 1212
+          },
+          {
+            "level": "W",
+            "text": "scores: fetch failed for …: …",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
+            "line": 1215
+          },
+          {
+            "level": "I",
+            "text": "slate mode persisted -> …",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
+            "line": 1244
+          },
+          {
+            "level": "W",
+            "text": "persistMode failed: …",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
+            "line": 1246
           },
           {
             "level": "I",
@@ -3721,10 +4142,10 @@
         "6.24.15+v16.0.1.422-allAbis"
       ],
       "summary": {
-        "patches": 7,
-        "fingerprints": 5,
+        "patches": 8,
+        "fingerprints": 12,
         "unusedFingerprints": [],
-        "runtimeMessages": 67
+        "runtimeMessages": 94
       }
     },
     "raiplay": {
@@ -3793,7 +4214,7 @@
             {
               "fingerprint": "ParseAdContextFingerprint",
               "call": "addInstructions",
-              "smali": "\n                const/4 v0, 0x0\n                return-object v0\n            "
+              "smali": "\r\n                const/4 v0, 0x0\r\n                return-object v0\r\n            "
             }
           ]
         },
@@ -3823,7 +4244,7 @@
             {
               "fingerprint": "NativePlaybackRequestInitFingerprint",
               "call": "addInstructions",
-              "smali": "\n                const-string v0, "
+              "smali": "\r\n                const-string v0, "
             }
           ]
         }
@@ -3919,7 +4340,7 @@
             {
               "fingerprint": "CuePointsToTimesFingerprint",
               "call": "addInstructions",
-              "smali": "\n                const/4 v0, 0x0\n                new-array v0, v0, [J\n                return-object v0\n            "
+              "smali": "\r\n                const/4 v0, 0x0\r\n                new-array v0, v0, [J\r\n                return-object v0\r\n            "
             }
           ]
         }
@@ -4232,12 +4653,12 @@
             {
               "fingerprint": "FoxImaVodStreamRequestFingerprint",
               "call": "addInstructions",
-              "smali": "\n                const-string v0, "
+              "smali": "\r\n                const-string v0, "
             },
             {
               "fingerprint": "FoxImaLiveStreamRequestFingerprint",
               "call": "addInstructions",
-              "smali": "\n                const-string v0, "
+              "smali": "\r\n                const-string v0, "
             },
             {
               "fingerprint": "TubiWebClientInterceptFingerprint",
@@ -4246,12 +4667,12 @@
             {
               "fingerprint": "TubiWebClientPageFinishedFingerprint",
               "call": "addInstructions",
-              "smali": "\n                const-string v0, "
+              "smali": "\r\n                const-string v0, "
             },
             {
               "fingerprint": "QfcSuspendGetAdBreaksFingerprint",
               "call": "addInstructions",
-              "smali": "\n                new-instance v0, Ljava/io/IOException;\n                const-string v1, "
+              "smali": "\r\n                new-instance v0, Ljava/io/IOException;\r\n                const-string v1, "
             },
             {
               "fingerprint": "TubiPauseAdsManagerShowImageFingerprint",
@@ -4603,7 +5024,7 @@
             {
               "fingerprint": "InnovidStartAdFingerprint",
               "call": "addInstructions",
-              "smali": "\n                return-void\n            "
+              "smali": "\r\n                return-void\r\n            "
             }
           ]
         },
@@ -4868,7 +5289,7 @@
             {
               "fingerprint": "automotiveCheckFingerprint",
               "call": "addInstructions",
-              "smali": "\n                const/4 v0, 0x1\n                return v0\n            "
+              "smali": "\r\n                const/4 v0, 0x1\r\n                return v0\r\n            "
             }
           ]
         },
