@@ -1,3 +1,10 @@
+# [1.66.0](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.65.0...v1.66.0) (2026-12-13)
+
+
+### Features
+
+* **primevideo:** animated stadium page as the default live slate ([#391](https://github.com/ajstrick81/morphe-androidtv-patches/issues/391)) ([4baa2bf](https://github.com/ajstrick81/morphe-androidtv-patches/commit/4baa2bfe82d8919b19bd210e3c3b72fdaa4bbd76))
+
 # [1.65.0](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.64.0...v1.65.0) (2026-12-12)
 
 
