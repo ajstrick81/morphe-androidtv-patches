@@ -227,6 +227,21 @@
         "Device signature not captured (field test in Italy had no logcat)."
       ]
     },
+    "mediasetspain": {
+      "engine": "ima-dai",
+      "runtime": "Native leanback app (`es.mediaset.apptv`, mostly unobfuscated) on Mediaset's player SDK `com.mediaset.player_sdk_android` (ExoPlayer 2) and ad module `com.mediaset.videoads`. One build for Android TV and Fire TV (LEANBACK_LAUNCHER + Amazon permission). Not related to the phone app `com.mitelelite`.",
+      "delivery": "Client-side IMA VMAP: one AdsLoader.requestAds in BasePlayerFragment.onPlayerServiceBound, only when showPrerolls is true; VOD mid-rolls (PlayerVodFragment.playMidroll) start the same AdsManager. Live DAI channels go through PlayerLiveFragment.playDaiContent (server-stitched). Launch ad: AdActivity → VideoAdsComponent (IMA). Pause ad TVAdPauseView and in-content banner AdInContentView are image ads.",
+      "seam": "`BasePlayerFragment.preparePlayback(String, boolean)` (the only writer of adTag/showPrerolls), `AdActivity.initAds(String)`, `TVAdPauseView.showAdOnPause(AdDataResponse)`, `AdInContentView.showAdInContent(AdDataResponse)`.",
+      "action": "showPrerolls forced false, so onPlayerServiceBound takes its own no-ads branch (hideAdPlayer, onPlayerDidSetup after 2 s) and no IMA request is made; initAds calls the activity's own goToMainActivity (the onAdsError path); the two overlay methods return before showing anything.",
+      "patch_evidence": "logcat tag MediasetSpainAds: `pre-roll/mid-roll ads off (showPrerolls true -> false)`, `skipped the launch ad`, `skipped a pause ad`, `skipped an in-content banner ad`.",
+      "device_signature": null,
+      "drift": "All hooks pin unobfuscated SDK/app names. Static-only on 2.15.1 (#390): hooks verified in the decompiled smali, never run on a device. The earlier com.mitelelite phone patch (#393) was removed: wrong app, and its AdProviderConfig.enabled() cut looped live channels on a phone. Next lead for live: playDaiContent / isDai.",
+      "gaps": [
+        "Never installed or played on a device (Spain-only); Fire TV and Google TV both unverified.",
+        "Live DAI channels untouched.",
+        "Pause/banner ad image requests are still made; only the display is skipped."
+      ]
+    },
     "discoveryplus": {
       "engine": "ssai-manifest",
       "runtime": "WBD Bolt/Beam player shared with HBO Max (`com.discovery.player.*`, `com.wbd.beam.player.*`, `com.wbd.adtech.bolt.*`); UI is You.i Engine (`CYI*` native logs).",

@@ -14,11 +14,8 @@
 > that the DAI stream setup goes through, so a live stream URL is never produced. Restart
 > takes the non-DAI path, which is why it worked.
 >
-> **Next step: the TV app.** `tv.accedo.mitele_xdk` (Play listing updated 2026-07-16) needs its
-> own recon. Accedo XDK apps are usually a thin Android shell around a hosted JS/HTML app,
-> which would make the Italian Mediaset patch (`patches/.../mediaset/`, WebView
-> `shouldInterceptRequest` ad-host blocking) the closest sibling. Not verified: the APK
-> hasn't been pulled yet.
+> **The TV app is now the target.** See [TV_APP.md](TV_APP.md) for the 2.15.1 recon and the
+> patch in `patches/.../mediasetspain/`.
 
 Issue [#390](https://github.com/ajstrick81/morphe-androidtv-patches/issues/390), 2026-12-12. Static analysis only. The app streams only in Spain and wasn't installed on a device.
 
