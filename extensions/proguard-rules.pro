@@ -257,3 +257,13 @@
 -keep class ajstrick81.morphe.extension.mediaset.ads.MediasetAdBlocker {
     public static android.webkit.WebResourceResponse intercept(android.webkit.WebResourceRequest);
 }
+
+# Mediaset Infinity España — "Skip ads". MediasetSpainAds is called only from smali
+# injected into AdProviderConfig.enabled, OpenAppAdCallHelper.showOpenAppAdCallFragment
+# and the page view model's showInterstitialAd (see mediasetspain/ads/SkipAdsPatch.kt),
+# so R8 would strip it.
+-keep class ajstrick81.morphe.extension.mediasetspain.ads.MediasetSpainAds {
+    public static java.lang.Boolean adProviderEnabled();
+    public static void skippedOpenAppAd();
+    public static void skippedInterstitial();
+}

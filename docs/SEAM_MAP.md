@@ -13,7 +13,7 @@ How each app delivers ads, where our patches cut in, and what proves it worked. 
 
 | Engine | Apps | How ads arrive | Seams that port within the family |
 |---|---|---|---|
-| **Google IMA / DAI client SDK** | paramount, mlbtv, tubi, foxone, rte, vix | The app's player asks Google's IMA SDK (client-side) or DAI (server-stitched pods) for ad breaks. The ad schedule surfaces in Java/Kotlin as cue points, ad-break lists or an AdsManager. | Empty the cue-point / ad-break accessor; neuter AdsManager.start; null the SSAI AdsLoader getter; redirect live pods to a slate. Seams found in one IMA app usually port to the next (Fox One = Tubi-class). |
+| **Google IMA / DAI client SDK** | paramount, mlbtv, tubi, foxone, rte, vix, mediasetspain | The app's player asks Google's IMA SDK (client-side) or DAI (server-stitched pods) for ad breaks. The ad schedule surfaces in Java/Kotlin as cue points, ad-break lists or an AdsManager. | Empty the cue-point / ad-break accessor; neuter AdsManager.start; null the SSAI AdsLoader getter; redirect live pods to a slate. Seams found in one IMA app usually port to the next (Fox One = Tubi-class). |
 | **Server-side stitching (SSAI) via manifest** | hbomax, pluto, espn, peacock, discoveryplus | The CDN stitches ads into the stream itself. The only client-visible trace is the manifest (ad periods, DateRanges, ID3/beacon tags) and the host names that serve it. | Force a clean manifest (origin block, CDN fallback, ad-free URL swap); strip ad periods; or, for live passthrough SSAI, detect the break and MASK it (slate + mute). |
 | **Proprietary native / JS ad engine** | primevideo, netflix, disney, twitchatv, mediaset, joyn | The ad decision lives in the app's own runtime — a native library, a JS VM inside a .so, or a WebView — not in a standard SDK. | Find where the ad schedule crosses into the player (a response buffer, a JS function, an insertion-point accessor) and empty it there; native seams need re-pointing per version. |
 
@@ -31,12 +31,13 @@ How each app delivers ads, where our patches cut in, and what proves it worked. 
 | [hbomax](#hbomax) | Server-side stitching (SSAI) via manifest | 7.14.0.69, 7.9.0.61, 7.7.0.78, 7.5.0.73, 7.2.0.41 | 5 | 13 | yes (23 lines) | **no** |
 | [joyn](#joyn) | Proprietary native / JS ad engine | 6.5.2-ATV-605282491 | 1 | 1 | **no** | **no** |
 | [mediaset](#mediaset) | Proprietary native / JS ad engine | 8.1.20, 8.1.13 | 1 | 1 | yes (2 lines) | **no** |
+| [mediasetspain](#mediasetspain) | Google IMA / DAI client SDK | 7.0.21 | 1 | 3 | yes (4 lines) | **no** |
 | [mlbtv](#mlbtv) | Google IMA / DAI client SDK | 26.8.1.1 | 1 | 9 | yes (7 lines) | **no** |
 | [netflix](#netflix) | Proprietary native / JS ad engine | 13.0.1 build 25028, 13.2.1 build 27207, 13.2.2 build 27250 | 7 | 2 | **no** | **no** |
 | [paramount](#paramount) | Google IMA / DAI client SDK | 17.3.0, 16.19.0, 16.17.0, 16.12.0, 16.8.0 | 1 | 3 | **no** | **no** |
 | [peacock](#peacock) | Server-side stitching (SSAI) via manifest | 7.8.100, 7.10.102 | 3 | 10 | yes (6 lines) | **no** |
 | [pluto](#pluto) | Server-side stitching (SSAI) via manifest | 5.66.0-leanback, 17.3.0 | 6 | 11 | yes (31 lines) | yes |
-| [primevideo](#primevideo) | Proprietary native / JS ad engine | 6.23.23+v15.5.0.70-armv7a, 6.24.7+v16.0.0.332-allAbis, 6.24.13+v16.0.1.93-allAbis, 6.24.15+v16.0.1.422-allAbis | 7 | 5 | yes (67 lines) | yes |
+| [primevideo](#primevideo) | Proprietary native / JS ad engine | 6.23.23+v15.5.0.70-armv7a, 6.24.7+v16.0.0.332-allAbis, 6.24.13+v16.0.1.93-allAbis, 6.24.15+v16.0.1.422-allAbis | 8 | 12 | yes (94 lines) | yes |
 | [raiplay](#raiplay) | ? | 5.0.1, 5.0.0 | 3 | 3 | **no** | **no** |
 | [rte](#rte) | Google IMA / DAI client SDK | 3.160.3 | 1 | 3 | **no** | **no** |
 | [tubi](#tubi) | Google IMA / DAI client SDK | 10.40.5000 | 2 | 13 | yes (2 lines) | **no** |
@@ -123,7 +124,7 @@ Runtime evidence (tags `DplayStreamSelector`; first 12 of 3):
 
 | Patch | Fingerprint | Class / method | Returns | Strings | Action |
 |---|---|---|---|---|---|
-| Disney+ Android TV | `PauseAdStartedFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions `                     return-void                 ` |
+| Disney+ Android TV | `PauseAdStartedFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions `                     return-void                 ` |
 | Disney+ Android TV | `InsertionGetPointsFingerprint` | `(custom matcher)`.— | `Ljava/util/List` |  | passed to helper/list |
 | Disney+ Android TV | `InsertionGetRangesFingerprint` | `(custom matcher)`.— | `Ljava/util/List` |  | passed to helper/list |
 | Disney+ Android TV | `DmpInsertionGetPointsFingerprint` | `(custom matcher)`.— | `Ljava/util/List` |  | passed to helper/list |
@@ -198,9 +199,9 @@ Runtime evidence (tags `MORPHE-ESPN-SLATE`; first 12 of 50):
 | Patch | Fingerprint | Class / method | Returns | Strings | Action |
 |---|---|---|---|---|---|
 | Unlock UHD (4K) | `DoesDisplaySupportFingerprint` | `(custom matcher)`.— | `Z` |  |  `/RenderTargetConfig;` |
-| Unlock UHD (4K) | `DeviceNeedsNoPostProcessFingerprint` | `(custom matcher)`.— | `Z` |  | addInstructions `                 const/4 v0, 0x0                 return v0             ` |
+| Unlock UHD (4K) | `DeviceNeedsNoPostProcessFingerprint` | `(custom matcher)`.— | `Z` |  | addInstructions `                 const/4 v0, 0x0                 return v0             ` |
 | Unlock UHD (4K) | `GetDefaultDisplaySizeFingerprint` | `(custom matcher)`.— | `Landroid/graphics/Point;` |  | addInstructions |
-| Unlock UHD (4K) | `IsVideoQualityEnabledFingerprint` | `(custom matcher)`.— | `Z` |  | addInstructions `                 const/4 v0, 0x1                 return v0             ` |
+| Unlock UHD (4K) | `IsVideoQualityEnabledFingerprint` | `(custom matcher)`.— | `Z` |  | addInstructions `                 const/4 v0, 0x1                 return v0             ` |
 
 </details>
 
@@ -227,8 +228,8 @@ Runtime evidence (tags `MORPHE-ESPN-SLATE`; first 12 of 50):
 | Skip ads | `FoxImaAdEventListenerFingerprint` | `listeners/FoxImaAdListeners`.`adEventListener_delegate$lambda$0$0` | — |  | addInstructions `return-void` |
 | Skip ads | `FoxImaAdsLoadedListenerFingerprint` | `listeners/FoxImaAdListeners`.`adsLoadedListener_delegate$lambda$0$0` | — |  | addInstructions `return-void` |
 | Skip ads | `FoxPlayerClearVodAdsFingerprint` | `player/FoxPlayer`.`clearVodAds` | — |  | addInstructions `return-void` |
-| Skip ads | `FoxImaVodStreamRequestFingerprint` | `loaders/FoxImaStreamIdLoader`.`requestVODDAIUrl` | `V` |  | addInstructions `                 const-string v0, ` |
-| Skip ads | `FoxImaLiveStreamRequestFingerprint` | `loaders/FoxImaStreamIdLoader`.`requestImaStreamId` | `V` |  | addInstructions `                 const-string v0, ` |
+| Skip ads | `FoxImaVodStreamRequestFingerprint` | `loaders/FoxImaStreamIdLoader`.`requestVODDAIUrl` | `V` |  | addInstructions `                 const-string v0, ` |
+| Skip ads | `FoxImaLiveStreamRequestFingerprint` | `loaders/FoxImaStreamIdLoader`.`requestImaStreamId` | `V` |  | addInstructions `                 const-string v0, ` |
 | Skip ads | `YospaceDispatchAdEventFingerprint` | `listener/YospaceAnalyticEventObserver`.`dispatchAdEvent` | `V` |  | addInstructions `return-void` |
 | Skip ads | `YospaceDispatchSlateEventFingerprint` | `listener/YospaceAnalyticEventObserver`.`dispatchSlateEvent` | `V` |  | addInstructions `return-void` |
 | Skip ads | `YospaceSeekPolicyFingerprint` | `handler/YospaceSeekablePlaybackPolicyHandler`.`setHandleFastForwardSeek` | — |  | addInstructions `return-void` |
@@ -256,7 +257,7 @@ Runtime evidence (tags `MORPHE-ESPN-SLATE`; first 12 of 50):
 | Skip ads | `PlayAdFingerprint` | `(custom matcher)`.— | `V` |  | addInstructionsWithLabels |
 | Skip ads | `ShowBannerVastAdShowBannerAdFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions `return-void` |
 | Skip ads | `PlaybarShowPauseBugAdFingerprint` | `(custom matcher)`.— | `V` |  | apply `pauseBanneradbannerVastDto` |
-| Disable update prompt | `CheckCurrentAppVersionFingerprint` | `(custom matcher)`.— | `V` |  | apply `Lcom/future/util/Utilities;->updateAlert(` |
+| Disable update prompt | `CheckCurrentAppVersionFingerprint` | `(custom matcher)`.— | `V` |  | apply |
 | Disable update prompt | `SplashUpdateStateMethodFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions `const/4 p1, 0x0` |
 
 </details>
@@ -286,7 +287,7 @@ Runtime evidence (tags `MORPHE-ESPN-SLATE`; first 12 of 50):
 | HBO Max - Disable Ads | `SsaiInfoTimelineBuilderBuildAdBreaksFingerprint` | `(custom matcher)`.— | — |  | addInstructions `return-void` |
 | HBO Max - Disable Ads | `SsaiInfoTimelineBuilderAccessorFingerprint` | `(custom matcher)`.— | — |  | addInstructions `return-void` |
 | HBO Max - Disable Ads | `GenerateLiveTimelineEntriesForAdBreakFingerprint` | `(custom matcher)`.— | — |  | addInstructions |
-| HBO Max - Disable Ads | `NowtilusEnabledFingerprint` | `(custom matcher)`.— | — |  | addInstructions `                 const/4 v0, 0x0                 return v0             ` |
+| HBO Max - Disable Ads | `NowtilusEnabledFingerprint` | `(custom matcher)`.— | — |  | addInstructions `                 const/4 v0, 0x0                 return v0             ` |
 | HBO Max - Block SSAI Ad Origins _(opt-in)_ | `DefaultHttpDataSourceOpenFingerprint` | `(custom matcher)`.— | `J` |  | addInstructions |
 | HBO Max - Playback Speed _(opt-in)_ | `BeamApplicationOnCreateFingerprint` | `beam/BeamApplication`.`onCreate` | `V` |  | addInstructions `Could not find com.wbd.beam.BeamApplication.onCreate(). This patch ` |
 | HBO Max - Playback Speed _(opt-in)_ | `ExoPlayerConstructorFingerprint` | `(custom matcher)`.`<init>` | `V` |  | instructions `No androidx.media3 ExoPlayer implementation found — HBO has ` |
@@ -367,6 +368,39 @@ Runtime evidence (tags `MediasetAds`; first 12 of 2):
 
 </details>
 
+## mediasetspain
+
+**Package** `com.mitelelite` · **Targets** `7.0.21` · **Engine** Google IMA / DAI client SDK
+
+| Layer | |
+|---|---|
+| Runtime | Native Kotlin app (R8-obfuscated) on Mediaset's RTI Lab player kit (`it.mediaset.lab.player.kit`) over media3. Ads from the Google IMA SDK; Google Ad Manager for interstitials. One universal APK; 7.0.21 is the newest build with leanback (minSdk 24). |
+| Delivery | Client-side IMA VAST for VOD, restart and live pre-roll, gated by the remote player config's GoogleIMA `AdProviderConfig`. Live channels with a DAI asset key use IMA DAI (server-stitched). App-open IMA ad via OpenAppAdCallHelper; page interstitials via the base view model's showInterstitialAd. |
+| Code seam | `AdProviderConfig.enabled()` (read by PlayerView's play path and the IMA ad controller `player.kit.x`), `OpenAppAdCallHelper.showOpenAppAdCallFragment`, `showInterstitialAd(IPage)` on the base page view model (cv/h on 7.0.21). |
+| Patch action | enabled() returns FALSE, so the kit takes its own ads-disabled branch straight to content; the open-app ad returns Unit (the helper's own nothing-to-show path); showInterstitialAd returns before posting the ad event. |
+| Patch evidence | logcat tag MediasetSpainAds: `IMA ad provider disabled (AdProviderConfig.enabled -> false)`, `skipped the app-open ad`, `skipped an interstitial ad`. |
+| Device signature | _unknown_ |
+| Drift history | Config classes and the open-app helper keep real names; showInterstitialAd is pinned by name + IPage param (class R8-renamed). Static-only on 7.0.21 (#390): hooks verified in the patched smali, never run on a device. Next lead for live: `daiEnabled()` false sends live through the kit's non-DAI path (PlayerView.t(w0, null)), but that is the broadcast feed with its own ad breaks. |
+
+**Gaps:** Never installed or played on a device (Spain-only); armeabi-v7a and arm64 both unverified. · Live DAI channels untouched. · 7.2.x not targeted: needs Android 12L and declares no TV support.
+
+<details><summary>Patches and fingerprints (generated)</summary>
+
+| Patch | Fingerprint | Class / method | Returns | Strings | Action |
+|---|---|---|---|---|---|
+| Skip ads | `AdProviderEnabledFingerprint` | `config/AdProviderConfig`.`enabled` | `Ljava/lang/Boolean;` |  | addInstructions |
+| Skip ads | `ShowOpenAppAdFingerprint` | `openapp/OpenAppAdCallHelper`.`showOpenAppAdCallFragment` | `Ljava/lang/Object;` |  | addInstructions |
+| Skip ads | `ShowInterstitialAdFingerprint` | `(custom matcher)`.`showInterstitialAd` | `V` |  | addInstructions `                 invoke-static {}, $EXTENSION->skippedInterstitial()V                 return-void             ` |
+
+Runtime evidence (tags `MediasetSpainAds`; first 12 of 4):
+
+- I `IMA ad provider disabled (AdProviderConfig.enabled -> false)` — MediasetSpainAds.java:29
+- D `IMA ad provider disabled` — MediasetSpainAds.java:31
+- I `skipped the app-open ad` — MediasetSpainAds.java:38
+- I `skipped an interstitial ad` — MediasetSpainAds.java:43
+
+</details>
+
 ## mlbtv
 
 **Package** `com.bamnetworks.mobile.android.gameday.atbat` · **Targets** `26.8.1.1` · **Engine** Google IMA / DAI client SDK
@@ -389,11 +423,11 @@ Runtime evidence (tags `MediasetAds`; first 12 of 2):
 |---|---|---|---|---|---|
 | MLB At Bat Android TV | `VodStreamRequest3ArgFingerprint` | `(custom matcher)`.— | `Lcom/google/ads/interactivemedia/v3/api/StreamRequest;` |  | addInstructions |
 | MLB At Bat Android TV | `VodStreamRequest4ArgFingerprint` | `(custom matcher)`.— | `Lcom/google/ads/interactivemedia/v3/api/StreamRequest;` |  | addInstructions |
-| MLB At Bat Android TV | `SsaiMediaSourceStartupFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions `                 return-void             ` |
-| MLB At Bat Android TV | `DaiStreamManagerHandlerFingerprint` | `(custom matcher)`.— | `V` | `IMA DAI Stream Event: ` `GSTREAM:DAI` | addInstructions `                 return-void             ` |
-| MLB At Bat Android TV | `ExoMediaPlayerMetadataFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions `                 return-void             ` |
+| MLB At Bat Android TV | `SsaiMediaSourceStartupFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions `                 return-void             ` |
+| MLB At Bat Android TV | `DaiStreamManagerHandlerFingerprint` | `(custom matcher)`.— | `V` | `IMA DAI Stream Event: ` `GSTREAM:DAI` | addInstructions `                 return-void             ` |
+| MLB At Bat Android TV | `ExoMediaPlayerMetadataFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions `                 return-void             ` |
 | MLB At Bat Android TV | `SsaiDisplayContainerFingerprint` | `(custom matcher)`.— | — |  | apply `getAdViewGroup` |
-| MLB At Bat Android TV | `AdBreakStartedFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions `.trimIndent(),         )          AdBreakEndedFingerprint.method.addInstructions(             0,             ` |
+| MLB At Bat Android TV | `AdBreakStartedFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions `.trimIndent(),         )          AdBreakEndedFingerprint.method.addInstructions(             0,             ` |
 | MLB At Bat Android TV | `AdBreakEndedFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions |
 | MLB At Bat Android TV | `OkHttpDataSourceOpenFingerprint` | `(custom matcher)`.— | `J` |  | apply `Ljava/io/InputStream;` |
 
@@ -435,7 +469,7 @@ Runtime evidence (tags `MORPHE-MLB-ADBREAK`, `MORPHE-MLB-MANIFEST`; first 12 of 
 | Disable Netflix CertCheck | `DexGuardCertCheckFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions `return-void` |
 | Remove Netflix ads (bundle engine) | — | — | — |  |  |
 | Remove Netflix ads (legacy engine) _(opt-in)_ | — | — | — |  |  |
-| Remove Netflix ads (loader) | `NetflixApplicationOnCreateFingerprint` | `ninja/NetflixApplication`.`onCreate` | `V` |  | addInstructions `                 const-string v0, ` |
+| Remove Netflix ads (loader) | `NetflixApplicationOnCreateFingerprint` | `ninja/NetflixApplication`.`onCreate` | `V` |  | addInstructions `                 const-string v0, ` |
 
 </details>
 
@@ -459,8 +493,8 @@ Runtime evidence (tags `MORPHE-MLB-ADBREAK`, `MORPHE-MLB-MANIFEST`; first 12 of 
 
 | Patch | Fingerprint | Class / method | Returns | Strings | Action |
 |---|---|---|---|---|---|
-| Paramount+ Android TV | `ShouldPlayAdFingerprint` | `(custom matcher)`.— | `Z` |  | addInstructions `                 const/4 v0, 0x0                 return v0             ` |
-| Paramount+ Android TV | `PauseAdOverlayFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions `                 return-void             ` |
+| Paramount+ Android TV | `ShouldPlayAdFingerprint` | `(custom matcher)`.— | `Z` |  | addInstructions `                 const/4 v0, 0x0                 return v0             ` |
+| Paramount+ Android TV | `PauseAdOverlayFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions `                 return-void             ` |
 | Paramount+ Android TV | `AviaNetworkInterceptorFingerprint` | `(custom matcher)`.— | `Lokhttp3/Response;` |  | addInstructions |
 
 </details>
@@ -485,10 +519,10 @@ Runtime evidence (tags `MORPHE-MLB-ADBREAK`, `MORPHE-MLB-MANIFEST`; first 12 of 
 
 | Patch | Fingerprint | Class / method | Returns | Strings | Action |
 |---|---|---|---|---|---|
-| Skip ads | `MediaTailorProxyHostFingerprint` | `(custom matcher)`.— | `Ljava/lang/String;` |  | addInstructions `                 const-string v0, ` |
-| Skip ads | `MediaTailorAdServiceMethodFingerprint` | `(custom matcher)`.— | `Ljava/lang/Object;` |  | addInstructions `                 const/4 v0, 0x0                 return-object v0             ` |
-| Skip ads | `SsaiConfigurationProviderFingerprint` | `(custom matcher)`.— | `Lcom/sky/core/player/sdk/addon/SSAIConfigurationProvider;` |  | addInstructions `                 const/4 v0, 0x0                 return-object v0             ` |
-| Skip ads | `HandleAdBreakStartedFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions `                 return-void             ` |
+| Skip ads | `MediaTailorProxyHostFingerprint` | `(custom matcher)`.— | `Ljava/lang/String;` |  | addInstructions `                 const-string v0, ` |
+| Skip ads | `MediaTailorAdServiceMethodFingerprint` | `(custom matcher)`.— | `Ljava/lang/Object;` |  | addInstructions `                 const/4 v0, 0x0                 return-object v0             ` |
+| Skip ads | `SsaiConfigurationProviderFingerprint` | `(custom matcher)`.— | `Lcom/sky/core/player/sdk/addon/SSAIConfigurationProvider;` |  | addInstructions `                 const/4 v0, 0x0                 return-object v0             ` |
+| Skip ads | `HandleAdBreakStartedFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions `                 return-void             ` |
 | Skip ads | `FreewheelModuleSkipFingerprint` | `(custom matcher)`.— | — |  | apply |
 | Skip ads | `GetOkHttpClientFingerprint` | `(custom matcher)`.— | `Lokhttp3/OkHttpClient;` |  | passed to helper/list |
 | Skip ads | `XtvClientWrapFingerprint` | `(custom matcher)`.— | — |  | passed to helper/list |
@@ -579,7 +613,7 @@ Runtime evidence (tags `MORPHE-DASH-MF`, `MORPHE-PLUTO-SLATE`, `MORPHE-PLUTO-MPD
 | Device signature | When an ad DOES play (6.24.7 capture): decoder reconfigure (`Discard frames from previous generation`, `VideoResolutionChange`) + crop switch (title-specific, e.g. letterbox 960 → ad 1080) + ~27 `I/f Successfully uploaded metrics` in ~2 s from the app process. With the patch working: none of these at the marker, 0 metrics uploads. |
 | Drift history | v16 loader never fired because onCreate became `public final` vs an exact accessFlags match; the recorded fix (drop accessFlags) sat unapplied for weeks while docs blamed the v16 native move instead, so APPLY recorded drift fixes, don't just record them. Applied 2026-11-07; 6.24.7 device-confirmed and promoted to stable 2026-11-23; 6.24.13 still experimental, device verification pending. High-ad-region mid-roll truncation (#120) fixed in v1.37.4. #352 (Italy, Fire TV 4K Max, 6.24.7, 2026-12-01): a truncated mid-roll whose FIRST ad was the cut-off tail left one media-less ad (counters rego_trunc=1 rego_trunc_salv=1 rego_split=0) and the player failed PlaybackWaitingTimeout / InsufficientInMemoryBuffer after ~45 s; the #260 split refused for lack of a blanked gap, so split_off_first_tail now borrows the room from the tail's own blanked media.urls (`PVKILL path=tv-split-first`), device confirmation pending. 2026-12-11: 6.24.15+v16.0.1.422 added experimental (loader anchor OK, import slots intact, libignite 18.10 MB v7a). The v16 chapteringAdBreak mid-roll kill had been pinned to 6.24.7 v7a's address (0xdc00c0), so 6.24.13/6.24.15 skipped it with a prologue mismatch and arm64 never had it; it now locates the parser by shape on both ABIs (6.24.15: v7a 0xf2dc3c, arm64 0x134e4e8), device test pending. |
 
-**Gaps:** Timeline-action native symbols unresolved (Native_StartTimelineAction not in NativeSymbol table). · Live events (#381): chapteringAdBreak is an option of SYE_Player_PlayFromUtcTime(WithOptions), Amazon's live (Sye) player API; whether live-event breaks honour it or are stitched into the feed is unverified.
+**Gaps:** Timeline-action native symbols unresolved (Native_StartTimelineAction not in NativeSymbol table). · Live events (#381), answered 2026-12-11 (NBA, coffey, 6.24.15): breaks are stitched into the Sye feed (one UDP flow), so the chapteringAdBreak kill doesn't reach them (kill active, every break played). Device signature: decoder frame duration 16.7 -> 33.3 ms (60 -> 30 fps) at each ad start and back at the end, 7/7 breaks. Mask, not removal: opt-in experimental "Prime Video live commercial-break slate" reads frame cadence in media3 MediaCodecVideoRenderer.processOutputBuffer and mutes via MediaPipelineBackendEngine.setProperty("audioVolume"). Patch evidence: MORPHE-PV-SLATE `cadence armed`, `PVLIVE break=on` / `break=off`, `slate shown mode=...`. Not yet run during a live game.
 
 <details><summary>Patches and fingerprints (generated)</summary>
 
@@ -589,6 +623,13 @@ Runtime evidence (tags `MORPHE-DASH-MF`, `MORPHE-PLUTO-SLATE`, `MORPHE-PLUTO-MPD
 | Skip ads | `SetAdPlaybackStatesExo2Fingerprint` | `ads/ServerSideAdInsertionMediaSource`.`setAdPlaybackStates` | `V` |  | addInstructions |
 | Skip ads | `MetricsTransporterTransmitFingerprint` | `transport/MetricsTransporter`.`transmit` | `Lcom/amazon/minerva/client/thirdparty/transport/UploadResult;` |  | addInstructions `SUCCESS` |
 | Skip ads | `BasicNetworkPerformRequestFingerprint` | `toolbox/BasicNetwork`.`performRequest` | `Lcom/android/volley/NetworkResponse;` |  | addInstructions |
+| Prime Video live commercial-break slate _(opt-in)_ | `MainActivityOnStartFingerprint` | `ignitionshared/MainActivity`.`onStart` | `V` |  | addInstructions `invoke-static/range { p0 .. p0 }, $HELPER->registerActivity(Landroid/app/Activity;)V` |
+| Prime Video live commercial-break slate _(opt-in)_ | `MainActivityOnStopFingerprint` | `ignitionshared/MainActivity`.`onStop` | `V` |  | addInstructions `invoke-static/range { p0 .. p0 }, $HELPER->unregisterActivity(Landroid/app/Activity;)V` |
+| Prime Video live commercial-break slate _(opt-in)_ | `EngineInitFingerprint` | `(custom matcher)`.`init` | `I` |  | addInstructions `invoke-static/range { p0 .. p0 }, $HELPER->onEngine(Ljava/lang/Object;)V` |
+| Prime Video live commercial-break slate _(opt-in)_ | `EngineSetPropertyFingerprint` | `(custom matcher)`.`setProperty` | `I` |  | addInstructions `,         )         EngineShutdownFingerprint.methodOrNull?.addInstructions(             0, ` |
+| Prime Video live commercial-break slate _(opt-in)_ | `EngineShutdownFingerprint` | `(custom matcher)`.`shutdown` | `I` |  | addInstructions `invoke-static/range { p0 .. p0 }, $HELPER->onEngineGone(Ljava/lang/Object;)V` |
+| Prime Video live commercial-break slate _(opt-in)_ | `EngineDestroyFingerprint` | `(custom matcher)`.`destroy` | `I` |  | addInstructions `invoke-static/range { p0 .. p0 }, $HELPER->onEngineGone(Ljava/lang/Object;)V` |
+| Prime Video live commercial-break slate _(opt-in)_ | `VideoProcessOutputBufferFingerprint` | `(custom matcher)`.— | `Z` | `dropVideoBuffer` | addInstructions `invoke-static/range { p10 .. p11 }, $HELPER->onFrame(J)V` |
 | Clone Prime Video _(opt-in)_ | — | — | — |  |  |
 | Prime Video extension | — | — | — |  |  |
 | Override certificate pinning _(opt-in)_ | — | — | — |  |  |
@@ -596,7 +637,7 @@ Runtime evidence (tags `MORPHE-DASH-MF`, `MORPHE-PLUTO-SLATE`, `MORPHE-PLUTO-MPD
 | Bundle native ad-strip hook | — | — | — |  |  |
 | Load native ad-strip hook | `ApplicationOnCreateFingerprint` | `primevideo/PrimeVideoApplication`.`onCreate` | `V` |  | addInstructions |
 
-Runtime evidence (tags `SkipAdsPatch`, `PVNativeHook`; first 12 of 67):
+Runtime evidence (tags `SkipAdsPatch`, `MORPHE-PV-SLATE`, `PVNativeHook`; first 12 of 94):
 
 - I `skipAllMedia3AdGroups: entries=` — SkipAdsPatch.java:99
 - E `skipAllMedia3AdGroups failed` — SkipAdsPatch.java:103
@@ -604,12 +645,12 @@ Runtime evidence (tags `SkipAdsPatch`, `PVNativeHook`; first 12 of 67):
 - E `skipAllExo2AdGroups failed` — SkipAdsPatch.java:135
 - I `enforceAdBlock: blocking getVideoAds (ad decisioning)` — SkipAdsPatch.java:170
 - I `enforceAdBlock: blocking ` — SkipAdsPatch.java:218
-- I `NativeHookLoader: loaded lib` — NativeHookLoader.java:43
-- E `NativeHookLoader: could not load lib` — NativeHookLoader.java:49
-- E `NativeHookLoader: unexpected failure loading lib` — NativeHookLoader.java:51
-- N `got: … has no PT_DYNAMIC` — got_hook.cpp:92
-- N `got: … missing dynamic entries (symtab=… strtab=… jmprel=… sz=…)` — got_hook.cpp:114
-- N `got: … PLT reloc type …, expected … for …` — got_hook.cpp:121
+- I `registered … (onHold=… ms)` — PrimeVideoLiveSlateHelper.kt:178
+- I `preview: showing slate for … s` — PrimeVideoLiveSlateHelper.kt:181
+- I `engine captured (…@…)` — PrimeVideoLiveSlateHelper.kt:205
+- W `onFrame failed: …` — PrimeVideoLiveSlateHelper.kt:241
+- I `splice: stream clock jumped back … ms` — PrimeVideoLiveSlateHelper.kt:264
+- I `cadence armed: ${if (fam == 0) ` — PrimeVideoLiveSlateHelper.kt:286
 
 </details>
 
@@ -631,9 +672,9 @@ Runtime evidence (tags `SkipAdsPatch`, `PVNativeHook`; first 12 of 67):
 
 | Patch | Fingerprint | Class / method | Returns | Strings | Action |
 |---|---|---|---|---|---|
-| Skip ads | `ParseAdContextFingerprint` | `(custom matcher)`.— | `Lit/rai/raiplay/androidtv/nativeplayer/SmartclipAdContext;` |  | addInstructions `                 const/4 v0, 0x0                 return-object v0             ` |
+| Skip ads | `ParseAdContextFingerprint` | `(custom matcher)`.— | `Lit/rai/raiplay/androidtv/nativeplayer/SmartclipAdContext;` |  | addInstructions `                 const/4 v0, 0x0                 return-object v0             ` |
 | Enable WebView debugging _(opt-in)_ | `RaiPlayApplicationOnCreateFingerprint` | `androidtv/RaiPlayTvApp`.`onCreate` | `V` |  | addInstructions |
-| Fix live HLS variant 404 | `NativePlaybackRequestInitFingerprint` | `nativeplayer/NativePlaybackRequest`.`<init>` | `V` |  | addInstructions `                 const-string v0, ` |
+| Fix live HLS variant 404 | `NativePlaybackRequestInitFingerprint` | `nativeplayer/NativePlaybackRequest`.`<init>` | `V` |  | addInstructions `                 const-string v0, ` |
 
 </details>
 
@@ -659,7 +700,7 @@ Runtime evidence (tags `SkipAdsPatch`, `PVNativeHook`; first 12 of 67):
 |---|---|---|---|---|---|
 | Skip ads | `ClientAdsManagerStartFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions `return-void` |
 | Skip ads | `ClientAdEventHandlerFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions `return-void` |
-| Skip ads | `CuePointsToTimesFingerprint` | `(custom matcher)`.— | `[J` |  | addInstructions `                 const/4 v0, 0x0                 new-array v0, v0, [J                 return-object v0             ` |
+| Skip ads | `CuePointsToTimesFingerprint` | `(custom matcher)`.— | `[J` |  | addInstructions `                 const/4 v0, 0x0                 new-array v0, v0, [J                 return-object v0             ` |
 
 </details>
 
@@ -687,11 +728,11 @@ Runtime evidence (tags `SkipAdsPatch`, `PVNativeHook`; first 12 of 67):
 | Skip ads | `FoxImaAdsLoadedListenerFingerprint` | `listeners/FoxImaAdListeners`.`adsLoadedListener_delegate$lambda$4$lambda$3` | — |  | addInstructions `return-void` |
 | Skip ads | `FoxPlayerClearVodAdsFingerprint` | `player/FoxPlayer`.`clearVodAds` | — |  | addInstructions `return-void` |
 | Skip ads | `TubiPauseAdsFingerprint` | `pauseads/ImagePauseAds`.`n` | `V` |  | addInstructions `return-void` |
-| Skip ads | `FoxImaVodStreamRequestFingerprint` | `loaders/FoxImaStreamIdLoader`.`requestVODDAIUrl` | `V` |  | addInstructions `                 const-string v0, ` |
-| Skip ads | `FoxImaLiveStreamRequestFingerprint` | `loaders/FoxImaStreamIdLoader`.`requestImaStreamId` | `V` |  | addInstructions `                 const-string v0, ` |
+| Skip ads | `FoxImaVodStreamRequestFingerprint` | `loaders/FoxImaStreamIdLoader`.`requestVODDAIUrl` | `V` |  | addInstructions `                 const-string v0, ` |
+| Skip ads | `FoxImaLiveStreamRequestFingerprint` | `loaders/FoxImaStreamIdLoader`.`requestImaStreamId` | `V` |  | addInstructions `                 const-string v0, ` |
 | Skip ads | `TubiWebClientInterceptFingerprint` | `Fp/C$c`.`shouldInterceptRequest` | `Landroid/webkit/WebResourceResponse;` |  | addInstructionsWithLabels |
-| Skip ads | `TubiWebClientPageFinishedFingerprint` | `Fp/C$c`.`onPageFinished` | `V` |  | addInstructions `                 const-string v0, ` |
-| Skip ads | `QfcSuspendGetAdBreaksFingerprint` | `Of/c`.`suspendGetAdBreaks` | `Ljava/lang/Object;` |  | addInstructions `                 new-instance v0, Ljava/io/IOException;                 const-string v1, ` |
+| Skip ads | `TubiWebClientPageFinishedFingerprint` | `Fp/C$c`.`onPageFinished` | `V` |  | addInstructions `                 const-string v0, ` |
+| Skip ads | `QfcSuspendGetAdBreaksFingerprint` | `Of/c`.`suspendGetAdBreaks` | `Ljava/lang/Object;` |  | addInstructions `                 new-instance v0, Ljava/io/IOException;                 const-string v1, ` |
 | Skip ads | `TubiPauseAdsManagerShowImageFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions `return-void` |
 | Block analytics & tracking _(opt-in)_ | `AdjustInitSdkFingerprint` | `sdk/Adjust`.`initSdk` | `V` |  | addInstructions `return-void` |
 | Block analytics & tracking _(opt-in)_ | `AdjustOnCreateFingerprint` | `sdk/Adjust`.`onCreate` | `V` |  | addInstructions `return-void` |
@@ -768,7 +809,7 @@ Runtime evidence (tags `MORPHE-TW-ATV-WV`; first 12 of 22):
 |---|---|---|---|---|---|
 | Skip ads | `InterstitialsDataGetBreaksFingerprint` | `(custom matcher)`.— | `Ljava/util/List;` |  | addInstructions |
 | Skip ads | `DashManifestParseFingerprint` | `(custom matcher)`.— | — |  | addInstructions |
-| Skip ads | `InnovidStartAdFingerprint` | `innovid/InnovidHelper`.— | `V` |  | addInstructions `                 return-void             ` |
+| Skip ads | `InnovidStartAdFingerprint` | `innovid/InnovidHelper`.— | `V` |  | addInstructions `                 return-void             ` |
 | Log player URLs (debug) _(opt-in)_ | — | — | — |  |  |
 | Override certificate pinning | — | — | — |  |  |
 
@@ -821,7 +862,7 @@ Runtime evidence (tags `VixAdFilter`; first 12 of 1):
 |---|---|---|---|---|---|
 | Skip ads | — | — | — |  |  |
 | Clone YouTube (Android TV) | — | — | — |  |  |
-| Client context hook | `automotiveCheckFingerprint` | — | — |  | addInstructions `                 const/4 v0, 0x1                 return v0             ` |
+| Client context hook | `automotiveCheckFingerprint` | — | — |  | addInstructions `                 const/4 v0, 0x1                 return v0             ` |
 | GmsCore support | `GooglePlayUtilityFingerprint` | `(custom matcher)`.— | `I` | `MetadataValueReader` `This should never happen.` `com.google.android.gms` |  `GMS availability method (Context, int) not found — the bundled Play services ` |
 | GmsCore support | `ServiceCheckFingerprint` | `(custom matcher)`.— | `V` |  |  `GooglePlayServicesNotAvailable throw not found — re-verify the fingerprint` |
 | GmsCore support | `PrimeMethodFingerprint` | `(custom matcher)`.— | `Z` | `com.android.vending` `com.google.android.GoogleCamera` |  `Primes package allowlist method not found — re-verify the fingerprint` |

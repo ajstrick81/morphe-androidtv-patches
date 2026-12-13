@@ -227,6 +227,21 @@
         "Device signature not captured (field test in Italy had no logcat)."
       ]
     },
+    "mediasetspain": {
+      "engine": "ima-dai",
+      "runtime": "Native Kotlin app (R8-obfuscated) on Mediaset's RTI Lab player kit (`it.mediaset.lab.player.kit`) over media3. Ads from the Google IMA SDK; Google Ad Manager for interstitials. One universal APK; 7.0.21 is the newest build with leanback (minSdk 24).",
+      "delivery": "Client-side IMA VAST for VOD, restart and live pre-roll, gated by the remote player config's GoogleIMA `AdProviderConfig`. Live channels with a DAI asset key use IMA DAI (server-stitched). App-open IMA ad via OpenAppAdCallHelper; page interstitials via the base view model's showInterstitialAd.",
+      "seam": "`AdProviderConfig.enabled()` (read by PlayerView's play path and the IMA ad controller `player.kit.x`), `OpenAppAdCallHelper.showOpenAppAdCallFragment`, `showInterstitialAd(IPage)` on the base page view model (cv/h on 7.0.21).",
+      "action": "enabled() returns FALSE, so the kit takes its own ads-disabled branch straight to content; the open-app ad returns Unit (the helper's own nothing-to-show path); showInterstitialAd returns before posting the ad event.",
+      "patch_evidence": "logcat tag MediasetSpainAds: `IMA ad provider disabled (AdProviderConfig.enabled -> false)`, `skipped the app-open ad`, `skipped an interstitial ad`.",
+      "device_signature": null,
+      "drift": "Config classes and the open-app helper keep real names; showInterstitialAd is pinned by name + IPage param (class R8-renamed). Static-only on 7.0.21 (#390): hooks verified in the patched smali, never run on a device. Next lead for live: `daiEnabled()` false sends live through the kit's non-DAI path (PlayerView.t(w0, null)), but that is the broadcast feed with its own ad breaks.",
+      "gaps": [
+        "Never installed or played on a device (Spain-only); armeabi-v7a and arm64 both unverified.",
+        "Live DAI channels untouched.",
+        "7.2.x not targeted: needs Android 12L and declares no TV support."
+      ]
+    },
     "discoveryplus": {
       "engine": "ssai-manifest",
       "runtime": "WBD Bolt/Beam player shared with HBO Max (`com.discovery.player.*`, `com.wbd.beam.player.*`, `com.wbd.adtech.bolt.*`); UI is You.i Engine (`CYI*` native logs).",
