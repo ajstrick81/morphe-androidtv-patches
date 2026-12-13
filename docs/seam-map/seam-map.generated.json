@@ -338,7 +338,7 @@
             {
               "fingerprint": "PauseAdStartedFingerprint",
               "call": "addInstructions",
-              "smali": "\r\n                    return-void\r\n                "
+              "smali": "\n                    return-void\n                "
             },
             {
               "fingerprint": "InsertionGetPointsFingerprint",
@@ -948,7 +948,7 @@
             {
               "fingerprint": "DeviceNeedsNoPostProcessFingerprint",
               "call": "addInstructions",
-              "smali": "\r\n                const/4 v0, 0x0\r\n                return v0\r\n            "
+              "smali": "\n                const/4 v0, 0x0\n                return v0\n            "
             },
             {
               "fingerprint": "GetDefaultDisplaySizeFingerprint",
@@ -957,7 +957,7 @@
             {
               "fingerprint": "IsVideoQualityEnabledFingerprint",
               "call": "addInstructions",
-              "smali": "\r\n                const/4 v0, 0x1\r\n                return v0\r\n            "
+              "smali": "\n                const/4 v0, 0x1\n                return v0\n            "
             }
           ]
         }
@@ -1159,12 +1159,12 @@
             {
               "fingerprint": "FoxImaVodStreamRequestFingerprint",
               "call": "addInstructions",
-              "smali": "\r\n                const-string v0, "
+              "smali": "\n                const-string v0, "
             },
             {
               "fingerprint": "FoxImaLiveStreamRequestFingerprint",
               "call": "addInstructions",
-              "smali": "\r\n                const-string v0, "
+              "smali": "\n                const-string v0, "
             },
             {
               "fingerprint": "YospaceDispatchAdEventFingerprint",
@@ -1305,7 +1305,8 @@
           "uses": [
             {
               "fingerprint": "CheckCurrentAppVersionFingerprint",
-              "call": "apply"
+              "call": "apply",
+              "smali": "Lcom/future/util/Utilities;->updateAlert("
             },
             {
               "fingerprint": "SplashUpdateStateMethodFingerprint",
@@ -1503,7 +1504,7 @@
             {
               "fingerprint": "NowtilusEnabledFingerprint",
               "call": "addInstructions",
-              "smali": "\r\n                const/4 v0, 0x0\r\n                return v0\r\n            "
+              "smali": "\n                const/4 v0, 0x0\n                return v0\n            "
             }
           ]
         },
@@ -1874,128 +1875,6 @@
         "runtimeMessages": 2
       }
     },
-    "mediasetspain": {
-      "app": "mediasetspain",
-      "sourceRoots": [
-        "patches/src/main/kotlin/ajstrick81/morphe/patches/mediasetspain"
-      ],
-      "fingerprints": [
-        {
-          "id": "AdProviderEnabledFingerprint",
-          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/mediasetspain/ads/Fingerprints.kt",
-          "line": 40,
-          "definingClass": "Lit/mediaset/lab/player/kit/config/AdProviderConfig;",
-          "name": "enabled",
-          "returnType": "Ljava/lang/Boolean;",
-          "parameters": [],
-          "hasCustomMatcher": false,
-          "note": "Hook 1: AdProviderConfig.enabled() on 7.0.21. The master switch for the client IMA ad flow. Two readers on 7.0.21: • PlayerView's play path (static a(PlayerView, internal.d)): ads run only when the GoogleIMA config exists, enabled() is true and the kit's own skip-ads check (skipAdsVod/Restart/Live) is false. Otherwise it goes straight to the content, the same path a disabled config takes. • The IMA ad controller's constructor (player.kit.x): enabled() false leaves its \"ads on\" field false, so it never requests a tag. Returning FALSE takes the app's own \"ads disabled\" branch, so it is content-safe. GoogleIMA is the only subclass; the getter is defined once, on the base class.",
-          "usedBy": [
-            "Skip ads"
-          ]
-        },
-        {
-          "id": "ShowOpenAppAdFingerprint",
-          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/mediasetspain/ads/Fingerprints.kt",
-          "line": 53,
-          "definingClass": "Lcom/mediaset/mediasetplay/ui/openapp/OpenAppAdCallHelper;",
-          "name": "showOpenAppAdCallFragment",
-          "returnType": "Ljava/lang/Object;",
-          "parameters": [
-            "Landroidx/fragment/app/FragmentActivity;",
-            "Lkotlin/coroutines/Continuation;"
-          ],
-          "hasCustomMatcher": false,
-          "note": "Hook 2: OpenAppAdCallHelper.showOpenAppAdCallFragment(FragmentActivity, Continuation) on 7.0.21. The suspend function that shows the app-open (welcome) ad. Its own \"nothing to show\" branch (open-app status flag false) just unlocks its mutex and returns Unit; returning Unit at the top is that same outcome, so launch continues normally.",
-          "usedBy": [
-            "Skip ads"
-          ]
-        },
-        {
-          "id": "ShowInterstitialAdFingerprint",
-          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/mediasetspain/ads/Fingerprints.kt",
-          "line": 67,
-          "name": "showInterstitialAd",
-          "returnType": "V",
-          "parameters": [
-            "Lit/mediaset/rtiuikitcore/model/graphql/IPage;"
-          ],
-          "hasCustomMatcher": false,
-          "note": "Hook 3: showInterstitialAd(IPage) on the base page view model (cv/h on 7.0.21). Posts an \"interstitial\" event carrying the page's AdvContext to the app's event manager, which shows a Google Ad Manager interstitial. Pure fire-and-forget (no return value, nothing waits on it), so return-void is content-safe. The class is R8-renamed, so it's pinned by the kept method name plus the unobfuscated IPage parameter type.",
-          "usedBy": [
-            "Skip ads"
-          ]
-        }
-      ],
-      "patches": [
-        {
-          "id": "mediasetSpainSkipAdsPatch",
-          "kind": "bytecodePatch",
-          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/mediasetspain/ads/SkipAdsPatch.kt",
-          "line": 11,
-          "name": "Skip ads",
-          "description": "Turns off the Google IMA ads Mediaset Infinity España plays before and during on-demand videos and before live channels, and skips the app-open ad and page interstitials. Live channels that use Google DAI (ads stitched into the stream on the server) are not affected.",
-          "uses": [
-            {
-              "fingerprint": "AdProviderEnabledFingerprint",
-              "call": "addInstructions"
-            },
-            {
-              "fingerprint": "ShowOpenAppAdFingerprint",
-              "call": "addInstructions"
-            },
-            {
-              "fingerprint": "ShowInterstitialAdFingerprint",
-              "call": "addInstructions",
-              "smali": "\n                invoke-static {}, $EXTENSION->skippedInterstitial()V\n                return-void\n            "
-            }
-          ]
-        }
-      ],
-      "runtime": {
-        "tags": [
-          "MediasetSpainAds"
-        ],
-        "messages": [
-          {
-            "level": "I",
-            "text": "IMA ad provider disabled (AdProviderConfig.enabled -> false)",
-            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/mediasetspain/ads/MediasetSpainAds.java",
-            "line": 29
-          },
-          {
-            "level": "D",
-            "text": "IMA ad provider disabled",
-            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/mediasetspain/ads/MediasetSpainAds.java",
-            "line": 31
-          },
-          {
-            "level": "I",
-            "text": "skipped the app-open ad",
-            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/mediasetspain/ads/MediasetSpainAds.java",
-            "line": 38
-          },
-          {
-            "level": "I",
-            "text": "skipped an interstitial ad",
-            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/mediasetspain/ads/MediasetSpainAds.java",
-            "line": 43
-          }
-        ]
-      },
-      "packages": [
-        "com.mitelelite"
-      ],
-      "targets": [
-        "7.0.21"
-      ],
-      "summary": {
-        "patches": 1,
-        "fingerprints": 3,
-        "unusedFingerprints": [],
-        "runtimeMessages": 4
-      }
-    },
     "mlbtv": {
       "app": "mlbtv",
       "sourceRoots": [
@@ -2116,17 +1995,17 @@
             {
               "fingerprint": "SsaiMediaSourceStartupFingerprint",
               "call": "addInstructions",
-              "smali": "\r\n                return-void\r\n            "
+              "smali": "\n                return-void\n            "
             },
             {
               "fingerprint": "DaiStreamManagerHandlerFingerprint",
               "call": "addInstructions",
-              "smali": "\r\n                return-void\r\n            "
+              "smali": "\n                return-void\n            "
             },
             {
               "fingerprint": "ExoMediaPlayerMetadataFingerprint",
               "call": "addInstructions",
-              "smali": "\r\n                return-void\r\n            "
+              "smali": "\n                return-void\n            "
             },
             {
               "fingerprint": "SsaiDisplayContainerFingerprint",
@@ -2136,7 +2015,7 @@
             {
               "fingerprint": "AdBreakStartedFingerprint",
               "call": "addInstructions",
-              "smali": ".trimIndent(),\r\n        )\r\n\r\n        AdBreakEndedFingerprint.method.addInstructions(\r\n            0,\r\n            "
+              "smali": ".trimIndent(),\n        )\n\n        AdBreakEndedFingerprint.method.addInstructions(\n            0,\n            "
             },
             {
               "fingerprint": "AdBreakEndedFingerprint",
@@ -2325,7 +2204,7 @@
             {
               "fingerprint": "NetflixApplicationOnCreateFingerprint",
               "call": "addInstructions",
-              "smali": "\r\n                const-string v0, "
+              "smali": "\n                const-string v0, "
             }
           ]
         }
@@ -2398,12 +2277,12 @@
             {
               "fingerprint": "ShouldPlayAdFingerprint",
               "call": "addInstructions",
-              "smali": "\r\n                const/4 v0, 0x0\r\n                return v0\r\n            "
+              "smali": "\n                const/4 v0, 0x0\n                return v0\n            "
             },
             {
               "fingerprint": "PauseAdOverlayFingerprint",
               "call": "addInstructions",
-              "smali": "\r\n                return-void\r\n            "
+              "smali": "\n                return-void\n            "
             },
             {
               "fingerprint": "AviaNetworkInterceptorFingerprint",
@@ -2575,22 +2454,22 @@
             {
               "fingerprint": "MediaTailorProxyHostFingerprint",
               "call": "addInstructions",
-              "smali": "\r\n                const-string v0, "
+              "smali": "\n                const-string v0, "
             },
             {
               "fingerprint": "MediaTailorAdServiceMethodFingerprint",
               "call": "addInstructions",
-              "smali": "\r\n                const/4 v0, 0x0\r\n                return-object v0\r\n            "
+              "smali": "\n                const/4 v0, 0x0\n                return-object v0\n            "
             },
             {
               "fingerprint": "SsaiConfigurationProviderFingerprint",
               "call": "addInstructions",
-              "smali": "\r\n                const/4 v0, 0x0\r\n                return-object v0\r\n            "
+              "smali": "\n                const/4 v0, 0x0\n                return-object v0\n            "
             },
             {
               "fingerprint": "HandleAdBreakStartedFingerprint",
               "call": "addInstructions",
-              "smali": "\r\n                return-void\r\n            "
+              "smali": "\n                return-void\n            "
             },
             {
               "fingerprint": "FreewheelModuleSkipFingerprint",
@@ -3478,7 +3357,7 @@
             {
               "fingerprint": "EngineSetPropertyFingerprint",
               "call": "addInstructions",
-              "smali": ",\r\n        )\r\n        EngineShutdownFingerprint.methodOrNull?.addInstructions(\r\n            0, "
+              "smali": ",\n        )\n        EngineShutdownFingerprint.methodOrNull?.addInstructions(\n            0, "
             },
             {
               "fingerprint": "EngineShutdownFingerprint",
@@ -4214,7 +4093,7 @@
             {
               "fingerprint": "ParseAdContextFingerprint",
               "call": "addInstructions",
-              "smali": "\r\n                const/4 v0, 0x0\r\n                return-object v0\r\n            "
+              "smali": "\n                const/4 v0, 0x0\n                return-object v0\n            "
             }
           ]
         },
@@ -4244,7 +4123,7 @@
             {
               "fingerprint": "NativePlaybackRequestInitFingerprint",
               "call": "addInstructions",
-              "smali": "\r\n                const-string v0, "
+              "smali": "\n                const-string v0, "
             }
           ]
         }
@@ -4340,7 +4219,7 @@
             {
               "fingerprint": "CuePointsToTimesFingerprint",
               "call": "addInstructions",
-              "smali": "\r\n                const/4 v0, 0x0\r\n                new-array v0, v0, [J\r\n                return-object v0\r\n            "
+              "smali": "\n                const/4 v0, 0x0\n                new-array v0, v0, [J\n                return-object v0\n            "
             }
           ]
         }
@@ -4653,12 +4532,12 @@
             {
               "fingerprint": "FoxImaVodStreamRequestFingerprint",
               "call": "addInstructions",
-              "smali": "\r\n                const-string v0, "
+              "smali": "\n                const-string v0, "
             },
             {
               "fingerprint": "FoxImaLiveStreamRequestFingerprint",
               "call": "addInstructions",
-              "smali": "\r\n                const-string v0, "
+              "smali": "\n                const-string v0, "
             },
             {
               "fingerprint": "TubiWebClientInterceptFingerprint",
@@ -4667,12 +4546,12 @@
             {
               "fingerprint": "TubiWebClientPageFinishedFingerprint",
               "call": "addInstructions",
-              "smali": "\r\n                const-string v0, "
+              "smali": "\n                const-string v0, "
             },
             {
               "fingerprint": "QfcSuspendGetAdBreaksFingerprint",
               "call": "addInstructions",
-              "smali": "\r\n                new-instance v0, Ljava/io/IOException;\r\n                const-string v1, "
+              "smali": "\n                new-instance v0, Ljava/io/IOException;\n                const-string v1, "
             },
             {
               "fingerprint": "TubiPauseAdsManagerShowImageFingerprint",
@@ -5024,7 +4903,7 @@
             {
               "fingerprint": "InnovidStartAdFingerprint",
               "call": "addInstructions",
-              "smali": "\r\n                return-void\r\n            "
+              "smali": "\n                return-void\n            "
             }
           ]
         },
@@ -5289,7 +5168,7 @@
             {
               "fingerprint": "automotiveCheckFingerprint",
               "call": "addInstructions",
-              "smali": "\r\n                const/4 v0, 0x1\r\n                return v0\r\n            "
+              "smali": "\n                const/4 v0, 0x1\n                return v0\n            "
             }
           ]
         },

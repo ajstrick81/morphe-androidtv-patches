@@ -1,5 +1,25 @@
 # Mediaset Infinity España (`com.mitelelite`): recon notes
 
+> **Status (2026-12-13): the `com.mitelelite` patch was removed.** It targeted the wrong app.
+> `com.mitelelite` is the phone/tablet app; on TVs Mediaset España ships a separate app,
+> **Mediaset Infinity España TV** (`tv.accedo.mitele_xdk`, built on Accedo's XDK). The
+> reporter in [#390](https://github.com/ajstrick81/morphe-androidtv-patches/issues/390#issuecomment-7670104976)
+> confirmed it: the phone patch ran on a Fire TV but showed the phone UI and then a black
+> screen. The notes below are kept as research for anyone who revisits the phone app.
+>
+> **Field results on 7.0.21 (Poco X7 Pro phone, #390):** no app-open ad, no ads on two VOD
+> shows, but **live channels looped forever** (with Google and e-mail accounts); pressing
+> *Restart* played the channel. Likely cause, not yet confirmed in code: live channels use
+> IMA DAI, and `enabled()` returning false also switches off the IMA controller (`player.kit.x`)
+> that the DAI stream setup goes through, so a live stream URL is never produced. Restart
+> takes the non-DAI path, which is why it worked.
+>
+> **Next step: the TV app.** `tv.accedo.mitele_xdk` (Play listing updated 2026-07-16) needs its
+> own recon. Accedo XDK apps are usually a thin Android shell around a hosted JS/HTML app,
+> which would make the Italian Mediaset patch (`patches/.../mediaset/`, WebView
+> `shouldInterceptRequest` ad-host blocking) the closest sibling. Not verified: the APK
+> hasn't been pulled yet.
+
 Issue [#390](https://github.com/ajstrick81/morphe-androidtv-patches/issues/390), 2026-12-12. Static analysis only. The app streams only in Spain and wasn't installed on a device.
 
 ## Which build is the TV build
