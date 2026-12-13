@@ -32,4 +32,12 @@ tasks {
     publish {
         dependsOn("generatePatchesList")
     }
+    processResources {
+        // The Prime Video live slate page has one source: the design preview
+        // under docs/. Copy it in so the patch can ship it in the APK.
+        from(rootProject.file("docs/slates/primevideo_overlay/index.html")) {
+            into("primevideo/slate")
+            rename { "pv_slate.html" }
+        }
+    }
 }

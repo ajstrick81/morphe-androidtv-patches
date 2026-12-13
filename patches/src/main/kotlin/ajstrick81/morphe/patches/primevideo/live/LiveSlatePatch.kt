@@ -4,6 +4,7 @@ import ajstrick81.morphe.patches.primevideo.misc.extension.primeVideoExtensionPa
 import ajstrick81.morphe.patches.primevideo.shared.Constants
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patcher.patch.resourcePatch
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Prime Video live commercial-break SLATE (mask for server-stitched live ads).
@@ -29,19 +30,36 @@ import app.morphe.patcher.patch.bytecodePatch
 // ─────────────────────────────────────────────────────────────────────────────
 private const val HELPER = "Lajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper;"
 
+// Ships the animated stadium page the slate shows by default (WebView, Mode
+// "stadium"). Its single source is docs/slates/primevideo_overlay/index.html;
+// patches/build.gradle.kts copies it onto the classpath as
+// primevideo/slate/pv_slate.html. The page is local and fetches nothing.
+private val bundleSlatePagePatch = resourcePatch {
+    execute {
+        val page = object {}.javaClass.getResourceAsStream("/primevideo/slate/pv_slate.html")
+            ?.use { it.readBytes() }
+            ?: error("Prime Video live slate: pv_slate.html is missing from the patch bundle " +
+                "(copied from docs/slates/primevideo_overlay/index.html by processResources)")
+        get("assets/morphe/pv_slate.html").apply {
+            parentFile?.mkdirs()
+            writeBytes(page)
+        }
+    }
+}
+
 @Suppress("unused")
 val primeVideoLiveSlatePatch = bytecodePatch(
     name = "Prime Video live commercial-break slate",
     description = "Covers LIVE sports commercial breaks (stitched into the stream, so they can't be " +
         "removed) with a full-screen \"We'll Be Right Back\" slate and mutes the player until the game " +
         "returns. Breaks are detected from the switch from 60 to 30 fps that the ads use. Press the " +
-        "D-pad on the slate to pick a style: the Prime Video slate, live scores (fetched from ESPN's " +
-        "public scoreboard), or blank. VOD is not affected. Experimental; turn off at runtime with a " +
+        "D-pad on the slate to pick a style: the animated Prime Video stadium slate, the classic " +
+        "slate, live scores (fetched from ESPN's public scoreboard), or blank. VOD is not affected. Experimental; turn off at runtime with a " +
         "`slate_off` marker file.",
     default = false,
 ) {
     compatibleWith(Constants.LIVE_SLATE_COMPATIBILITY)
-    dependsOn(primeVideoExtensionPatch)
+    dependsOn(primeVideoExtensionPatch, bundleSlatePagePatch)
 
     execute {
         // L1 — slate host lifecycle.

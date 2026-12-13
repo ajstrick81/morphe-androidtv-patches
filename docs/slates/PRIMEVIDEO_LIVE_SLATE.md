@@ -37,7 +37,8 @@ UP/DOWN to move, OK to choose, BACK to close. Your choice is remembered.
 
 | Style | What you see |
 |---|---|
-| **Prime Video slate** (default) | Animated "We'll Be Right Back" card: drifting glow, hexagons lighting up, light streaks and rising particles, with the current time (your TV's timezone and 12/24-hour setting) in the top-right corner. Its bottom line slowly fades between *LIVE SPORTS BROADCAST* and *COMMERCIAL BREAK IN PROGRESS*. |
+| **Prime Video slate** (default) | Animated stadium "We'll Be Right Back" page: stadium light banks, diagonal light beams, drifting glow, hexagons lighting up, light streaks and rising particles, with the current time (your TV's timezone and 12/24-hour setting) in a pill in the top-right corner. Its bottom line slowly fades between *LIVE SPORTS BROADCAST* and *COMMERCIAL BREAK IN PROGRESS*. It is an HTML page shown in a WebView; see [primevideo_overlay/](primevideo_overlay/README.md). If the TV has no WebView, you get the classic slate instead. |
+| **Classic slate** | The earlier card, drawn natively: the same motion on a plain navy background, without the stadium. Pick this if the stadium page stutters on your TV. |
 | **Live scores** | Rotates through games in progress, from ESPN's public scoreboard. This is the only style that goes online, and only while it's on screen. |
 | **Blank** | Plain black. |
 
@@ -46,8 +47,12 @@ smile under it is read at runtime from the app's own splash screen
 (`assets/ignite-assets.tar`, `images/splash_HD.png`). To use your own artwork
 instead, copy it into the app's files folder (below):
 
-- `pv_slate_bg.png` (or `.jpg`/`.webp`): background picture, cropped to fill
-- `pv_slate_logo.png`: shown in place of the text wordmark
+- `pv_slate_logo.png` (or `.jpg`/`.webp`): shown in place of the text wordmark
+  and smile, in both slates. Use a transparent PNG of the whole logo.
+- `pv_slate_bg.png` (or `.jpg`/`.webp`): background picture for the classic
+  slate, cropped to fill
+- `pv_overlay/index.html`: your own version of the stadium page, used in place
+  of the one in the patch. Change the design without patching again.
 
 ## Marker files
 
@@ -58,7 +63,7 @@ value is shown.
 | File | Effect |
 |---|---|
 | `slate_off` | Turns the slate off; breaks play normally. |
-| `slate_mode` | `graphic`, `scores` or `blank` (the picker writes this for you). |
+| `slate_mode` | `stadium`, `graphic` (classic), `scores` or `blank` (the picker writes this for you). |
 | `slate_hold_ms` | Delay before the slate appears, in ms (500–10000, default 500). |
 | `slate_leagues` | Scores leagues, comma-separated, e.g. `basketball/nba,football/nfl,basketball/wnba`. |
 | `slate_preview` | Shows the slate for 15 s a few seconds after the app opens, to check the look without a game. Delete it afterwards. |
