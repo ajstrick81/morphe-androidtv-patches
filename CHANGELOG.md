@@ -1,3 +1,10 @@
+## [1.66.1](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.66.0...v1.66.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **primevideo:** fit the stadium slate to the screen on Android TV WebViews ([#392](https://github.com/ajstrick81/morphe-androidtv-patches/issues/392)) ([efa8907](https://github.com/ajstrick81/morphe-androidtv-patches/commit/efa890759bcf18992d457b86a674fe080dcc6090))
+
 # [1.66.0](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.65.0...v1.66.0) (2026-12-13)
 
 
