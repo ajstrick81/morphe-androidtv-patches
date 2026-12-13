@@ -54,14 +54,19 @@ import org.json.JSONObject
  * can't un-mute mid-break, and records the app's last value to restore.
  *
  * MODES (D-pad on the slate opens a picker; choice persists in `slate_mode`):
- *   graphic  - built-in Prime Video-style "We'll Be Right Back" card (default)
+ *   stadium  - animated stadium-lights page in a WebView (default). The page
+ *              ships in the APK (assets/morphe/pv_slate.html, copied from
+ *              docs/slates/primevideo_overlay/index.html at build time); a
+ *              files/pv_overlay/index.html overrides it. Falls back to graphic
+ *              if neither loads or the TV has no WebView.
+ *   graphic  - the classic built-in "We'll Be Right Back" card, drawn natively
  *   scores   - in-progress games from ESPN's public scoreboard API
  *              (the only mode that makes a network call; not project-owned)
  *   blank    - plain black
  *
  * Markers in /sdcard/Android/data/<pkg>/files/ (nothing is bundled):
  *   slate_off          disable the slate (ads play normally)
- *   slate_mode         graphic | scores | blank
+ *   slate_mode         stadium | graphic | scores | blank
  *   slate_preview      show the slate for 15 s when the app starts (to check
  *                      the look without a live game)
  *   slate_hold_ms      how long 30 fps must last before the slate shows
@@ -69,6 +74,7 @@ import org.json.JSONObject
  *   slate_leagues      scores mode leagues, e.g. "basketball/nba,football/nfl"
  *   pv_slate_bg.png    optional background art for the graphic mode
  *   pv_slate_logo.png  optional logo art (replaces the text wordmark)
+ *   pv_overlay/index.html  optional replacement page for the stadium mode
  */
 object PrimeVideoLiveSlateHelper {
 
@@ -103,12 +109,17 @@ object PrimeVideoLiveSlateHelper {
     private const val LOGO_FILE = "pv_slate_logo"
 
     private enum class Mode(val token: String, val label: String) {
-        GRAPHIC("graphic", "Prime Video slate"),
+        STADIUM("stadium", "Prime Video slate"),
+        GRAPHIC("graphic", "Classic slate"),
         SCORES("scores", "Live scores"),
         BLANK("blank", "Blank"),
     }
 
-    private val PICKER_MODES = listOf(Mode.GRAPHIC, Mode.SCORES, Mode.BLANK)
+    private val PICKER_MODES = listOf(Mode.STADIUM, Mode.GRAPHIC, Mode.SCORES, Mode.BLANK)
+
+    private const val PAGE_DIR = "pv_overlay"              // files/pv_overlay/index.html overrides
+    private const val PAGE_ASSET = "morphe/pv_slate.html"  // bundled by the patch
+    private const val SMILE_CACHE = "pv_slate_smile.png"   // app smile, written for the page
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val netExecutor = Executors.newSingleThreadExecutor()
@@ -140,7 +151,8 @@ object PrimeVideoLiveSlateHelper {
     private var shownAt = 0L
     private var shown = false
     private var previewing = false
-    private var currentMode = Mode.GRAPHIC
+    private var currentMode = Mode.STADIUM
+    private var pageView: android.webkit.WebView? = null
     private var pickerView: LinearLayout? = null
     private var pickerIndex = 0
     private var fadeViews: Pair<TextView, TextView>? = null
@@ -364,6 +376,7 @@ object PrimeVideoLiveSlateHelper {
     private fun attach(root: ViewGroup, mode: Mode) {
         val ctx = root.context
         val layer = when (mode) {
+            Mode.STADIUM -> buildStadium(ctx) ?: buildGraphic(ctx)
             Mode.GRAPHIC -> buildGraphic(ctx)
             Mode.SCORES -> buildScores(ctx)
             Mode.BLANK -> FrameLayout(ctx).apply { setBackgroundColor(Color.BLACK) }
@@ -384,17 +397,98 @@ object PrimeVideoLiveSlateHelper {
         closePicker()
         stopFade()
         stopScores()
-        val v = overlay ?: return
+        val page = pageView
+        pageView = null
+        val v = overlay ?: run { releasePage(page); return }
         overlay = null
         v.isFocusable = false
         v.setOnKeyListener(null)
         if (animated) {
             // Short fade so the game comes back without a hard cut.
-            v.animate().alpha(0f).setDuration(EXIT_FADE_MS).withEndAction { (v.parent as? ViewGroup)?.removeView(v) }.start()
+            v.animate().alpha(0f).setDuration(EXIT_FADE_MS).withEndAction {
+                (v.parent as? ViewGroup)?.removeView(v); releasePage(page)
+            }.start()
         } else {
             (v.parent as? ViewGroup)?.removeView(v)
+            releasePage(page)
         }
     }
+
+    // ═══════════════════════════ stadium mode (WebView) ════════════════════════
+
+    /**
+     * The animated stadium page in a WebView, or null (caller falls back to the
+     * classic card) if there is no page or no WebView on this TV. The page is
+     * local; it fetches nothing. The WebView is not focusable, so the remote
+     * still reaches the layer's picker.
+     */
+    private fun buildStadium(ctx: Context): FrameLayout? {
+        val dir = filesDir(ctx)
+        val override = dir?.let { File(File(it, PAGE_DIR), "index.html") }?.takeIf { it.exists() }
+        val base = when {
+            override != null -> "file://${override.absolutePath}"
+            assetExists(ctx, PAGE_ASSET) -> "file:///android_asset/$PAGE_ASSET"
+            else -> { Log.w(TAG, "stadium: no page (asset or $PAGE_DIR/index.html); classic card"); return null }
+        }
+        val params = ArrayList<String>()
+        params += "fps=30"   // ~30 fps, as the native card, to spare the CPU for video
+        if (android.text.format.DateFormat.is24HourFormat(ctx)) params += "h24=1"
+        val logo = imageFile(ctx, LOGO_FILE)
+        if (logo != null) params += "logo=" + enc("file://${logo.absolutePath}")
+        else smileFile(ctx)?.let { params += "smile=" + enc("file://${it.absolutePath}") }
+        val url = base + "?" + params.joinToString("&")
+
+        val wv = try {
+            android.webkit.WebView(ctx).apply {
+                setBackgroundColor(Color.parseColor("#03070D"))
+                settings.javaScriptEnabled = true
+                settings.allowFileAccess = true
+                @Suppress("DEPRECATION") settings.allowFileAccessFromFileURLs = true
+                isFocusable = false; isFocusableInTouchMode = false
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "stadium: WebView unavailable ($t); classic card")
+            return null
+        }
+        pageView = wv
+        wv.loadUrl(url)
+        Log.i(TAG, "stadium page loading $url")
+        return FrameLayout(ctx).apply {
+            setBackgroundColor(Color.parseColor("#03070D"))
+            addView(wv, matchParent())
+        }
+    }
+
+    // Stop the page's animation and free the renderer.
+    private fun releasePage(wv: android.webkit.WebView?) {
+        wv ?: return
+        try {
+            (wv.parent as? ViewGroup)?.removeView(wv)
+            wv.stopLoading()
+            wv.loadUrl("about:blank")
+            wv.onPause()
+            wv.destroy()
+        } catch (_: Throwable) {}
+    }
+
+    private fun assetExists(ctx: Context, path: String): Boolean =
+        try { ctx.assets.open(path).close(); true } catch (_: Throwable) { false }
+
+    // The app's own smile as a PNG in the files folder, so the page can show it.
+    private fun smileFile(ctx: Context): File? {
+        val dir = filesDir(ctx) ?: return null
+        val f = File(dir, SMILE_CACHE)
+        if (f.exists() && f.length() > 0) return f
+        val bmp = appSmile(ctx) ?: return null
+        return try {
+            f.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            f
+        } catch (t: Throwable) {
+            Log.w(TAG, "smile cache write failed: $t"); null
+        }
+    }
+
+    private fun enc(s: String): String = java.net.URLEncoder.encode(s, "UTF-8")
 
     private fun setMuted(on: Boolean) {
         muted = on
@@ -1136,8 +1230,8 @@ object PrimeVideoLiveSlateHelper {
     } catch (_: Throwable) { null }
 
     private fun readMode(ctx: Context): Mode {
-        val t = readMarker(ctx, MODE_MARKER)?.lowercase() ?: return Mode.GRAPHIC
-        return Mode.values().firstOrNull { it.token == t } ?: Mode.GRAPHIC
+        val t = readMarker(ctx, MODE_MARKER)?.lowercase() ?: return Mode.STADIUM
+        return Mode.values().firstOrNull { it.token == t } ?: Mode.STADIUM
     }
 
     private fun persistMode(ctx: Context, mode: Mode) {
@@ -1161,13 +1255,14 @@ object PrimeVideoLiveSlateHelper {
             ?.filter { it.matches(Regex("[a-z0-9-]+/[a-z0-9.-]+")) }?.takeIf { it.isNotEmpty() }
             ?: DEFAULT_LEAGUES
 
-    private fun loadImage(ctx: Context, base: String): android.graphics.Bitmap? {
+    private fun imageFile(ctx: Context, base: String): File? {
         val dir = filesDir(ctx) ?: return null
-        for (ext in listOf("png", "jpg", "jpeg", "webp")) {
-            val f = File(dir, "$base.$ext")
-            if (f.exists()) return try { android.graphics.BitmapFactory.decodeFile(f.absolutePath) } catch (_: Throwable) { null }
-        }
-        return null
+        return listOf("png", "jpg", "jpeg", "webp").map { File(dir, "$base.$it") }.firstOrNull { it.exists() }
+    }
+
+    private fun loadImage(ctx: Context, base: String): android.graphics.Bitmap? {
+        val f = imageFile(ctx, base) ?: return null
+        return try { android.graphics.BitmapFactory.decodeFile(f.absolutePath) } catch (_: Throwable) { null }
     }
 
     private fun dp(ctx: Context, v: Float): Int =

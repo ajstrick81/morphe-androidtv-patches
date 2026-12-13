@@ -16,6 +16,11 @@
     hex=0           hide the hexagon layer
     beams=0         hide the diagonal light beams
     h24=1           24-hour clock
+    fps=30          cap the frame rate (the TV passes 30 to spare the CPU)
+    logo=<url>      full logo image (wordmark + smile); default pv_slate_logo.png
+    smile=<url>     smile image under the text wordmark when there is no logo
+  On the TV the patch shows this page in a WebView (Mode "stadium") and passes
+  h24, fps, and logo or smile (the app's own smile, read from its splash).
   Press D to toggle the layer panel.
 -->
 <style>
@@ -97,6 +102,7 @@
   const q = new URLSearchParams(location.search);
   const SPEED = q.has('speed') ? Math.max(0, +q.get('speed') || 0) : 1;
   const H24 = q.get('h24') === '1';
+  const FPS = Math.max(0, +q.get('fps') || 0);
   const on = { lights: true, beams: q.get('beams') !== '0', glow: true, hex: q.get('hex') !== '0', streaks: true, dots: true };
 
   // ---------- scale to fit ----------
@@ -241,7 +247,10 @@
   const cv = document.getElementById('bg'), c = cv.getContext('2d');
   let t = 0, last = performance.now();
 
+  let lastDraw = 0;
   function frame(now) {
+    if (FPS && now - lastDraw < 1000 / FPS - 2) { requestAnimationFrame(frame); return; }
+    lastDraw = now;
     const dt = Math.min(0.1, (now - last) / 1000) * SPEED; last = now; t += dt;
     c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
     c.drawImage(base, 0, 0);
@@ -346,10 +355,16 @@
     const w = 472, h = 132;
     sc.clearRect(0, 0, w, h);
     sc.save();
-    sc.lineCap = 'round'; sc.strokeStyle = '#1aa3ef'; sc.fillStyle = '#1aa3ef';
-    sc.lineWidth = 15;
-    sc.beginPath(); sc.moveTo(20, 30); sc.quadraticCurveTo(220, 140, 420, 40); sc.stroke();
-    sc.beginPath(); sc.moveTo(372, 22); sc.lineTo(452, 14); sc.lineTo(430, 92); sc.closePath(); sc.fill();
+    if (smileImg) {
+      const k = Math.min(w / smileImg.naturalWidth, h / smileImg.naturalHeight);
+      const dw = smileImg.naturalWidth * k, dh = smileImg.naturalHeight * k;
+      sc.drawImage(smileImg, (w - dw) / 2, (h - dh) / 2, dw, dh);
+    } else {
+      sc.lineCap = 'round'; sc.strokeStyle = '#1aa3ef'; sc.fillStyle = '#1aa3ef';
+      sc.lineWidth = 15;
+      sc.beginPath(); sc.moveTo(20, 30); sc.quadraticCurveTo(220, 140, 420, 40); sc.stroke();
+      sc.beginPath(); sc.moveTo(372, 22); sc.lineTo(452, 14); sc.lineTo(430, 92); sc.closePath(); sc.fill();
+    }
     const p = (t % 4.5) / 4.5;
     if (p < 0.35) {
       const x = -w * 0.3 + (p / 0.35) * w * 1.6;
@@ -374,7 +389,11 @@
     document.getElementById('title').style.marginTop = '65px';
     logoImg = li;
   };
-  li.src = window.PV_LOGO || 'pv_slate_logo.png';
+  li.src = window.PV_LOGO || q.get('logo') || 'pv_slate_logo.png';
+
+  // The app's own smile (passed by the patch) replaces the placeholder swoosh.
+  let smileImg = null;
+  if (q.get('smile')) { const si = new Image(); si.onload = () => { smileImg = si; }; si.src = q.get('smile'); }
   function drawLogo() {
     const w = logoCv.width, h = logoCv.height;
     lg.globalCompositeOperation = 'source-over';
