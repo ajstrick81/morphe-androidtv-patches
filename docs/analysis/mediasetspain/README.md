@@ -14,8 +14,8 @@
 > that the DAI stream setup goes through, so a live stream URL is never produced. Restart
 > takes the non-DAI path, which is why it worked.
 >
-> **The TV app is now the target.** See [TV_APP.md](TV_APP.md) for the 2.15.1 recon and the
-> patch in `patches/.../mediasetspain/`.
+> **The TV app is now the target.** See [TV_APP.md](TV_APP.md) for the 8.1.19 recon (the same
+> WebView shell as the Italian app) and the patch in `patches/.../mediasetspain/`.
 
 Issue [#390](https://github.com/ajstrick81/morphe-androidtv-patches/issues/390), 2026-12-12. Static analysis only. The app streams only in Spain and wasn't installed on a device.
 

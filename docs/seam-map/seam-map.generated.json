@@ -1851,13 +1851,13 @@
             "level": "I",
             "text": "blocked ad call: ",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/mediaset/ads/MediasetAdBlocker.java",
-            "line": 55
+            "line": 60
           },
           {
             "level": "E",
             "text": "intercept failed; letting the request through",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/mediaset/ads/MediasetAdBlocker.java",
-            "line": 58
+            "line": 63
           }
         ]
       },
@@ -1882,66 +1882,17 @@
       ],
       "fingerprints": [
         {
-          "id": "PreparePlaybackFingerprint",
+          "id": "ShouldInterceptRequestFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/mediasetspain/ads/Fingerprints.kt",
-          "line": 33,
-          "definingClass": "Lcom/mediaset/player_sdk_android/ui/fragments/BasePlayerFragment;",
-          "name": "preparePlayback",
-          "returnType": "V",
+          "line": 45,
+          "name": "shouldInterceptRequest",
+          "returnType": "Landroid/webkit/WebResourceResponse;",
           "parameters": [
-            "Ljava/lang/String;",
-            "Z"
+            "Landroid/webkit/WebView;",
+            "Landroid/webkit/WebResourceRequest;"
           ],
-          "hasCustomMatcher": false,
-          "note": "Hook 1: BasePlayerFragment.preparePlayback(String adTag, boolean showPrerolls). The only place adTag/showPrerolls are stored; VOD (onVideoDelivered), live (onPlaybackAllowedByOffersAndParentalControl) and offline playback all call it. With showPrerolls false, onPlayerServiceBound takes the app's own no-ads branch: hideAdPlayer(), then onPlayerDidSetup() after 2 s, the path subscribers get. The adTag is kept, because the true-but-null-tag branch does nothing at all (a stall).",
-          "usedBy": [
-            "Skip ads"
-          ]
-        },
-        {
-          "id": "AdActivityInitAdsFingerprint",
-          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/mediasetspain/ads/Fingerprints.kt",
-          "line": 46,
-          "definingClass": "Les/mediaset/apptv/ui/ad/AdActivity;",
-          "name": "initAds",
-          "returnType": "V",
-          "parameters": [
-            "Ljava/lang/String;"
-          ],
-          "hasCustomMatcher": false,
-          "note": "Hook 2: AdActivity.initAds(String adTag). Called once the launch ad's tag has loaded; it hands the tag to VideoAdsComponent. Calling the activity's own goToMainActivity() instead is exactly what onAdsError() does, so launch carries on to ScreenHostActivity with the intent's deep link, action and Fire TV autoplay extra intact.",
-          "usedBy": [
-            "Skip ads"
-          ]
-        },
-        {
-          "id": "TvShowAdOnPauseFingerprint",
-          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/mediasetspain/ads/Fingerprints.kt",
-          "line": 57,
-          "definingClass": "Lcom/mediaset/videoads/components/ui/TVAdPauseView;",
-          "name": "showAdOnPause",
-          "returnType": "V",
-          "parameters": [
-            "Lcom/mediaset/videoads/provider/entities/AdDataResponse;"
-          ],
-          "hasCustomMatcher": false,
-          "note": "Hook 3: TVAdPauseView.showAdOnPause(AdDataResponse). Loads the pause-ad image and makes the view visible. Display only: nothing waits on it, and the view simply stays hidden.",
-          "usedBy": [
-            "Skip ads"
-          ]
-        },
-        {
-          "id": "TvShowAdInContentFingerprint",
-          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/mediasetspain/ads/Fingerprints.kt",
-          "line": 68,
-          "definingClass": "Lcom/mediaset/videoads/components/ui/AdInContentView;",
-          "name": "showAdInContent",
-          "returnType": "V",
-          "parameters": [
-            "Lcom/mediaset/videoads/provider/entities/AdDataResponse;"
-          ],
-          "hasCustomMatcher": false,
-          "note": "Hook 4: AdInContentView.showAdInContent(AdDataResponse). The TV in-content banner: loads the image, makes the view visible and sets a click listener. Display only, like hook 3.",
+          "hasCustomMatcher": true,
+          "note": "Hook 1: BaseActivity$getClient$1.shouldInterceptRequest(WebView, WebResourceRequest) on 8.1.19 (.locals 5, so v0 is free at index 0). Structurally identical to the Italian fingerprint (mediaset/ads/Fingerprints.kt): it is the only WebViewClient subclass under the ctv package, and the shell's own classes are not obfuscated. Pinned to that package so it can't match a WebViewClient from a library (androidx.webkit, Sentry, ...). Content-safe: non-ad requests fall through to the original method unchanged.",
           "usedBy": [
             "Skip ads"
           ]
@@ -1952,80 +1903,32 @@
           "id": "mediasetSpainSkipAdsPatch",
           "kind": "bytecodePatch",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/mediasetspain/ads/SkipAdsPatch.kt",
-          "line": 11,
+          "line": 15,
           "name": "Skip ads",
-          "description": "Turns off the Google IMA pre-roll and mid-roll ads in Mediaset Infinity España TV on demand and before live channels, skips the ad shown at launch, and hides the pause-screen and in-video banner ads. Live channels that use Google DAI (ads stitched into the stream on the server) and the channels' own broadcast ad breaks are not affected.",
+          "description": "Blocks the Google IMA, Ad Manager, SpringServe and FreeWheel ad calls the Mediaset Infinity España TV web app makes, so no pre-roll, mid-roll, launch or pause ad is ever chosen. Live channels whose ads are stitched into the stream on the server (Google DAI) and the channels' own broadcast ad breaks are not affected.",
           "uses": [
             {
-              "fingerprint": "PreparePlaybackFingerprint",
-              "call": "addInstructions",
-              "smali": "\n                invoke-static {p2}, $EXTENSION->showPrerolls(Z)Z\n                move-result p2\n            "
-            },
-            {
-              "fingerprint": "AdActivityInitAdsFingerprint",
-              "call": "addInstructions"
-            },
-            {
-              "fingerprint": "TvShowAdOnPauseFingerprint",
-              "call": "addInstructions",
-              "smali": "\n                invoke-static {}, $EXTENSION->skippedPauseAd()V\n                return-void\n            "
-            },
-            {
-              "fingerprint": "TvShowAdInContentFingerprint",
-              "call": "addInstructions",
-              "smali": "\n                invoke-static {}, $EXTENSION->skippedInContentAd()V\n                return-void\n            "
+              "fingerprint": "ShouldInterceptRequestFingerprint",
+              "call": "apply"
             }
           ]
         }
       ],
       "runtime": {
-        "tags": [
-          "MediasetSpainAds"
-        ],
-        "messages": [
-          {
-            "level": "I",
-            "text": "pre-roll/mid-roll ads off (showPrerolls true -> false)",
-            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/mediasetspain/ads/MediasetSpainAds.java",
-            "line": 25
-          },
-          {
-            "level": "D",
-            "text": "showPrerolls already false",
-            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/mediasetspain/ads/MediasetSpainAds.java",
-            "line": 27
-          },
-          {
-            "level": "I",
-            "text": "skipped the launch ad",
-            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/mediasetspain/ads/MediasetSpainAds.java",
-            "line": 34
-          },
-          {
-            "level": "I",
-            "text": "skipped a pause ad",
-            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/mediasetspain/ads/MediasetSpainAds.java",
-            "line": 39
-          },
-          {
-            "level": "I",
-            "text": "skipped an in-content banner ad",
-            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/mediasetspain/ads/MediasetSpainAds.java",
-            "line": 44
-          }
-        ]
+        "tags": [],
+        "messages": []
       },
       "packages": [
         "tv.accedo.mitele_xdk"
       ],
       "targets": [
-        "2.15.1"
+        "8.1.19"
       ],
       "summary": {
         "patches": 1,
-        "fingerprints": 4,
+        "fingerprints": 1,
         "unusedFingerprints": [],
-        "runtimeMessages": 5
+        "runtimeMessages": 0
       }
     },
     "mlbtv": {

@@ -12,6 +12,11 @@ import java.util.Map;
 /**
  * Mediaset Infinity Android TV — ad-call blocker for the app's WebView.
  *
+ * Also used by Mediaset Infinity España TV (tv.accedo.mitele_xdk) 8.x, which is the
+ * same shell built for the Spain tenant. Its web app calls the same ad hosts (IMA via
+ * pubads.g.doubleclick.net, SpringServe, FreeWheel 7cf6f.v.fwmrm.net, tagless pause ads
+ * via gampad/adx) and loads the IMA script from Mediaset's own static3 host.
+ *
  * The app is a WebView shell around Mediaset's remote React TV app. That web app
  * decides ads per play request and calls FreeWheel (*.fwmrm.net) or Google IMA /
  * Ad Manager (*.doubleclick.net, optionally via SpringServe). Called from the top

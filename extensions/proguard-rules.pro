@@ -253,20 +253,11 @@
 
 # Mediaset Infinity Android TV — "Skip ads". MediasetAdBlocker.intercept is called
 # only from smali injected at the top of the shell's WebViewClient
-# .shouldInterceptRequest (see mediaset/ads/SkipAdsPatch.kt), so R8 would strip it.
+# .shouldInterceptRequest (see mediaset/ads/SkipAdsPatch.kt and, for Mediaset Infinity
+# España TV 8.x, which is the same shell, mediasetspain/ads/SkipAdsPatch.kt), so R8
+# would strip it.
 -keep class ajstrick81.morphe.extension.mediaset.ads.MediasetAdBlocker {
     public static android.webkit.WebResourceResponse intercept(android.webkit.WebResourceRequest);
-}
-
-# Mediaset Infinity España TV — "Skip ads". MediasetSpainAds is called only from smali
-# injected into BasePlayerFragment.preparePlayback, AdActivity.initAds,
-# TVAdPauseView.showAdOnPause and AdInContentView.showAdInContent
-# (see mediasetspain/ads/SkipAdsPatch.kt), so R8 would strip it.
--keep class ajstrick81.morphe.extension.mediasetspain.ads.MediasetSpainAds {
-    public static boolean showPrerolls(boolean);
-    public static void skippedLaunchAd();
-    public static void skippedPauseAd();
-    public static void skippedInContentAd();
 }
 
 # YouTube TV (com.google.android.youtube.tvunplugged) — "Live ad-break slate".
