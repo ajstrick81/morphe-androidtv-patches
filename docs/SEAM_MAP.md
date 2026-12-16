@@ -31,7 +31,7 @@ How each app delivers ads, where our patches cut in, and what proves it worked. 
 | [hbomax](#hbomax) | Server-side stitching (SSAI) via manifest | 7.14.0.69, 7.9.0.61, 7.7.0.78, 7.5.0.73, 7.2.0.41 | 5 | 13 | yes (23 lines) | **no** |
 | [joyn](#joyn) | Proprietary native / JS ad engine | 6.5.2-ATV-605282491 | 1 | 1 | **no** | **no** |
 | [mediaset](#mediaset) | Proprietary native / JS ad engine | 8.1.20, 8.1.13 | 1 | 1 | yes (2 lines) | **no** |
-| [mediasetspain](#mediasetspain) | Proprietary native / JS ad engine | 8.1.19 | 1 | 1 | **no** | **no** |
+| [mediasetspain](#mediasetspain) | Proprietary native / JS ad engine | 8.1.20, 8.1.19 | 1 | 1 | **no** | **no** |
 | [mlbtv](#mlbtv) | Google IMA / DAI client SDK | 26.8.1.1 | 1 | 9 | yes (7 lines) | **no** |
 | [netflix](#netflix) | Proprietary native / JS ad engine | 13.0.1 build 25028, 13.2.1 build 27207, 13.2.2 build 27250 | 7 | 2 | **no** | **no** |
 | [paramount](#paramount) | Google IMA / DAI client SDK | 17.3.0, 16.19.0, 16.17.0, 16.12.0, 16.8.0 | 1 | 3 | **no** | **no** |
@@ -371,19 +371,19 @@ Runtime evidence (tags `MediasetAds`; first 12 of 2):
 
 ## mediasetspain
 
-**Package** `tv.accedo.mitele_xdk` · **Targets** `8.1.19` · **Engine** Proprietary native / JS ad engine
+**Package** `tv.accedo.mitele_xdk` · **Targets** `8.1.20`, `8.1.19` · **Engine** Proprietary native / JS ad engine
 
 | Layer | |
 |---|---|
 | Runtime | From 8.x the same thin native shell as the Italian app (it.mediaset.mediasetplay.ctv, flavor androidtvEspProd): a WebView runs Mediaset's remote web app for the Spain tenant (static1.mediasetplay.mediaset.it/esp/app/ctv-lng/androidtv/, web app 2.4.12), media3 ExoPlayer driven over Media3JavascriptBridge. No ad SDK in Java. Not related to the phone app `com.mitelelite`. |
 | Delivery | Client-side, set by the Spain remote config (static3 .../config/1_852575063955_web_ebd582910068c30a56e266.json): IMA VMAP from pubads.g.doubleclick.net/gampad/ads (optionally via tv.springserve.com), FreeWheel 7cf6f.v.fwmrm.net, launch ad via IMA (openAppIu /20370287687/ctvmitele/vid-pub/portada), pause ad via gampad/adx tagless. googleIMA.daiEnabled is true (Italy: false): DAI live streams come from Mediaset's playback check and are fetched by the native player, outside the WebView. |
-| Code seam | Shell WebViewClient `shouldInterceptRequest` (BaseActivity$getClient$1), the same seam as the Italian patch. |
+| Code seam | Shell WebViewClient `shouldInterceptRequest` (BaseActivity$getClient$1), the same seam as the Italian patch. The Fire TV build adds a one-time storage-migration client (BaseActivity$startWebViewFlow$1); the fingerprint requires shouldOverrideUrlLoading, which only getClient$1 has. |
 | Patch action | Shared MediasetAdBlocker answers ad-decision hosts (fwmrm.net, doubleclick.net, springserve.com, 2mdn.net) with an empty 204 + CORS, so no ad is chosen. A failed launch-ad call goes to the splash code's abort(), which continues into the app. |
 | Patch evidence | logcat tag MediasetAds: `blocked ad call: <host><path>`. |
 | Device signature | _unknown_ |
-| Drift history | 8.1.19 (versionCode 26071618) pulled from a reporter's Xiaomi TV Box (#390), checked statically. History: a com.mitelelite phone patch (#393) was the wrong app and looped live channels; the native 2.15.1 TV patch (#394, preparePlayback/AdActivity/TVAdPauseView/AdInContentView hooks) was dropped because 2.15.1 no longer starts. Ad logic is remote JS and can change without an APK update; fallback seam: remote config keys (disableVideoAdv, disableOpenAppAdv). |
+| Drift history | 8.1.19 (Android TV, versionCode 26071618) from a reporter's Xiaomi TV Box and 8.1.20 (Fire TV flavor firetvEspProd, versionCode 26072015, single APK, loads .../esp/app/ctv-lng/firetv/) from his Fire TV (#390). Both drift-check OK. Field test on 8.1.19 (v1.69.1, Xiaomi TV Box): no ads on demand; a pre-roll before live Telecinco (and Cuatro when signed in), gone after a reboot. History: a com.mitelelite phone patch (#393) was the wrong app and looped live channels; the native 2.15.1 TV patch (#394) was dropped because 2.15.1 no longer starts. Ad logic is remote JS and can change without an APK update; fallback seam: remote config keys (disableVideoAdv, disableOpenAppAdv). |
 
-**Gaps:** Never installed or played on a device yet (Spain-only); Xiaomi TV Box and Fire TV results pending in #390. · Live DAI channels untouched (server-stitched, native player). · Launch-ad path is Spain-only (Italy has disableOpenAppAdv) and so not covered by the Italian field test.
+**Gaps:** Live pre-roll on Telecinco/Cuatro still seen on 8.1.19; most likely stitched into the DAI stream on the server (the native player only plays the URL it is given, no HLS interstitials or IMA in Java), not yet confirmed with logcat. · 8.1.20 (Fire TV) never installed or played on a device yet. · Joyn ads (abs-prd.s.joyn.de) are in the shared web bundle but need JoynAds.enabled, which Spain's remote config doesn't set; not blocked.
 
 <details><summary>Patches and fingerprints (generated)</summary>
 

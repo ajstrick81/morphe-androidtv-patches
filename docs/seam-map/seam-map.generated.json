@@ -1884,7 +1884,7 @@
         {
           "id": "ShouldInterceptRequestFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/mediasetspain/ads/Fingerprints.kt",
-          "line": 45,
+          "line": 56,
           "name": "shouldInterceptRequest",
           "returnType": "Landroid/webkit/WebResourceResponse;",
           "parameters": [
@@ -1892,7 +1892,7 @@
             "Landroid/webkit/WebResourceRequest;"
           ],
           "hasCustomMatcher": true,
-          "note": "Hook 1: BaseActivity$getClient$1.shouldInterceptRequest(WebView, WebResourceRequest) on 8.1.19 (.locals 5, so v0 is free at index 0). Structurally identical to the Italian fingerprint (mediaset/ads/Fingerprints.kt): it is the only WebViewClient subclass under the ctv package, and the shell's own classes are not obfuscated. Pinned to that package so it can't match a WebViewClient from a library (androidx.webkit, Sentry, ...). Content-safe: non-ad requests fall through to the original method unchanged.",
+          "note": "Hook 1: BaseActivity$getClient$1.shouldInterceptRequest(WebView, WebResourceRequest) on 8.1.19 (Android TV) and 8.1.20 (Fire TV); .locals 5 on both, so v0 is free at index 0. Based on the Italian fingerprint (mediaset/ads/Fingerprints.kt): a WebViewClient subclass under the ctv package, whose classes are not obfuscated. Pinned to that package so it can't match a WebViewClient from a library (androidx.webkit, Sentry, ...). The Fire TV build 8.1.20 adds a second one, BaseActivity$startWebViewFlow$1: a one-time local-storage migration client that only serves a blank page on the old origin and passes everything else to the default. BaseActivity.onCreate installs getClient$1 and switches back to it after the migration, so getClient$1 is the client the web app runs under. It is the only one that also overrides shouldOverrideUrlLoading, which the guard requires. Content-safe: non-ad requests fall through to the original method unchanged.",
           "usedBy": [
             "Skip ads"
           ]
@@ -1922,6 +1922,7 @@
         "tv.accedo.mitele_xdk"
       ],
       "targets": [
+        "8.1.20",
         "8.1.19"
       ],
       "summary": {

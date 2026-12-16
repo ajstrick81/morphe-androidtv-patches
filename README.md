@@ -34,7 +34,7 @@
 | 🟢 [RTÉ Player](#rte-player) | VOD ads · 🇮🇪 geo-locked | [`3.160.3`](https://www.apkmirror.com/apk/rte/rte-player-android-tv/rte-player-android-tv-3-160-3-release/) | 9/14/26 |
 | 🟢 [RaiPlay](#raiplay) | VOD ads · live-channel 404 fix | `5.0.1` · `5.0.0` | 9/27/26 |
 | 🟢 [Mediaset Infinity](#mediaset-infinity) | VOD + live ads, pause + welcome ads · 🇮🇹 geo-locked | `8.1.20` · [`8.1.13`](https://apkpure.com/mediaset-infinity-tv/it.mediaset.infinitytv/download) | 11/19/26 |
-| 🟡 [Mediaset Infinity España TV](#mediaset-infinity-espana-tv) | VOD + live ads, launch + pause ads · 🇪🇸 geo-locked · not yet device-verified | `8.1.19` ⚠️ experimental | 12/16/26 |
+| 🟡 [Mediaset Infinity España TV](#mediaset-infinity-espana-tv) | VOD + live ads, launch + pause ads · 🇪🇸 geo-locked · some live pre-rolls remain | `8.1.19` (Android TV) · `8.1.20` (Fire TV) ⚠️ experimental | 12/16/26 |
 | 🟡 [Xumo Play](#xumo-play) | Client-inserted ads (VOD + live) · not yet device-verified | `4.9.147` | 10/29/26 |
 | 🟢 [discovery+](#discovery-plus) | Ads via the ad-free stream · Italian free tier (opt-in) | `22.1.0.71` ⚠️ experimental | 11/20/26 |
 | 🟡 [Joyn](#joyn) | Pre/mid-roll ads (Joyn's Ad SDK turned off) · 🇩🇪 geo-locked · not yet device-verified | [`6.5.2-ATV-605282491`](https://www.apkmirror.com/apk/sevenone-entertainment-group-gmbh/joyn-deine-streaming-app-android-tv/joyn-deine-streaming-app-android-tv-6-5-2-atv-605282491-release/) ⚠️ experimental | 11/20/26 |
@@ -258,11 +258,11 @@ Read more: [system design teardown](docs/PLUTO_TV_ATV_SYSTEM_DESIGN.md)
 <details>
 <summary><b>📺 Mediaset Infinity España TV</b> · ad calls blocked · not yet verified on a device</summary>
 
-- **Version:** `8.1.19` (versionCode 26071618, package `tv.accedo.mitele_xdk`), the current Play Store build for Android TV, Google TV and Fire TV. No public download has it yet; pull it from your TV with adb (see [#390](https://github.com/ajstrick81/morphe-androidtv-patches/issues/390)). The phone app `com.mitelelite` is a different package and is not supported.
+- **Versions** (package `tv.accedo.mitele_xdk`): `8.1.19` is the Google Play build for Android TV and Google TV; `8.1.20` is the Amazon Appstore build for **Fire TV**, a separate build of the same app. Use the one that matches your device. No public download has either yet; pull it from your TV with adb (see [#390](https://github.com/ajstrick81/morphe-androidtv-patches/issues/390)). The phone app `com.mitelelite` is a different package and is not supported.
 - **Old 2.15.1 dropped.** The 2.15.1 `.xapk` on APKPure is the old "MiTele" app and no longer starts, so it isn't supported anymore.
 - **Same app as the Italian one, inside.** From 8.x the Spanish TV app is the same WebView shell as Mediaset Infinity (Italy), loading Mediaset's web player for Spain. It uses the same patch approach: the web player's calls to Google IMA / Ad Manager, SpringServe and FreeWheel are answered with "no ads", so pre-roll, mid-roll, launch and pause ads are never picked.
-- **Not affected:** live channels whose ads are stitched into the stream on the server (Google DAI), and the channels' own broadcast ad breaks.
-- **Experimental.** Checked against the 8.1.19 code and the Spanish web player, but not yet played on a TV (the app only streams in Spain). Thanks to [AlbertoMPC](https://github.com/AlbertoMPC) for the APK and for testing. Reports are welcome in [#390](https://github.com/ajstrick81/morphe-androidtv-patches/issues/390).
+- **Not affected:** live channels whose ads are stitched into the stream on the server (Google DAI), and the channels' own broadcast ad breaks. In the first test, a pre-roll still played before live Telecinco (and Cuatro when signed in); that looks like a stitched ad and is being looked into.
+- **Experimental.** Tested on a Xiaomi TV Box with `8.1.19`: no ads on demand. `8.1.20` (Fire TV) hasn't been played on a device yet (the app only streams in Spain). Thanks to [AlbertoMPC](https://github.com/AlbertoMPC) for the APK and for testing. Reports are welcome in [#390](https://github.com/ajstrick81/morphe-androidtv-patches/issues/390).
 - **Geo-locked.** Mediaset Infinity España only streams in Spain. This removes ads; it is not an access bypass.
 
 </details>
