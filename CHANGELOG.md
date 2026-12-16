@@ -1,3 +1,10 @@
+# [1.70.0](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.69.1...v1.70.0) (2026-12-16)
+
+
+### Features
+
+* **mediasetspain:** add the Fire TV build 8.1.20 ([#398](https://github.com/ajstrick81/morphe-androidtv-patches/issues/398)) ([730013c](https://github.com/ajstrick81/morphe-androidtv-patches/commit/730013c8122037d9369c500450c78e300b55dcf3))
+
 ## [1.69.1](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.69.0...v1.69.1) (2026-12-16)
 
 

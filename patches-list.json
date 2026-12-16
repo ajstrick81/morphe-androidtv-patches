@@ -1,5 +1,5 @@
 {
-  "version": "1.69.1",
+  "version": "1.70.0",
   "appNames": {
     "bbc.iplayer.android": "BBC iPlayer (Android TV)",
     "com.discovery.dplay": "discovery+ Android TV",
@@ -1775,6 +1775,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "tv.accedo.mitele_xdk": [
+          "8.1.20",
           "8.1.19"
         ]
       },
@@ -1786,6 +1787,10 @@
           "appIconColor": 12058876,
           "formFactor": "TV",
           "targets": [
+            {
+              "version": "8.1.20",
+              "experimental": true
+            },
             {
               "version": "8.1.19",
               "experimental": true
