@@ -1,3 +1,10 @@
+## [1.69.1](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.69.0...v1.69.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **mediasetspain:** target Mediaset Infinity España TV 8.1.19 ([#396](https://github.com/ajstrick81/morphe-androidtv-patches/issues/396)) ([e307610](https://github.com/ajstrick81/morphe-androidtv-patches/commit/e3076105aa88ea2f4438ea772b76983327734fda))
+
 # [1.69.0](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.68.0...v1.69.0) (2026-12-13)
 
 
