@@ -3,71 +3,51 @@ package ajstrick81.morphe.patches.mediasetspain.ads
 import app.morphe.patcher.Fingerprint
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Mediaset Infinity España TV (tv.accedo.mitele_xdk) — ad seams.
+// Mediaset Infinity España TV (tv.accedo.mitele_xdk) — ad seam.
 //
-// Recon of 2.15.1 (versionCode 597, #390). Despite the "accedo xdk" package name
-// this is a native leanback app, not a WebView shell. The app code
-// (es.mediaset.apptv) plays through Mediaset's own player SDK
-// (com.mediaset.player_sdk_android, ExoPlayer 2) and its ad module
-// (com.mediaset.videoads). Neither is obfuscated, so every hook pins a real name.
+// Recon of 8.1.19 (versionCode 26071618, #390), pulled from a reporter's Xiaomi TV
+// Box. From 8.x the app is no longer the old native "MiTele" app (2.15.1, which
+// no longer starts). It is now the SAME shell as the Italian Mediaset Infinity
+// Android TV app, built as the `androidtvEspProd` flavor: MainActivity is
+// it.mediaset.mediasetplay.ctv.MainActivity, BaseActivity hosts a WebView, and video
+// plays in a native media3 ExoPlayer driven over Media3JavascriptBridge. There is no
+// ad SDK in the Java code.
 //
-//   • VOD + live pre-roll and VOD mid-rolls: client-side Google IMA. The player
-//     makes ONE IMA request, in BasePlayerFragment.onPlayerServiceBound, only when
-//     showPrerolls is true. Mid-rolls (PlayerVodFragment.playMidroll) start that
-//     same AdsManager, so with no request there are no mid-rolls either.
-//   • Live DAI (PlayerLiveFragment.playDaiContent): ads stitched into the stream
-//     on the server. Not touched.
-//   • Launch ad: SplashActivity always routes through AdActivity, which plays an
-//     IMA ad (VideoAdsComponent) and then opens the home screen.
-//   • Pause ad (TVAdPauseView) and in-content "L" banner (AdInContentView): image
-//     ads drawn over the player.
+// The WebView loads Mediaset's remote web app for the Spain tenant
+// (static1.mediasetplay.mediaset.it/esp/app/ctv-lng/androidtv/index.html, web app
+// 2.4.12, TENANT "esp"). Its remote config
+// (static3.mediasetplay.mediaset.it/config/1_852575063955_web_ebd582910068c30a56e266.json)
+// sets the ad calls:
+//   • VOD/live video ads: Google IMA VMAP from pubads.g.doubleclick.net/gampad/ads,
+//     optionally wrapped by SpringServe (tv.springserve.com); FreeWheel
+//     (7cf6f.v.fwmrm.net) is also configured.
+//   • Launch ("open app") ad: IMA, iu /20370287687/ctvmitele/vid-pub/portada. On an
+//     ad error the splash code calls abort(), which carries on into the app.
+//   • Pause ad: Google tagless display from pubads.g.doubleclick.net/gampad/adx.
+//   • googleIMA.daiEnabled = true (Italy: false). DAI streams come back from
+//     Mediaset's own playback check and the native player fetches them, so they
+//     never pass through the WebView and are not touched.
+//
+// Every request the web app makes goes through the shell's own
+// WebViewClient.shouldInterceptRequest (BaseActivity$getClient$1), the same seam as
+// the Italian patch. Answering the ad hosts there with an empty response stops the
+// ad decision itself (see MediasetAdBlocker).
 // ─────────────────────────────────────────────────────────────────────────────
 
-// Hook 1: BasePlayerFragment.preparePlayback(String adTag, boolean showPrerolls).
+// Hook 1: BaseActivity$getClient$1.shouldInterceptRequest(WebView, WebResourceRequest)
+// on 8.1.19 (.locals 5, so v0 is free at index 0).
 //
-// The only place adTag/showPrerolls are stored; VOD (onVideoDelivered), live
-// (onPlaybackAllowedByOffersAndParentalControl) and offline playback all call it.
-// With showPrerolls false, onPlayerServiceBound takes the app's own no-ads branch:
-// hideAdPlayer(), then onPlayerDidSetup() after 2 s, the path subscribers get. The
-// adTag is kept, because the true-but-null-tag branch does nothing at all (a stall).
-object PreparePlaybackFingerprint : Fingerprint(
-    definingClass = "Lcom/mediaset/player_sdk_android/ui/fragments/BasePlayerFragment;",
-    name = "preparePlayback",
-    returnType = "V",
-    parameters = listOf("Ljava/lang/String;", "Z"),
-)
-
-// Hook 2: AdActivity.initAds(String adTag).
-//
-// Called once the launch ad's tag has loaded; it hands the tag to VideoAdsComponent.
-// Calling the activity's own goToMainActivity() instead is exactly what onAdsError()
-// does, so launch carries on to ScreenHostActivity with the intent's deep link,
-// action and Fire TV autoplay extra intact.
-object AdActivityInitAdsFingerprint : Fingerprint(
-    definingClass = "Les/mediaset/apptv/ui/ad/AdActivity;",
-    name = "initAds",
-    returnType = "V",
-    parameters = listOf("Ljava/lang/String;"),
-)
-
-// Hook 3: TVAdPauseView.showAdOnPause(AdDataResponse).
-//
-// Loads the pause-ad image and makes the view visible. Display only: nothing
-// waits on it, and the view simply stays hidden.
-object TvShowAdOnPauseFingerprint : Fingerprint(
-    definingClass = "Lcom/mediaset/videoads/components/ui/TVAdPauseView;",
-    name = "showAdOnPause",
-    returnType = "V",
-    parameters = listOf("Lcom/mediaset/videoads/provider/entities/AdDataResponse;"),
-)
-
-// Hook 4: AdInContentView.showAdInContent(AdDataResponse).
-//
-// The TV in-content banner: loads the image, makes the view visible and sets a
-// click listener. Display only, like hook 3.
-object TvShowAdInContentFingerprint : Fingerprint(
-    definingClass = "Lcom/mediaset/videoads/components/ui/AdInContentView;",
-    name = "showAdInContent",
-    returnType = "V",
-    parameters = listOf("Lcom/mediaset/videoads/provider/entities/AdDataResponse;"),
+// Structurally identical to the Italian fingerprint (mediaset/ads/Fingerprints.kt):
+// it is the only WebViewClient subclass under the ctv package, and the shell's own
+// classes are not obfuscated. Pinned to that package so it can't match a WebViewClient
+// from a library (androidx.webkit, Sentry, ...). Content-safe: non-ad requests fall
+// through to the original method unchanged.
+object ShouldInterceptRequestFingerprint : Fingerprint(
+    name = "shouldInterceptRequest",
+    returnType = "Landroid/webkit/WebResourceResponse;",
+    parameters = listOf("Landroid/webkit/WebView;", "Landroid/webkit/WebResourceRequest;"),
+    custom = { _, classDef ->
+        classDef.type.startsWith("Lit/mediaset/mediasetplay/ctv/") &&
+            classDef.superclass == "Landroid/webkit/WebViewClient;"
+    },
 )

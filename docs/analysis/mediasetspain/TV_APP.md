@@ -1,5 +1,48 @@
 # Mediaset Infinity España TV (`tv.accedo.mitele_xdk`): recon notes
 
+## 8.1.19 (current target)
+
+Issue [#390](https://github.com/ajstrick81/morphe-androidtv-patches/issues/390), 2026-12-16. Static analysis only. The APK (base + `config.armeabi_v7a`, `config.es`, `config.xhdpi`) was pulled with adb by the reporter from his Xiaomi TV Box (Play Store build).
+
+| Source | Version (code) | minSdk / target | Splits |
+|---|---|---|---|
+| Reporter's TV (adb pull) | 8.1.19 (26071618) | 21 / 35 | base, `config.armeabi_v7a`, `config.es`, `config.xhdpi` |
+
+**The app was rebuilt.** 8.x is no longer the native "MiTele" app described below. It is the same shell as the Italian Mediaset Infinity Android TV app (`it.mediaset.infinitytv`), built as the `androidtvEspProd` flavor:
+
+- `MainActivity` is `it.mediaset.mediasetplay.ctv.MainActivity` (`FlavourMainActivity` logs "load AndroidTV FlavourMainActivity"). `BaseActivity` hosts a WebView; `BaseActivity$getClient$1` is the only `WebViewClient` in the `ctv` package and has the same `shouldInterceptRequest` as Italy's.
+- Native video: media3 ExoPlayer over `Media3JavascriptBridge`. No IMA, DAI or other ad SDK in the Java code (no `com.google.ads.interactivemedia`). Native libs are only Sentry.
+- Manifest: `LEANBACK_LAUNCHER`, `android.software.leanback` required. Launcher name "MediasetInfinity". The Amazon permission from 2.15.1 is gone.
+- The WebView loads `https://static1.mediasetplay.mediaset.it/esp/app/ctv-lng/androidtv/index.html` (web app `2.4.12-PROD`, `TENANT: "esp"`, `PROPERTY: "MITELE"`). The web bundle is shared with Italy (`ita`) and Joyn (Germany); the tenant and remote config pick the behaviour.
+
+**Spain remote config** (`static3.mediasetplay.mediaset.it/config/1_852575063955_web_ebd582910068c30a56e266.json`, `rtiLabPlayerKit`), compared with Italy's:
+
+| Key | Spain | Italy |
+|---|---|---|
+| `googleIMA.enabled` / `serverUrl` | true / `pubads.g.doubleclick.net/gampad/ads` | same |
+| `googleIMA.springServeBaseUrl` | `tv.springserve.com/tcir/47181` | (n/a) |
+| `freewheel.serverUrl` | `7cf6f.v.fwmrm.net` | same |
+| `googleTagless.serverUrl` (pause ad) | `pubads.g.doubleclick.net/gampad/adx` | same |
+| `googleIMA.daiEnabled` | **true** (network 20370287687) | false |
+| `disableOpenAppAdv` (launch ad) | **false** (iu `/20370287687/ctvmitele/vid-pub/portada`) | true |
+| `disableAdWelcomeAdv` | true | false |
+| `dynamicAdvActive` | true (`api-test.cloud.mediaset.net/personalisation/v3/advslots`) | false |
+| `JoynAds.enabled` | absent | absent |
+
+The IMA script loads from Mediaset's own host (`APP_IMA_SDK_URL` = `static3.mediasetplay.mediaset.it/ima/v3/ima3.js`), so it isn't affected by blocking Google hosts.
+
+**Why the Italian seam carries over.** Every ad decision host Spain uses (`fwmrm.net`, `doubleclick.net`, `springserve.com`, plus `2mdn.net` creatives) is already in `MediasetAdBlocker`. The launch ad's IMA `AD_ERROR` handler calls `abort()`, which calls the splash callback with "no ad", so a blocked call continues into the app. DAI: the web app only reads a `dai` field from Mediaset's playback check; there is no DAI SDK in the bundles, and the stream is fetched by the native player, outside the WebView. So blocking can't break DAI live channels, and it can't remove their stitched ads either.
+
+**Patch.** `mediasetspain/ads/SkipAdsPatch.kt` hooks the shell's `shouldInterceptRequest` and calls the shared `MediasetAdBlocker` (logcat tag `MediasetAds`, `blocked ad call: <host><path>`). Drift check: `OK` on 8.1.19.
+
+**Open leads.** Launch ad (Spain-only path) and `dynamicAdvActive` advslots were never field-tested in Italy. If an ad still shows, the AdGuard / logcat host list will say which call slipped through.
+
+## 2.15.1 (dropped)
+
+> 2.15.1 no longer starts: it stays on the old blue Mitele loading screen (#390). Its patch
+> (four native hooks, below) was removed in favour of the 8.1.19 one. Kept as research.
+
+
 Issue [#390](https://github.com/ajstrick81/morphe-androidtv-patches/issues/390), 2026-12-13. Static analysis only: the app streams only in Spain and wasn't installed on a device.
 
 ## Build

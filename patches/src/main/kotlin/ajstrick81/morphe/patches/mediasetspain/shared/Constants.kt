@@ -5,21 +5,25 @@ import app.morphe.patcher.patch.Compatibility
 import app.morphe.patcher.patch.FormFactor
 
 object Constants {
-    // Mediaset Infinity España TV (launcher name "MiTele"), the Android TV / Fire TV app.
-    // It is a separate app from the phone/tablet app com.mitelelite, which an earlier
-    // patch targeted by mistake (#390). This package has a LEANBACK_LAUNCHER activity and
-    // the Amazon Fire TV permission, so one build serves Google TV and Fire TV.
+    // Mediaset Infinity España TV (launcher name "MediasetInfinity"), the Android TV /
+    // Fire TV app. It is a separate app from the phone/tablet app com.mitelelite (#390).
+    // From 8.x it is the same WebView shell as the Italian app (it.mediaset.infinitytv),
+    // built for the Spain tenant; it requires android.software.leanback.
     val COMPATIBILITY = Compatibility(
         name = "Mediaset Infinity España TV",
         packageName = "tv.accedo.mitele_xdk",
         formFactor = FormFactor.TV,
         appIconColor = 0xB800FC,
         targets = listOf(
-            // 2026-12-13 (#390): static-only. All four hooks verified in the 2.15.1
-            // (versionCode 597) smali. NOT installed or played on any device yet (the app
-            // only streams in Spain). Experimental until the reporter (Fire TV and Xiaomi
-            // TV Box, Spain) confirms no ads on VOD, live and at launch.
-            AppTarget("2.15.1", isExperimental = true),
+            // 2026-12-16 (#390): static-only. APK pulled by @AlbertoMPC from his Xiaomi
+            // TV Box (Play Store build, versionCode 26071618). The shouldInterceptRequest
+            // seam and the Spain web app's ad hosts were checked; NOT installed or played
+            // on any device yet (the app only streams in Spain). Experimental until he
+            // confirms no ads on VOD, live and at launch on the Xiaomi box and Fire TV.
+            //
+            // 2.15.1 (the old native "MiTele" app) was dropped: it no longer starts
+            // (stuck on the loading screen, #390).
+            AppTarget("8.1.19", isExperimental = true),
         ),
     )
 }

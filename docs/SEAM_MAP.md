@@ -13,9 +13,9 @@ How each app delivers ads, where our patches cut in, and what proves it worked. 
 
 | Engine | Apps | How ads arrive | Seams that port within the family |
 |---|---|---|---|
-| **Google IMA / DAI client SDK** | paramount, mlbtv, tubi, foxone, rte, vix, mediasetspain | The app's player asks Google's IMA SDK (client-side) or DAI (server-stitched pods) for ad breaks. The ad schedule surfaces in Java/Kotlin as cue points, ad-break lists or an AdsManager. | Empty the cue-point / ad-break accessor; neuter AdsManager.start; null the SSAI AdsLoader getter; redirect live pods to a slate. Seams found in one IMA app usually port to the next (Fox One = Tubi-class). |
+| **Google IMA / DAI client SDK** | paramount, mlbtv, tubi, foxone, rte, vix | The app's player asks Google's IMA SDK (client-side) or DAI (server-stitched pods) for ad breaks. The ad schedule surfaces in Java/Kotlin as cue points, ad-break lists or an AdsManager. | Empty the cue-point / ad-break accessor; neuter AdsManager.start; null the SSAI AdsLoader getter; redirect live pods to a slate. Seams found in one IMA app usually port to the next (Fox One = Tubi-class). |
 | **Server-side stitching (SSAI) via manifest** | hbomax, pluto, espn, peacock, discoveryplus, tvunplugged | The CDN stitches ads into the stream itself. The only client-visible trace is the manifest (ad periods, DateRanges, ID3/beacon tags) and the host names that serve it. | Force a clean manifest (origin block, CDN fallback, ad-free URL swap); strip ad periods; or, for live passthrough SSAI, detect the break and MASK it (slate + mute). |
-| **Proprietary native / JS ad engine** | primevideo, netflix, disney, twitchatv, mediaset, joyn | The ad decision lives in the app's own runtime — a native library, a JS VM inside a .so, or a WebView — not in a standard SDK. | Find where the ad schedule crosses into the player (a response buffer, a JS function, an insertion-point accessor) and empty it there; native seams need re-pointing per version. |
+| **Proprietary native / JS ad engine** | primevideo, netflix, disney, twitchatv, mediaset, mediasetspain, joyn | The ad decision lives in the app's own runtime — a native library, a JS VM inside a .so, or a WebView — not in a standard SDK. | Find where the ad schedule crosses into the player (a response buffer, a JS function, an insertion-point accessor) and empty it there; native seams need re-pointing per version. |
 
 ## Coverage
 
@@ -31,7 +31,7 @@ How each app delivers ads, where our patches cut in, and what proves it worked. 
 | [hbomax](#hbomax) | Server-side stitching (SSAI) via manifest | 7.14.0.69, 7.9.0.61, 7.7.0.78, 7.5.0.73, 7.2.0.41 | 5 | 13 | yes (23 lines) | **no** |
 | [joyn](#joyn) | Proprietary native / JS ad engine | 6.5.2-ATV-605282491 | 1 | 1 | **no** | **no** |
 | [mediaset](#mediaset) | Proprietary native / JS ad engine | 8.1.20, 8.1.13 | 1 | 1 | yes (2 lines) | **no** |
-| [mediasetspain](#mediasetspain) | Google IMA / DAI client SDK | 2.15.1 | 1 | 4 | yes (5 lines) | **no** |
+| [mediasetspain](#mediasetspain) | Proprietary native / JS ad engine | 8.1.19 | 1 | 1 | **no** | **no** |
 | [mlbtv](#mlbtv) | Google IMA / DAI client SDK | 26.8.1.1 | 1 | 9 | yes (7 lines) | **no** |
 | [netflix](#netflix) | Proprietary native / JS ad engine | 13.0.1 build 25028, 13.2.1 build 27207, 13.2.2 build 27250 | 7 | 2 | **no** | **no** |
 | [paramount](#paramount) | Google IMA / DAI client SDK | 17.3.0, 16.19.0, 16.17.0, 16.12.0, 16.8.0 | 1 | 3 | **no** | **no** |
@@ -364,43 +364,32 @@ Runtime evidence (tags `HboManifestFilter`, `HboStreamSelector`, `HboSpeed`; fir
 
 Runtime evidence (tags `MediasetAds`; first 12 of 2):
 
-- I `blocked ad call: ` — MediasetAdBlocker.java:55
-- E `intercept failed; letting the request through` — MediasetAdBlocker.java:58
+- I `blocked ad call: ` — MediasetAdBlocker.java:60
+- E `intercept failed; letting the request through` — MediasetAdBlocker.java:63
 
 </details>
 
 ## mediasetspain
 
-**Package** `tv.accedo.mitele_xdk` · **Targets** `2.15.1` · **Engine** Google IMA / DAI client SDK
+**Package** `tv.accedo.mitele_xdk` · **Targets** `8.1.19` · **Engine** Proprietary native / JS ad engine
 
 | Layer | |
 |---|---|
-| Runtime | Native leanback app (`es.mediaset.apptv`, mostly unobfuscated) on Mediaset's player SDK `com.mediaset.player_sdk_android` (ExoPlayer 2) and ad module `com.mediaset.videoads`. One build for Android TV and Fire TV (LEANBACK_LAUNCHER + Amazon permission). Not related to the phone app `com.mitelelite`. |
-| Delivery | Client-side IMA VMAP: one AdsLoader.requestAds in BasePlayerFragment.onPlayerServiceBound, only when showPrerolls is true; VOD mid-rolls (PlayerVodFragment.playMidroll) start the same AdsManager. Live DAI channels go through PlayerLiveFragment.playDaiContent (server-stitched). Launch ad: AdActivity → VideoAdsComponent (IMA). Pause ad TVAdPauseView and in-content banner AdInContentView are image ads. |
-| Code seam | `BasePlayerFragment.preparePlayback(String, boolean)` (the only writer of adTag/showPrerolls), `AdActivity.initAds(String)`, `TVAdPauseView.showAdOnPause(AdDataResponse)`, `AdInContentView.showAdInContent(AdDataResponse)`. |
-| Patch action | showPrerolls forced false, so onPlayerServiceBound takes its own no-ads branch (hideAdPlayer, onPlayerDidSetup after 2 s) and no IMA request is made; initAds calls the activity's own goToMainActivity (the onAdsError path); the two overlay methods return before showing anything. |
-| Patch evidence | logcat tag MediasetSpainAds: `pre-roll/mid-roll ads off (showPrerolls true -> false)`, `skipped the launch ad`, `skipped a pause ad`, `skipped an in-content banner ad`. |
+| Runtime | From 8.x the same thin native shell as the Italian app (it.mediaset.mediasetplay.ctv, flavor androidtvEspProd): a WebView runs Mediaset's remote web app for the Spain tenant (static1.mediasetplay.mediaset.it/esp/app/ctv-lng/androidtv/, web app 2.4.12), media3 ExoPlayer driven over Media3JavascriptBridge. No ad SDK in Java. Not related to the phone app `com.mitelelite`. |
+| Delivery | Client-side, set by the Spain remote config (static3 .../config/1_852575063955_web_ebd582910068c30a56e266.json): IMA VMAP from pubads.g.doubleclick.net/gampad/ads (optionally via tv.springserve.com), FreeWheel 7cf6f.v.fwmrm.net, launch ad via IMA (openAppIu /20370287687/ctvmitele/vid-pub/portada), pause ad via gampad/adx tagless. googleIMA.daiEnabled is true (Italy: false): DAI live streams come from Mediaset's playback check and are fetched by the native player, outside the WebView. |
+| Code seam | Shell WebViewClient `shouldInterceptRequest` (BaseActivity$getClient$1), the same seam as the Italian patch. |
+| Patch action | Shared MediasetAdBlocker answers ad-decision hosts (fwmrm.net, doubleclick.net, springserve.com, 2mdn.net) with an empty 204 + CORS, so no ad is chosen. A failed launch-ad call goes to the splash code's abort(), which continues into the app. |
+| Patch evidence | logcat tag MediasetAds: `blocked ad call: <host><path>`. |
 | Device signature | _unknown_ |
-| Drift history | All hooks pin unobfuscated SDK/app names. Static-only on 2.15.1 (#390): hooks verified in the decompiled smali, never run on a device. The earlier com.mitelelite phone patch (#393) was removed: wrong app, and its AdProviderConfig.enabled() cut looped live channels on a phone. Next lead for live: playDaiContent / isDai. |
+| Drift history | 8.1.19 (versionCode 26071618) pulled from a reporter's Xiaomi TV Box (#390), checked statically. History: a com.mitelelite phone patch (#393) was the wrong app and looped live channels; the native 2.15.1 TV patch (#394, preparePlayback/AdActivity/TVAdPauseView/AdInContentView hooks) was dropped because 2.15.1 no longer starts. Ad logic is remote JS and can change without an APK update; fallback seam: remote config keys (disableVideoAdv, disableOpenAppAdv). |
 
-**Gaps:** Never installed or played on a device (Spain-only); Fire TV and Google TV both unverified. · Live DAI channels untouched. · Pause/banner ad image requests are still made; only the display is skipped.
+**Gaps:** Never installed or played on a device yet (Spain-only); Xiaomi TV Box and Fire TV results pending in #390. · Live DAI channels untouched (server-stitched, native player). · Launch-ad path is Spain-only (Italy has disableOpenAppAdv) and so not covered by the Italian field test.
 
 <details><summary>Patches and fingerprints (generated)</summary>
 
 | Patch | Fingerprint | Class / method | Returns | Strings | Action |
 |---|---|---|---|---|---|
-| Skip ads | `PreparePlaybackFingerprint` | `fragments/BasePlayerFragment`.`preparePlayback` | `V` |  | addInstructions `                 invoke-static {p2}, $EXTENSION->showPrerolls(Z)Z                 move-result p2             ` |
-| Skip ads | `AdActivityInitAdsFingerprint` | `ad/AdActivity`.`initAds` | `V` |  | addInstructions |
-| Skip ads | `TvShowAdOnPauseFingerprint` | `ui/TVAdPauseView`.`showAdOnPause` | `V` |  | addInstructions `                 invoke-static {}, $EXTENSION->skippedPauseAd()V                 return-void             ` |
-| Skip ads | `TvShowAdInContentFingerprint` | `ui/AdInContentView`.`showAdInContent` | `V` |  | addInstructions `                 invoke-static {}, $EXTENSION->skippedInContentAd()V                 return-void             ` |
-
-Runtime evidence (tags `MediasetSpainAds`; first 12 of 5):
-
-- I `pre-roll/mid-roll ads off (showPrerolls true -> false)` — MediasetSpainAds.java:25
-- D `showPrerolls already false` — MediasetSpainAds.java:27
-- I `skipped the launch ad` — MediasetSpainAds.java:34
-- I `skipped a pause ad` — MediasetSpainAds.java:39
-- I `skipped an in-content banner ad` — MediasetSpainAds.java:44
+| Skip ads | `ShouldInterceptRequestFingerprint` | `(custom matcher)`.`shouldInterceptRequest` | `Landroid/webkit/WebResourceResponse;` |  | apply |
 
 </details>
 
