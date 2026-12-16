@@ -37,6 +37,22 @@ The IMA script loads from Mediaset's own host (`APP_IMA_SDK_URL` = `static3.medi
 
 **Open leads.** Launch ad (Spain-only path) and `dynamicAdvActive` advslots were never field-tested in Italy. If an ad still shows, the AdGuard / logcat host list will say which call slipped through.
 
+## 8.1.20 (Fire TV build)
+
+Pulled by the reporter from his Fire TV (2026-12-16): a single APK, versionCode 26072015, flavor `firetvEspProd`, with the Amazon `COMRADE_CAPABILITIES` permission and the `com.amazon.webview` library. It loads `.../esp/app/ctv-lng/firetv/index.html`: the same web app version (2.4.12) and the same Spain remote config as the Android TV path. So Google Play and the Amazon Appstore ship different flavors under one package, and the patched 8.1.19 (Android TV) build won't install over the store 8.1.20 on a Fire TV.
+
+**Second WebViewClient.** `BaseActivity$startWebViewFlow$1` is a one-time local-storage migration client: it serves a blank page for the old local origin, dumps the old localStorage in `onPageFinished`, and then `BaseActivity` installs `getClient()` again and loads the web app. `onCreate` also installs `getClient$1`. So `getClient$1` is the client the web app runs under. The fingerprint now also requires `shouldOverrideUrlLoading`, which only `getClient$1` overrides. Drift check `OK` on both 8.1.19 and 8.1.20.
+
+## Field results (8.1.19, v1.69.1)
+
+Xiaomi TV Box, 2026-12-16 (#390): no ads on demand. A pre-roll before live **Telecinco** when not signed in, and before Telecinco and **Cuatro** when signed in. Other channels had none, and after a reboot none at all.
+
+What was checked about the live pre-roll:
+- Content IMA ads come from `getImaData().adTagUrl` (`mds-bd-ctv-player` chunk), built from the blocked `pubads` / SpringServe hosts.
+- The Joyn ads SDK (`ads-sdk-bundled-ott` chunk, `*.abs-prd.s.joyn.de`) only runs when the remote config has `JoynAds.enabled`. Spain's config has no Joyn block, and the player logs "JOYN_ADS disabled ... content without ads" otherwise.
+- The native side has no IMA, and media3's `HlsInterstitialsAdsLoader` is bundled but unused by the app. The bridge just plays the URL it is given.
+- `googleIMA.daiEnabled` is true for Spain, and Telecinco and Cuatro are the main channels. A pre-roll stitched into their DAI streams on the server would pass the blocker untouched. This is the leading explanation, not yet confirmed: the next step is a `MediasetAds` logcat while opening Telecinco live (a blocked ad call followed by an ad means a stitched ad).
+
 ## 2.15.1 (dropped)
 
 > 2.15.1 no longer starts: it stays on the old blue Mitele loading screen (#390). Its patch
