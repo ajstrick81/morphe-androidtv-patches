@@ -1,6 +1,6 @@
 # 📡 Pluto TV (Android TV) Ad Patch — Current State
 
-*Last updated: 2026-09-24 · Ships in release `v1.37.4`+ · Target APK
+*Last updated: 2026-12-18 · Ships in release `v1.37.4`+ · Target APK
 `5.66.0-leanback`*
 
 > This is the up-to-date write-up for the Pluto TV Android TV patch. It replaces
@@ -121,6 +121,23 @@ instant the show returns.
 7. **Enjoy ad-free on-demand Pluto TV.**
 
 **No DNS, no VPN, no proxy, no root.**
+
+### Continue Watching (v17)
+
+Pluto saves your watch position through two hosts: `tm.pluto.tv` (Tealium
+settings that switch the tracker on) and `sparrow.pluto.tv` (the tracker that
+stores your resume point). If you run a DNS or VPN blocker (Pi-hole, AdGuard,
+NextDNS, Windscribe R.O.B.E.R.T.), **allow both**, or watched titles never show
+up in Continue Watching
+([#300](https://github.com/ajstrick81/morphe-androidtv-patches/issues/300)).
+
+**Fire TV:** on a Fire TV Cube, builds patched from the Google Play Android TV
+APK (17.3.0 with Skip ads (v17), and 17.4.0 even without it) never saved a
+resume point. Amazon's Appstore build (17.6.0, versionCode 520001075) with the
+same hooks saved and resumed correctly, past removed mid-rolls (field report by
+[willster78](https://github.com/willster78), 2026-12-18). Skip ads (v17)
+doesn't target 17.6.0 yet; adding it needs the Amazon APK for a fingerprint
+check.
 
 ### Optional DNS companion (belt-and-suspenders, NOT required)
 
