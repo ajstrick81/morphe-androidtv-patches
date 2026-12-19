@@ -37,7 +37,7 @@ How each app delivers ads, where our patches cut in, and what proves it worked. 
 | [paramount](#paramount) | Google IMA / DAI client SDK | 17.3.0, 16.19.0, 16.17.0, 16.12.0, 16.8.0 | 1 | 3 | **no** | **no** |
 | [peacock](#peacock) | Server-side stitching (SSAI) via manifest | 7.8.100, 7.10.102 | 3 | 10 | yes (6 lines) | **no** |
 | [pluto](#pluto) | Server-side stitching (SSAI) via manifest | 5.66.0-leanback, 17.3.0 | 6 | 11 | yes (31 lines) | yes |
-| [primevideo](#primevideo) | Proprietary native / JS ad engine | 6.23.23+v15.5.0.70-armv7a, 6.24.7+v16.0.0.332-allAbis, 6.24.13+v16.0.1.93-allAbis, 6.24.15+v16.0.1.422-allAbis | 8 | 12 | yes (94 lines) | yes |
+| [primevideo](#primevideo) | Proprietary native / JS ad engine | 6.23.23+v15.5.0.70-armv7a, 6.24.7+v16.0.0.332-allAbis, 6.24.13+v16.0.1.93-allAbis, 6.24.15+v16.0.1.422-allAbis | 8 | 12 | yes (99 lines) | yes |
 | [raiplay](#raiplay) | ? | 5.0.1, 5.0.0 | 3 | 3 | **no** | **no** |
 | [rte](#rte) | Google IMA / DAI client SDK | 3.160.3 | 1 | 3 | **no** | **no** |
 | [tubi](#tubi) | Google IMA / DAI client SDK | 10.40.5000 | 2 | 13 | yes (2 lines) | **no** |
@@ -621,7 +621,7 @@ Runtime evidence (tags `MORPHE-DASH-MF`, `MORPHE-PLUTO-SLATE`, `MORPHE-PLUTO-MPD
 | Prime Video live commercial-break slate _(opt-in)_ | `EngineSetPropertyFingerprint` | `(custom matcher)`.`setProperty` | `I` |  | addInstructions `,         )         EngineShutdownFingerprint.methodOrNull?.addInstructions(             0, ` |
 | Prime Video live commercial-break slate _(opt-in)_ | `EngineShutdownFingerprint` | `(custom matcher)`.`shutdown` | `I` |  | addInstructions `invoke-static/range { p0 .. p0 }, $HELPER->onEngineGone(Ljava/lang/Object;)V` |
 | Prime Video live commercial-break slate _(opt-in)_ | `EngineDestroyFingerprint` | `(custom matcher)`.`destroy` | `I` |  | addInstructions `invoke-static/range { p0 .. p0 }, $HELPER->onEngineGone(Ljava/lang/Object;)V` |
-| Prime Video live commercial-break slate _(opt-in)_ | `VideoProcessOutputBufferFingerprint` | `(custom matcher)`.— | `Z` | `dropVideoBuffer` | addInstructions `invoke-static/range { p10 .. p11 }, $HELPER->onFrame(J)V` |
+| Prime Video live commercial-break slate _(opt-in)_ | `VideoProcessOutputBufferFingerprint` | `(custom matcher)`.— | `Z` | `dropVideoBuffer` | addInstructions `invoke-static/range { p8 .. p14 }, $HELPER->onFrameEx(IIJZZLjava/lang/Object;)V` |
 | Clone Prime Video _(opt-in)_ | — | — | — |  |  |
 | Prime Video extension | — | — | — |  |  |
 | Override certificate pinning _(opt-in)_ | — | — | — |  |  |
@@ -629,7 +629,7 @@ Runtime evidence (tags `MORPHE-DASH-MF`, `MORPHE-PLUTO-SLATE`, `MORPHE-PLUTO-MPD
 | Bundle native ad-strip hook | — | — | — |  |  |
 | Load native ad-strip hook | `ApplicationOnCreateFingerprint` | `primevideo/PrimeVideoApplication`.`onCreate` | `V` |  | addInstructions |
 
-Runtime evidence (tags `SkipAdsPatch`, `MORPHE-PV-SLATE`, `PVNativeHook`; first 12 of 94):
+Runtime evidence (tags `SkipAdsPatch`, `MORPHE-PV-SLATE`, `PVNativeHook`; first 12 of 99):
 
 - I `skipAllMedia3AdGroups: entries=` — SkipAdsPatch.java:99
 - E `skipAllMedia3AdGroups failed` — SkipAdsPatch.java:103
@@ -637,12 +637,12 @@ Runtime evidence (tags `SkipAdsPatch`, `MORPHE-PV-SLATE`, `PVNativeHook`; first 
 - E `skipAllExo2AdGroups failed` — SkipAdsPatch.java:135
 - I `enforceAdBlock: blocking getVideoAds (ad decisioning)` — SkipAdsPatch.java:170
 - I `enforceAdBlock: blocking ` — SkipAdsPatch.java:218
+- I `DIAG build …: SEC/FMT/PROP lines on (logging only)` — PrimeVideoLiveSlateDiag.kt:79
+- I `DIAG ${if (on) ` — PrimeVideoLiveSlateDiag.kt:95
+- I `FMT …` — PrimeVideoLiveSlateDiag.kt:111
 - I `registered … (onHold=… ms)` — PrimeVideoLiveSlateHelper.kt:178
-- I `preview: showing slate for … s` — PrimeVideoLiveSlateHelper.kt:181
-- I `engine captured (…@…)` — PrimeVideoLiveSlateHelper.kt:205
-- W `onFrame failed: …` — PrimeVideoLiveSlateHelper.kt:241
-- I `splice: stream clock jumped back … ms` — PrimeVideoLiveSlateHelper.kt:264
-- I `cadence armed: ${if (fam == 0) ` — PrimeVideoLiveSlateHelper.kt:286
+- I `preview: showing slate for … s` — PrimeVideoLiveSlateHelper.kt:182
+- I `engine captured (…@…)` — PrimeVideoLiveSlateHelper.kt:206
 
 </details>
 

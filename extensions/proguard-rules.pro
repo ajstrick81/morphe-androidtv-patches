@@ -190,6 +190,7 @@
     public static void onEngineGone(java.lang.Object);
     public static java.lang.String filterProperty(java.lang.Object, java.lang.String, java.lang.String);
     public static void onFrame(long);
+    public static void onFrameEx(int, int, long, boolean, boolean, java.lang.Object);
 }
 
 # ESPN Android TV — live passthrough-SSAI slate overlay helper. Called directly

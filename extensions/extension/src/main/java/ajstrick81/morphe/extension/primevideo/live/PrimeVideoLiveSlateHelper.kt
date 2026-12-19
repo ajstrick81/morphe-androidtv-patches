@@ -176,6 +176,7 @@ object PrimeVideoLiveSlateHelper {
         val app = activity.applicationContext
         netExecutor.execute { appSmile(app) }
         Log.i(TAG, "registered ${activity.javaClass.simpleName} (onHold=${onHoldUs / 1000} ms)")
+        PrimeVideoLiveSlateDiag.banner()
         if (markerExists(activity, PREVIEW_MARKER)) {
             mainHandler.postDelayed({
                 Log.i(TAG, "preview: showing slate for ${PREVIEW_MS / 1000} s")
@@ -220,6 +221,7 @@ object PrimeVideoLiveSlateHelper {
      */
     @JvmStatic
     fun filterProperty(engine: Any?, key: String?, value: String?): String? {
+        try { PrimeVideoLiveSlateDiag.property(key, value) } catch (t: Throwable) { Log.w(TAG, "diag property failed: $t") }
         if (key != "audioVolume" || value == null) return value
         if (!muted) {
             appVolume = value
@@ -239,6 +241,21 @@ object PrimeVideoLiveSlateHelper {
             frame(ptsUs)
         } catch (t: Throwable) {
             Log.w(TAG, "onFrame failed: $t")
+        }
+    }
+
+    /**
+     * Diagnostic build (#381): processOutputBuffer's bufferFlags, sampleCount,
+     * bufferPresentationTimeUs, isDecodeOnlyBuffer, isLastBuffer and Format
+     * (p8..p14). Runs the detector exactly as [onFrame] does, then logs.
+     */
+    @JvmStatic
+    fun onFrameEx(flags: Int, samples: Int, ptsUs: Long, isDecodeOnly: Boolean, isLast: Boolean, format: Any?) {
+        onFrame(ptsUs)
+        try {
+            PrimeVideoLiveSlateDiag.frame(ptsUs, flags, samples, isDecodeOnly, format)
+        } catch (t: Throwable) {
+            Log.w(TAG, "diag frame failed: $t")
         }
     }
 
@@ -301,10 +318,12 @@ object PrimeVideoLiveSlateHelper {
             spliceArmedUs = 0
             inBreak = true
             Log.i(TAG, "PVLIVE break=on (slow ${slowRunUs / 1000} ms at ~${fps(d)} fps, base ~${fps(base)} fps${if (spliceHit) ", after splice" else ""})")
+            PrimeVideoLiveSlateDiag.transition(true)
             mainHandler.post { showSlate("cadence") }
         } else if (inBreak && fastRunUs >= OFF_HOLD_US) {
             inBreak = false
             Log.i(TAG, "PVLIVE break=off (fast ${fastRunUs / 1000} ms)")
+            PrimeVideoLiveSlateDiag.transition(false)
             mainHandler.post { if (!previewing) hideSlate("cadence") }
         }
 
@@ -319,6 +338,7 @@ object PrimeVideoLiveSlateHelper {
     }
 
     private fun resetCadence() {
+        PrimeVideoLiveSlateDiag.reset()
         lastPtsUs = Long.MIN_VALUE
         family = -1; fam60Us = 0; fam50Us = 0; fastRunUs = 0; slowRunUs = 0
         armed = false

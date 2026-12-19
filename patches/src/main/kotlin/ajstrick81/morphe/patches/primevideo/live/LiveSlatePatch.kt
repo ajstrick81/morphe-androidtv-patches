@@ -88,9 +88,12 @@ val primeVideoLiveSlatePatch = bytecodePatch(
             0, "invoke-static/range { p0 .. p0 }, $HELPER->onEngineGone(Ljava/lang/Object;)V",
         )
 
-        // L3 — frame cadence: p10/p11 = bufferPresentationTimeUs (long).
+        // L3 — frame cadence. Diagnostic build (#381): p8..p14 = bufferFlags (I),
+        // sampleCount (I), bufferPresentationTimeUs (J), isDecodeOnlyBuffer (Z),
+        // isLastBuffer (Z), Format. onFrameEx runs the same detector as onFrame(J)
+        // and also logs per-second spacing and Format changes.
         VideoProcessOutputBufferFingerprint.methodOrNull?.addInstructions(
-            0, "invoke-static/range { p10 .. p11 }, $HELPER->onFrame(J)V",
+            0, "invoke-static/range { p8 .. p14 }, $HELPER->onFrameEx(IIJZZLjava/lang/Object;)V",
         )
     }
 }
