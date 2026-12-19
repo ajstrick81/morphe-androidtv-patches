@@ -8,6 +8,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.removeInstruction
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 @Suppress("unused")
@@ -236,9 +237,38 @@ val skipAdsPatch = bytecodePatch(
         //
         // Note: removeInstruction is called twice on index 16 because after
         // the first removal index 17 shifts down to become index 16.
+        //
+        // Matched by field name, not by index (#404). 7.11.200 has no
+        // freewheelModule at all: its index 16 is psfSgaiModule (PSF server-
+        // guided ad insertion), and removing that is what keeps ads out on
+        // that build (willster78, device-tested on a Fire TV Cube). So remove
+        // freewheelModule where it exists (7.8.100 / 7.10.102, unchanged
+        // behaviour) and psfSgaiModule only where there is no FreeWheel
+        // module. If neither import is found, fail the patch rather than
+        // silently cut some other module out of the DI graph.
         FreewheelModuleSkipFingerprint.method.apply {
-            removeInstruction(16) // iget-object v0, freewheelModule
-            removeInstruction(16) // import$default(...) — now shifted to 16
+            val instructions = implementation!!.instructions
+            fun moduleImportIndex(field: String) = instructions.indexOfFirst { instruction ->
+                instruction.opcode == Opcode.IGET_OBJECT &&
+                    ((instruction as ReferenceInstruction).reference as? FieldReference)?.let {
+                        it.name == field &&
+                            it.definingClass == "Lcom/sky/core/player/sdk/addon/di/AddonInjectorImpl;"
+                    } == true
+            }
+            val index = moduleImportIndex("freewheelModule").takeIf { it >= 0 }
+                ?: moduleImportIndex("psfSgaiModule")
+            check(index >= 0) {
+                "Layer 8: AddonInjectorImpl.di\$lambda\$0 imports neither freewheelModule nor psfSgaiModule"
+            }
+            val importCall = instructions.getOrNull(index + 1)
+            check(
+                (importCall as? ReferenceInstruction)?.let {
+                    (it.reference as? MethodReference)?.name == "import\$default"
+                } == true
+            ) { "Layer 8: the ad module's iget-object at $index isn't followed by import\$default" }
+
+            removeInstruction(index) // iget-object vX, <ad module field>
+            removeInstruction(index) // import$default(...) — shifted down into index
         }
 
         // ── Layer 9 ─────────────────────────────────────────────────────────

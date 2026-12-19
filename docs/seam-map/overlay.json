@@ -141,7 +141,7 @@
       "action": "Swap to the ad-free manifest path; block ad hosts in OkHttp.",
       "patch_evidence": "Extension log lines (see generated section).",
       "device_signature": null,
-      "drift": null,
+      "drift": "7.11.200 drops the FreeWheel DI module; Layer 8 now matches by field name and removes psfSgaiModule (PSF server-guided ad insertion) where there is no freewheelModule (#404).",
       "gaps": [
         "Live not covered.",
         "Device signature not captured."
@@ -151,7 +151,7 @@
       "engine": "ima-dai",
       "runtime": "Fox IMA-DAI SDK.",
       "delivery": "Client-side ad decisions through the Fox SDK.",
-      "seam": "SDK ad hooks 1/2/3/5/6 (per-version R8 class renames).",
+      "seam": "SDK ad hooks 1/2/3/5/6 (per-version R8 class renames); Hook 11 empties the cue-point array the AdsPlayDelegate turns into a media3 AdPlaybackState, so mid-roll slots no longer split the content period (#405).",
       "action": "Skip ads at the SDK boundary.",
       "patch_evidence": null,
       "device_signature": null,

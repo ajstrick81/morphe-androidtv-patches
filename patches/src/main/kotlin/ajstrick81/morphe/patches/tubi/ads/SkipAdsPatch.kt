@@ -168,5 +168,21 @@ val skipAdsPatch = bytecodePatch(
         // house promos. return-void skips posting show=true / the bitmap to the
         // observed LiveData, so PauseAdsView is never raised — no pause ad.
         TubiPauseAdsManagerShowImageFingerprint.method.addInstructions(0, "return-void")
+
+        // Hook 11 — AdsPlayDelegate cue points -> AdPlaybackState (see Fingerprints.kt)
+        //
+        // Replace the cue-point array with an empty one on entry. AdPlaybackState
+        // then has zero ad groups, so content plays as one continuous period: no
+        // content-period end or codec flush at each blocked mid-roll, and
+        // rainmaker is never asked for those breaks. Hook 9 stays as a second
+        // layer. p3 is the long[] (p0 = this); reusing it as the size register
+        // avoids touching a scratch register that may hold live state.
+        TubiCuePointsAdPlaybackStateFingerprint.method.addInstructions(
+            0,
+            """
+                const/4 p3, 0x0
+                new-array p3, p3, [J
+            """
+        )
     }
 }
