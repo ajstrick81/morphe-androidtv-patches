@@ -141,7 +141,7 @@
       "action": "Swap to the ad-free manifest path; block ad hosts in OkHttp.",
       "patch_evidence": "Extension log lines (see generated section).",
       "device_signature": null,
-      "drift": null,
+      "drift": "7.11.200 drops the FreeWheel DI module; Layer 8 now matches by field name and removes psfSgaiModule (PSF server-guided ad insertion) where there is no freewheelModule (#404).",
       "gaps": [
         "Live not covered.",
         "Device signature not captured."

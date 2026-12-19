@@ -2504,7 +2504,7 @@
           "id": "skipAdsPatch",
           "kind": "bytecodePatch",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/peacock/ads/SkipAdsPatch.kt",
-          "line": 14,
+          "line": 15,
           "name": "Skip ads",
           "description": "Disables ad delivery via Sky SDK surgical targets (FreeWheel DI module skip, MediaTailor SSAI layers, ad-break-started no-op), AdBlockInterceptor wiring on both the app NetworkingKt OkHttp client and the Sky SDK addon network client, and a WebView shouldInterceptRequest wrapper. Validated v7.5.102, v7.6.100 and v7.8.100.",
           "uses": [
@@ -2630,7 +2630,8 @@
       ],
       "targets": [
         "7.8.100",
-        "7.10.102"
+        "7.10.102",
+        "7.11.200"
       ],
       "summary": {
         "patches": 3,
