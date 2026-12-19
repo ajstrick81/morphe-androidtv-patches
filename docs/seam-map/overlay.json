@@ -44,7 +44,8 @@
       "gaps": [
         "Pause-ad slips past PATCH B.",
         "REARM and the follow-up sweep not yet device-verified; outside the follow-up windows, a rebuild while awake with the old copy intact is caught only at the next periodic check (up to 5 min, 15 on Amazon).",
-        "Device signature not captured."
+        "Device signature not captured.",
+        "13.2.5 build 29005 (APKMirror, 2026-12-12) is NOT a plain bump (static check 2026-12-19): the DexGuard CertCheck literal \"CertCheck failed, crash!!!\" is gone from the dex (no \"CertCheck\"/\"DexGuard\" strings; the dex now keeps .line debug info), so Disable Netflix CertCheck can't match it. Unknown whether the check was removed or hidden; needs a device run of a re-signed 13.2.5 without that patch. Unchanged: NetflixApplication.onCreate (now .locals 38), the 16 relative component names, extractNativeLibs=false, base__abi split. The libgibbon bootstrap anchor is present once, at vaddr 0x3c6bf8b instead of the pinned 0x3c70f31 (the scan fallback covers it). The ad-kill JS anchors are in runtime-downloaded JS, not the APK. The #385 -14 flag setter is in the same shape: private static void (Context) writing nf_service_not_whitelisted_exception=true (o/setDescriptionViewTextColor$cancel.notify on 13.2.5)."
       ]
     },
     "disney": {
