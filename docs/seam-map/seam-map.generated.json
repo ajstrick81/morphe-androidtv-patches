@@ -4497,6 +4497,21 @@
           ]
         },
         {
+          "id": "TubiCuePointsAdPlaybackStateFingerprint",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/tubi/ads/Fingerprints.kt",
+          "line": 179,
+          "parameters": [
+            "Lcom/tubi/android/player/core/player/PlayerHandlerScope;",
+            "Ljava/lang/Object;",
+            "[J"
+          ],
+          "hasCustomMatcher": false,
+          "note": "Hook 11 — AdsPlayDelegate impl that builds the media3 AdPlaybackState from the title's cue points (R8 name in 10.40.5000: LNf/X;->b). It calls new AdPlaybackState(adsId, cuePoints), which makes one ad group per cue point. media3 ends the content period at every ad group still to play, so even with Hook 9 failing the rainmaker fetch, each mid-roll slot became a stream end + decoder flush + restart from the previous keyframe: a visible freeze or jump back (#405, found and device-tested by willster78). Anchored on the parameter-check literal \"cuePointsInMicroSecond\", which is unique to this method; the class/method names churn per release.",
+          "usedBy": [
+            "Skip ads"
+          ]
+        },
+        {
           "id": "AdjustInitSdkFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/tubi/privacy/Fingerprints.kt",
           "line": 13,
@@ -4614,6 +4629,11 @@
               "fingerprint": "TubiPauseAdsManagerShowImageFingerprint",
               "call": "addInstructions",
               "smali": "return-void"
+            },
+            {
+              "fingerprint": "TubiCuePointsAdPlaybackStateFingerprint",
+              "call": "addInstructions",
+              "smali": "\n                const/4 p3, 0x0\n                new-array p3, p3, [J\n            "
             }
           ]
         },
@@ -4675,7 +4695,7 @@
       ],
       "summary": {
         "patches": 2,
-        "fingerprints": 13,
+        "fingerprints": 14,
         "unusedFingerprints": [],
         "runtimeMessages": 2
       }

@@ -156,6 +156,8 @@ Read more: [system design teardown](docs/NETFLIX_ATV_SYSTEM_DESIGN.md) · [Fire 
 
 Open the [Tubi (Android TV) listing](https://www.apkmirror.com/apk/tubi-tv/tubi-free-movies-live-tv-android-tv/) and select version **`10.40.5000`**. Use this listing, not "Tubi (Fire TV)" or the phone listing.
 
+- **No pause at ad slots (#405):** Skip ads now also clears each title's ad cue points, so the picture no longer briefly freezes or jumps back where a mid-roll would have been. Thanks to [willster78](https://github.com/willster78) for finding the cause and testing the fix.
+
 </details>
 
 <a id="vix"></a>
