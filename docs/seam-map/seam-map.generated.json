@@ -2170,6 +2170,20 @@
           ]
         },
         {
+          "id": "NotWhitelistedFlagSetterFingerprint",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/netflix/misc/whitelist/Fingerprints.kt",
+          "line": 27,
+          "returnType": "V",
+          "parameters": [
+            "Landroid/content/Context;"
+          ],
+          "hasCustomMatcher": false,
+          "note": "───────────────────────────────────────────────────────────────────────────── The setter for Netflix's \"not on the device-idle whitelist\" flag (#385). Netflix starts NetflixService from background work through a \"safeStartService for whitelisted device\" helper. On Android 8+ that background start is refused for an app that isn't on the device-idle (battery-optimization) allow list, which is the case for the clone. The helper's catch block calls this small static method, which writes the shared pref nf_service_not_whitelisted_exception = true The next MainActivity.onCreate sees it, shows label_whitelisting_error (\"This device is not optimized for Netflix (-14)\") once, and clears it. Obfuscated names rotate per build (25028: o/requireContext$M1cMYXGO.M135Cu0D; 27249: o/setHeadersTransitionOnBackEnabled$N.MoMD214; 29005: o/setDescriptionViewTextColor$cancel.notify), so we anchor on the pref key. Three methods reference the key: this setter (Context)V, the start helper (Context, Intent)V and MainActivity.onCreate. The (Context)V signature picks the setter; it matched exactly one method in 13.0.1 25028, 13.2.2 27249 and 13.2.5 29005 (static check, 2026-12-19). No accessFlags: it is private static final today, and an exact flag match is what broke the v16 Prime Video loader. ─────────────────────────────────────────────────────────────────────────────",
+          "usedBy": [
+            "Suppress Netflix -14 dialog"
+          ]
+        },
+        {
           "id": "NetflixApplicationOnCreateFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/netflix/nativehook/Fingerprints.kt",
           "line": 30,
@@ -2232,6 +2246,22 @@
           ]
         },
         {
+          "id": "suppressNotWhitelistedDialogPatch",
+          "kind": "bytecodePatch",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/netflix/misc/whitelist/SuppressNotWhitelistedDialogPatch.kt",
+          "line": 31,
+          "name": "Suppress Netflix -14 dialog",
+          "description": "Stops the \\\"This device is not optimized for Netflix (-14)\\\" message the clone shows once after a reboot. It comes from the clone not being on Android's battery-optimization allow list, not from a device check, and pressing OK already lets Netflix carry on. Only the message is removed; nothing extra runs in the background. Opt-in.",
+          "default": false,
+          "uses": [
+            {
+              "fingerprint": "NotWhitelistedFlagSetterFingerprint",
+              "call": "addInstructions",
+              "smali": "return-void"
+            }
+          ]
+        },
+        {
           "id": "bundleGadgetPatch",
           "kind": "resourcePatch",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/netflix/nativehook/BundleGadgetPatch.kt",
@@ -2279,8 +2309,8 @@
         "13.2.2 build 27250"
       ],
       "summary": {
-        "patches": 7,
-        "fingerprints": 2,
+        "patches": 8,
+        "fingerprints": 3,
         "unusedFingerprints": [],
         "runtimeMessages": 0
       }

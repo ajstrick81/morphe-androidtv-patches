@@ -21,6 +21,11 @@ import ajstrick81.morphe.patches.netflix.shared.Constants
 // still refused, exactly as it is today. Nothing new runs in the background and
 // the clone isn't added to any allow list, so there's no memory cost (unlike the
 // `dumpsys deviceidle whitelist` workaround, which keeps the boot process alive).
+//
+// Device-tested 2026-12-19 by forumaster on a Fire TV Stick 4K Max (AFTKA, Fire OS
+// 7.7.1.3), 13.0.1 build 25028: the forced DET job and a real reboot both still
+// logged the refusal, and neither showed -14 (a control APK did). Opt-in, per the
+// repo rule that changes beyond ad removal stay opt-in.
 // ─────────────────────────────────────────────────────────────────────────────
 @Suppress("unused")
 val suppressNotWhitelistedDialogPatch = bytecodePatch(
@@ -28,7 +33,8 @@ val suppressNotWhitelistedDialogPatch = bytecodePatch(
     description = "Stops the \"This device is not optimized for Netflix (-14)\" message the " +
         "clone shows once after a reboot. It comes from the clone not being on Android's " +
         "battery-optimization allow list, not from a device check, and pressing OK already " +
-        "lets Netflix carry on. Only the message is removed; nothing extra runs in the background.",
+        "lets Netflix carry on. Only the message is removed; nothing extra runs in the background. Opt-in.",
+    default = false,
 ) {
     compatibleWith(Constants.COMPATIBILITY)
 

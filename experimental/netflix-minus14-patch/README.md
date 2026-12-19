@@ -1,38 +1,26 @@
-# Netflix -14 dialog patch (held, not shipping)
+# Netflix -14 dialog patch (promoted)
 
-**Status:** prototype, held until it has run on a device (decision 2026-12-19).
-Nothing here is built or shipped. CI only builds `patches/src/`.
+**Status:** moved into `patches/src/` on 2026-12-19 as the opt-in patch
+**Suppress Netflix -14 dialog**
+(`patches/src/main/kotlin/ajstrick81/morphe/patches/netflix/misc/whitelist/`).
+This folder only keeps the record.
 
-## What it is
+## What was learned
 
-A Morphe bytecode patch, **Suppress Netflix -14 dialog**, for the clone's one-time
-"This device is not optimized for Netflix (-14)" message after a reboot
-([#385](https://github.com/ajstrick81/morphe-androidtv-patches/issues/385)).
-
-- `Fingerprints.kt`: finds the method that writes the shared pref
-  `nf_service_not_whitelisted_exception=true`, by that string plus a
-  `(Landroid/content/Context;)V` signature. No access flags.
-- `SuppressNotWhitelistedDialogPatch.kt`: puts `return-void` at index 0 of it, so
-  the flag is never set and the dialog never shows. The background service start
-  is still refused, as it is today.
+- The -14 message is a flag, `nf_service_not_whitelisted_exception=true`, that Netflix
+  writes when Android refuses its background `NetflixService` start because the clone
+  isn't on the device-idle allow list. `return-void` at index 0 of the setter stops it.
+  The refusal itself is unchanged, so nothing new runs in the background.
+- The fingerprint (string `nf_service_not_whitelisted_exception` plus a
+  `(Landroid/content/Context;)V` signature) statically matches exactly one method in
+  13.0.1 build 25028, 13.2.2 build 27249 and 13.2.5 build 29005.
+- It was held here until a device run. forumaster ran it on 2026-12-19 on a Fire TV
+  Stick 4K Max (AFTKA, Fire OS 7.7.1.3), 13.0.1 build 25028, with CI build `d41d758`
+  ([#385](https://github.com/ajstrick81/morphe-androidtv-patches/issues/385#issuecomment-7873987933)).
+  A control APK showed -14 after the forced DET job. The test APK showed the same refusal
+  and no -14, both after the forced job and after a real reboot.
+- 13.2.2 build 27250 (a stable target) wasn't checked separately. If the fingerprint
+  doesn't match there, the patch fails at patch time; it can't misfire.
 
 The mechanism and the code locations per build are in
 [`docs/analysis/netflix/2026-12_minus14-and-13.2.5-recon.md`](../../docs/analysis/netflix/2026-12_minus14-and-13.2.5-recon.md).
-
-## What has been checked
-
-- Statically: the fingerprint matches exactly one method in 13.0.1 build 25028,
-  13.2.2 build 27249 and 13.2.5 build 29005.
-- **Not checked:** 13.2.1 build 27207 and 13.2.2 build 27250 (our targets), a
-  compile, a patch run, or a device run.
-
-## To ship it
-
-1. Move both `.kt` files to
-   `patches/src/main/kotlin/ajstrick81/morphe/patches/netflix/misc/whitelist/`
-   (the package line already matches) and let CI build it.
-2. Patch a supported build and run the test in the recon notes
-   ([Testing the patch](../../docs/analysis/netflix/2026-12_minus14-and-13.2.5-recon.md#testing-the-patch)):
-   the `jobscheduler` reproduction, then a real reboot. Both should show no -14.
-3. Update the Netflix FAQ and README, which currently give only the allow-list
-   workaround, and the patch list in `docs/NETFLIX_ANNOUNCEMENT.md`.
