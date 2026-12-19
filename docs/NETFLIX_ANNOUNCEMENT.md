@@ -182,7 +182,8 @@ then stays in memory (about 135 MB measured on a Fire TV Cube) instead of being 
 about 15 seconds after boot. Fire OS still closes it if memory runs low, but that can
 matter more on low-memory sticks. A patch-level fix is being looked at
 ([#385](https://github.com/ajstrick81/morphe-androidtv-patches/issues/385), diagnosed by
-[willster78](https://github.com/willster78)).
+[willster78](https://github.com/willster78); research notes in
+[`docs/analysis/netflix/`](analysis/netflix/2026-12_minus14-and-13.2.5-recon.md)).
 
 **Two Netflix icons is annoying — can I hide stock?** You can move it out of the
 way, but don't disable or uninstall it — the clone needs it present to start.
