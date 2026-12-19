@@ -120,6 +120,9 @@ function runTest() {
   ok(T.scannable({ file: { path: '/dev/zero' } }) === true, '/dev/zero is scannable');
   ok(T.scannable({ file: { path: '/dev/mali0' } }) === false, '/dev/mali is NOT scannable');
   ok(T.scannable({ file: { path: '/proc/self/maps' } }) === false, '/proc is NOT scannable');
+  ok(T.scannable({ file: { path: '/dev/ashmem/dalvik-main space (region space) (deleted)' } }) === false, 'ART Java heap (ashmem) is NOT scannable (#376)');
+  ok(T.scannable({ file: { path: '/dev/ashmem/dalvik-large object space allocation (deleted)' } }) === false, 'ART large object space (ashmem) is NOT scannable (#376)');
+  ok(T.scannable({ file: { path: '/dev/ashmem/some-other-region (deleted)' } }) === true, 'other ashmem stays scannable');
 
   // Test 2: Pool limits in-flight scans to AS_MAX=2
   const rg = [];
