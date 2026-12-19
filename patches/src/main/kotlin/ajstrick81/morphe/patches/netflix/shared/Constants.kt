@@ -43,8 +43,10 @@ object Constants {
             // 13.2.2 (27250): target for household suppression and ad-kill.
             // Application anchor re-verified against real bytecode (onCreate .locals 4,
             // instr 0 const-string v0); CertCheck literal present.
-            // Verified on-device (AFTKM, Fire OS 8, armv7a).
-            AppTarget("13.2.2 build 27250", isExperimental = true),
+            // Verified on-device (AFTKM, Fire OS 8, armv7a) and in sustained use on an
+            // Onn 4K; promoted to stable 2026-12-19. Build 27249, also on APKMirror, is a
+            // separate versionName and is not a target (static check only, #385 notes).
+            AppTarget("13.2.2 build 27250"),
         )
     )
 }

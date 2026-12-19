@@ -1,8 +1,8 @@
 # 🍿 Netflix (Android TV) Ad Patch — Current State
 
 *Last updated: 2026-12-19 · Target APKs
-`13.0.1 build 25028` (stable), `13.2.1 build 27207` (**experimental**), and
-`13.2.2 build 27250` (**experimental**) — all armeabi-v7a*
+`13.0.1 build 25028` (stable), `13.2.2 build 27250` (stable), and
+`13.2.1 build 27207` (**experimental**) — all armeabi-v7a*
 
 > This is the up-to-date write-up for the Netflix Android TV patch. It replaces
 > the details in the original Reddit post where they differ. That earlier Reddit
@@ -106,10 +106,11 @@ you open the clone instead. Log into the clone once and you're set.
    <https://morphe.software/add-source?github=ajstrick81/morphe-androidtv-patches>
 2. **Get the right APK.** On APKMirror, open the **Netflix (Android TV)** listing
    (publisher *Netflix, Inc.*, package `com.netflix.ninja`) and get version
-   **`13.0.1 build 25028`** (stable), **`13.2.1 build 27207`** (experimental), or
-   **`13.2.2 build 27250`** (experimental — see note below). This listing has
+   **`13.0.1 build 25028`** (stable), **`13.2.2 build 27250`** (stable — see note
+   below), or **`13.2.1 build 27207`** (experimental). Check the build number:
+   APKMirror also lists a `13.2.2 build 27249`, which is not supported. This listing has
    **no App Bundle** — download the single **`armeabi-v7a`** APK. Morphe Manager
-   flags 13.2.1 and 13.2.2 as experimental. Note that the household suppression
+   flags 13.2.1 as experimental. Note that the household suppression
    layers (`Suppress Household Prompt`) are client-side prompt and UI suppression
    only.
 3. **Patch it.** In Morphe, select **Netflix** and apply the patch set:
@@ -217,8 +218,8 @@ re-anchor rather than the pristine exact anchors — safe and verify-checked, bu
 a cleaner exact re-pin is still planned. If you prefer the most battle-tested
 build, stay on `13.0.1 build 25028`.
 
-**13.2.2 build 27250 (experimental):** verified on-device on a Fire TV Stick 4K Max
-2nd gen (AFTKM, Fire OS 8, armv7a). Features full client-side household prompt
+**13.2.2 build 27250 (stable since 2026-12-19):** verified on-device on a Fire TV Stick 4K Max
+2nd gen (AFTKM, Fire OS 8, armv7a), and in sustained use on an Onn 4K. Features full client-side household prompt
 suppression (`Suppress Household Prompt`) via an async scan scheduler and V8ScriptCache
 auto-clearing (`nrdp$1.script.clearScriptCache()` + `e.cache(100)` neutralization in
 `libgibbon.so`). Confirmed clean across cold reboots, profile selections, and title
