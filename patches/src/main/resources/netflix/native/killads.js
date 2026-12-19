@@ -240,6 +240,14 @@ var NEVER_KILLED_MAX_MS=2*60*60*1000;    // original ~2 h ceiling when no ad-kil
 function scannable(r){
   var f=r.file; if(!f||!f.path) return true;          // anonymous memory (malloc/mmap) = where the JS source lives
   var p=f.path;
+  // ART's Java-heap reservations (#376). On Android 9 (Fire OS 7) ART maps its spaces from ashmem
+  // ("/dev/ashmem/dalvik-main space", "...large object space", ...): hundreds of MB reserved, mostly
+  // never touched. Reading an untouched ashmem page allocates a real page (shmem fault), unlike
+  // untouched anonymous memory, which reads as the shared zero page. So every scan pass committed
+  // the whole Java heap reservation: on an AFTKA the clone went 168 -> 688 MB during one 87 s scan,
+  // free memory went negative and the process aborted. Netflix's JS (the only thing patched) lives
+  // in V8's anonymous heap, never in ART's Java heap, so skipping these loses no anchor.
+  if(p.indexOf('/dev/ashmem/dalvik-')===0) return false;
   if(p.indexOf('/dev/zero')===0||p.indexOf('/dev/ashmem')===0||p.indexOf('/memfd:')===0) return true;
   if(p.indexOf('/dev/')===0||p.indexOf('/sys/')===0||p.indexOf('/proc/')===0||p.indexOf('anon_inode:')===0) return false;
   return true;                                        // private file-backed data stays scannable
