@@ -1,5 +1,5 @@
 {
-  "version": "1.71.1",
+  "version": "1.72.0",
   "appNames": {
     "bbc.iplayer.android": "BBC iPlayer (Android TV)",
     "com.discovery.dplay": "discovery+ Android TV",
@@ -2174,6 +2174,43 @@
       "dependencies": [
         "ResourcePatch"
       ],
+      "compatiblePackages": {
+        "com.netflix.ninja": [
+          "13.0.1 build 25028",
+          "13.2.1 build 27207",
+          "13.2.2 build 27250"
+        ]
+      },
+      "compatibility": [
+        {
+          "name": "Netflix Android TV",
+          "packageName": "com.netflix.ninja",
+          "description": null,
+          "appIconColor": 15010068,
+          "formFactor": "TV",
+          "targets": [
+            {
+              "version": "13.0.1 build 25028",
+              "experimental": false
+            },
+            {
+              "version": "13.2.1 build 27207",
+              "experimental": true
+            },
+            {
+              "version": "13.2.2 build 27250",
+              "experimental": false
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Suppress Netflix -14 dialog",
+      "description": "Stops the \"This device is not optimized for Netflix (-14)\" message the clone shows once after a reboot. It comes from the clone not being on Android's battery-optimization allow list, not from a device check, and pressing OK already lets Netflix carry on. Only the message is removed; nothing extra runs in the background. Opt-in.",
+      "use": false,
+      "dependencies": [],
       "compatiblePackages": {
         "com.netflix.ninja": [
           "13.0.1 build 25028",

@@ -1,3 +1,10 @@
+# [1.72.0](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.71.1...v1.72.0) (2026-12-19)
+
+
+### Features
+
+* **netflix:** ship opt-in "Suppress Netflix -14 dialog" ([#407](https://github.com/ajstrick81/morphe-androidtv-patches/issues/407)) ([aba8ecd](https://github.com/ajstrick81/morphe-androidtv-patches/commit/aba8ecdf05d482b8bc24c9a26ee47deb9f0c1b51)), closes [#385](https://github.com/ajstrick81/morphe-androidtv-patches/issues/385)
+
 ## [1.71.1](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.71.0...v1.71.1) (2026-12-19)
 
 

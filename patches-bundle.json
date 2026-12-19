@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-19T19:44:31",
-  "description": "## [1.71.1](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.71.0...v1.71.1) (2026-12-19)\n\n\n### Bug Fixes\n\n* **tubi): no hitch at ad cue points; feat(peacock:** 7.11.200 + Layer 8 by field name ([#406](https://github.com/ajstrick81/morphe-androidtv-patches/issues/406)) ([cb6955e](https://github.com/ajstrick81/morphe-androidtv-patches/commit/cb6955e0defb55358b115c8ff68124d124037725)), closes [#405](https://github.com/ajstrick81/morphe-androidtv-patches/issues/405) [#273](https://github.com/ajstrick81/morphe-androidtv-patches/issues/273) [#404](https://github.com/ajstrick81/morphe-androidtv-patches/issues/404)",
-  "download_url": "https://github.com/ajstrick81/morphe-androidtv-patches/releases/download/v1.71.1/patches-1.71.1.mpp",
+  "created_at": "2026-12-19T21:40:39",
+  "description": "# [1.72.0](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.71.1...v1.72.0) (2026-12-19)\n\n\n### Features\n\n* **netflix:** ship opt-in \"Suppress Netflix -14 dialog\" ([#407](https://github.com/ajstrick81/morphe-androidtv-patches/issues/407)) ([aba8ecd](https://github.com/ajstrick81/morphe-androidtv-patches/commit/aba8ecdf05d482b8bc24c9a26ee47deb9f0c1b51)), closes [#385](https://github.com/ajstrick81/morphe-androidtv-patches/issues/385)",
+  "download_url": "https://github.com/ajstrick81/morphe-androidtv-patches/releases/download/v1.72.0/patches-1.72.0.mpp",
   "signature_download_url": "",
-  "version": "1.71.1"
+  "version": "1.72.0"
 }
