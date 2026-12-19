@@ -1,3 +1,10 @@
+# [1.71.0](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.70.0...v1.71.0) (2026-12-19)
+
+
+### Features
+
+* **netflix:** promote 13.2.2 build 27250 to stable ([#403](https://github.com/ajstrick81/morphe-androidtv-patches/issues/403)) ([816d56c](https://github.com/ajstrick81/morphe-androidtv-patches/commit/816d56c8b5ca59cf254c6fbef382941ed7928c7d))
+
 # [1.70.0](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.69.1...v1.70.0) (2026-12-16)
 
 

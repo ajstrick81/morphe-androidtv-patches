@@ -1,5 +1,5 @@
 {
-  "version": "1.70.0",
+  "version": "1.71.0",
   "appNames": {
     "bbc.iplayer.android": "BBC iPlayer (Android TV)",
     "com.discovery.dplay": "discovery+ Android TV",
@@ -215,7 +215,7 @@
             },
             {
               "version": "13.2.2 build 27250",
-              "experimental": true
+              "experimental": false
             }
           ]
         }
@@ -385,7 +385,7 @@
             },
             {
               "version": "13.2.2 build 27250",
-              "experimental": true
+              "experimental": false
             }
           ]
         }
@@ -1269,7 +1269,7 @@
             },
             {
               "version": "13.2.2 build 27250",
-              "experimental": true
+              "experimental": false
             }
           ]
         }
@@ -1570,7 +1570,7 @@
             },
             {
               "version": "13.2.2 build 27250",
-              "experimental": true
+              "experimental": false
             }
           ]
         }
@@ -1609,7 +1609,7 @@
             },
             {
               "version": "13.2.2 build 27250",
-              "experimental": true
+              "experimental": false
             }
           ]
         }
@@ -1648,7 +1648,7 @@
             },
             {
               "version": "13.2.2 build 27250",
-              "experimental": true
+              "experimental": false
             }
           ]
         }
@@ -2184,7 +2184,7 @@
             },
             {
               "version": "13.2.2 build 27250",
-              "experimental": true
+              "experimental": false
             }
           ]
         }
