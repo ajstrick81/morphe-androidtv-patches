@@ -1,5 +1,5 @@
 {
-  "version": "1.71.0",
+  "version": "1.71.1",
   "appNames": {
     "bbc.iplayer.android": "BBC iPlayer (Android TV)",
     "com.discovery.dplay": "discovery+ Android TV",
@@ -230,7 +230,8 @@
       "compatiblePackages": {
         "com.peacocktv.peacockandroid": [
           "7.8.100",
-          "7.10.102"
+          "7.10.102",
+          "7.11.200"
         ]
       },
       "compatibility": [
@@ -248,6 +249,10 @@
             {
               "version": "7.10.102",
               "experimental": false
+            },
+            {
+              "version": "7.11.200",
+              "experimental": true
             }
           ]
         }
@@ -427,7 +432,8 @@
       "compatiblePackages": {
         "com.peacocktv.peacockandroid": [
           "7.8.100",
-          "7.10.102"
+          "7.10.102",
+          "7.11.200"
         ]
       },
       "compatibility": [
@@ -445,6 +451,10 @@
             {
               "version": "7.10.102",
               "experimental": false
+            },
+            {
+              "version": "7.11.200",
+              "experimental": true
             }
           ]
         }
@@ -1808,7 +1818,8 @@
       "compatiblePackages": {
         "com.peacocktv.peacockandroid": [
           "7.8.100",
-          "7.10.102"
+          "7.10.102",
+          "7.11.200"
         ]
       },
       "compatibility": [
@@ -1826,6 +1837,10 @@
             {
               "version": "7.10.102",
               "experimental": false
+            },
+            {
+              "version": "7.11.200",
+              "experimental": true
             }
           ]
         }

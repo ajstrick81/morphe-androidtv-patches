@@ -1,3 +1,10 @@
+## [1.71.1](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.71.0...v1.71.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **tubi): no hitch at ad cue points; feat(peacock:** 7.11.200 + Layer 8 by field name ([#406](https://github.com/ajstrick81/morphe-androidtv-patches/issues/406)) ([cb6955e](https://github.com/ajstrick81/morphe-androidtv-patches/commit/cb6955e0defb55358b115c8ff68124d124037725)), closes [#405](https://github.com/ajstrick81/morphe-androidtv-patches/issues/405) [#273](https://github.com/ajstrick81/morphe-androidtv-patches/issues/273) [#404](https://github.com/ajstrick81/morphe-androidtv-patches/issues/404)
+
 # [1.71.0](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.70.0...v1.71.0) (2026-12-19)
 
 
