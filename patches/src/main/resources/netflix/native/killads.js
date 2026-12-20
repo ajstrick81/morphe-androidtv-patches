@@ -1209,8 +1209,19 @@ function periodicCheck(now){
 // with v3SweepCopies. The patched copies stay as they are, so no flags are cleared and no window is opened.
 var FOLLOW_MS=10*60*1000, FOLLOW_EVERY_MS=15000, FOLLOW_EVERY_AMAZON_MS=30000;
 var _followUntil=0, _followLast=0, _followN=0, _followHits=0, _followOn=false;
+// Off on Amazon ARM32 (#376). There every check copies memory through the kernel reader (about 2 GB over a
+// follow-up window on a 4K Max), and all three AFTKA aborts came inside that window, about 5 s after playback
+// started, with free memory briefly negative. forumaster's A/B on the same stick (2026-12-20): with the
+// follow-up off, 0 aborts and 0 pre-rolls in 5 plays started inside what had been the window. The wake,
+// sentinel and 15 min periodic checks stay on there. Other devices keep the follow-up.
+var FOLLOW_ON_AMAZON=false, _followSkipLogged=false;
 function followEvery(){ return scanMode==='snapshot'?FOLLOW_EVERY_AMAZON_MS:FOLLOW_EVERY_MS; }
-function followStart(why){ if(!REARM_ENABLED) return; _followUntil=Date.now()+FOLLOW_MS; _followLast=Date.now();
+function followStart(why){ if(!REARM_ENABLED) return;
+  if(scanMode==='snapshot'&&!FOLLOW_ON_AMAZON){ _followUntil=Date.now()+FOLLOW_MS;   // set, so the watchdog doesn't ask again
+    if(!_followSkipLogged){ _followSkipLogged=true;
+      L('V3 follow-up: off on Amazon ARM32 (#376: its scans at playback start preceded the aborts there; wake, sentinel and periodic checks stay on; '+why+')'+since()); }
+    return; }
+  _followUntil=Date.now()+FOLLOW_MS; _followLast=Date.now();
   if(!_followOn){ _followOn=true; _followN=0; _followHits=0;
     L('V3 follow-up: checking for a further copy of the ad code every '+secs(followEvery())+' for '+secs(FOLLOW_MS)+' ('+why+')'+since()); } }
 function followCheck(now){
