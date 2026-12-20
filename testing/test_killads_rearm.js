@@ -359,5 +359,17 @@ sandbox.FOLLOW_MS = followMs;
   ok(clock - t0 < 15 * 60e3, 'replay stayed inside the first 15 min');
 }
 
+// #376: on Amazon ARM32 the V3 follow-up stays off; it logs once and never scans.
+{
+  const mode = sandbox.scanMode;
+  sandbox.scanMode = 'snapshot'; sandbox._followOn = false; sandbox._followUntil = 0; sandbox._followSkipLogged = false;
+  let m = since();
+  sandbox.followStart('ad kill landed'); sandbox.followStart('after REARM #9');
+  ok(logs.slice(m).filter(x => /^V3 follow-up: off on Amazon ARM32 \(#376/.test(x)).length === 1 && !sandbox._followOn && sandbox._followUntil > 0,
+    'Amazon: follow-up off, logged once, watchdog will not ask again');
+  ok(sandbox.followCheck(clock + 60000) === false, 'Amazon: no follow-up check runs');
+  sandbox.scanMode = mode;
+}
+
 console.log(fail ? ('\n' + fail + ' FAILED') : '\nALL PASS');
 process.exit(fail ? 1 : 0);
