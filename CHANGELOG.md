@@ -1,3 +1,10 @@
+## [1.72.3](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.72.2...v1.72.3) (2026-12-20)
+
+
+### Bug Fixes
+
+* **netflix:** turn the V3 follow-up off on Amazon ARM32 ([#376](https://github.com/ajstrick81/morphe-androidtv-patches/issues/376)) ([#415](https://github.com/ajstrick81/morphe-androidtv-patches/issues/415)) ([b0df12d](https://github.com/ajstrick81/morphe-androidtv-patches/commit/b0df12de4f1002e2a94f0d0612d2fc9a4d6a7c5d))
+
 ## [1.72.2](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.72.1...v1.72.2) (2026-12-20)
 
 
