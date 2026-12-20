@@ -221,7 +221,7 @@ Still live, because testers are using their CI builds: `test/pv-live-slate-diag`
 
 ## 2026-12-20: finished and superseded branches
 
-A full audit of the 59 remote branches (`main` included). 50 were archived + deleted with the
+A full audit of the 59 remote branches (`main` included). 55 were archived + deleted with the
 **Archive branches** workflow (dry run, then execute). Each tip was confirmed
 as its tag before the branch was deleted.
 
@@ -285,13 +285,20 @@ as its tag before the branch was deleted.
 | `twitch-adfree-token` | `34442b25` | 2026-11-22 | PR #268 (closed). lennartabeln's ad-free playback token swap and speed controls. Closed because the Twitch TV APK hasn't changed in over a year and the PR had no device test; the work lives on in [lennartabeln/morphe-androidtv-patches](https://github.com/lennartabeln/morphe-androidtv-patches) |
 | `fix/pluto-298-300-main` | `9843ba5d` | 2026-11-07 | No PR. Early port of the leanback ad-break hooks to Pluto v17, superseded by #308, #319, #346 and #377 |
 
-**Research copied into `main` first.** `experiment/netflix-317-scan-trace`
-(now `experimental/netflix-317-scan-trace/`), `feat/paramount-17.3-ima-gate`
-(Paramount+ 17.3.0 recon in `docs/analysis/paramount/`, the Onn CMA guide
-[`docs/ONN_PLAYBACK_HEALTH_CMA.md`](../ONN_PLAYBACK_HEALTH_CMA.md), its audit
-handoff and `testing/scripts/devicehealth.sh`) and `feat/mediaset-infinity`
-(`docs/analysis/mediasetinfinity/`). These three are archived once the copy is
-merged.
+**Research copied into `main` first (#412), then archived.**
+
+| Tag `archive/…` | Tip SHA | Last commit | Notes |
+|---|---|---|---|
+| `experiment/netflix-317-scan-trace` | `d8ec6b09` | 2026-11-17 | No PR. #317 scan-trace diagnostic, now in [`experimental/netflix-317-scan-trace/`](../../experimental/netflix-317-scan-trace/README.md). #317 was fixed by #366 |
+| `feat/paramount-17.3-ima-gate` | `f1c1d13f` | 2026-11-09 | No PR. Paramount+ 17.3.0 recon (now [`docs/analysis/paramount/`](../analysis/paramount/recon-17.3.0.md)), the Onn CMA guide [`docs/ONN_PLAYBACK_HEALTH_CMA.md`](../ONN_PLAYBACK_HEALTH_CMA.md), its audit handoff and `testing/scripts/devicehealth.sh`. Its patch code was not taken; 17.3.0 shipped through #324 |
+| `feat/mediaset-infinity` | `ba5b288c` | 2026-11-14 | No PR. 8.1.13 recon notes, now in [`docs/analysis/mediasetinfinity/`](../analysis/mediasetinfinity/README.md). Its candidate patch was replaced by #330 |
+
+**Open PRs merged, then archived.**
+
+| Tag `archive/…` | Tip SHA | Last commit | Notes |
+|---|---|---|---|
+| `chore/patch-skill-refresh` | `d11aee99` | 2026-12-11 | Merged #387 |
+| `docs/primevideo-live-nba-capture` | `4b7d120e` | 2026-12-11 | Merged #388 |
 
 Still live: `test/pv-live-slate-diag` (#381) and `test/netflix-ashmem-scan`
-(#376) for testers' CI builds, and the branches of open PRs #387 and #388.
+(#376) for testers' CI builds. Archive them when those issues settle.
