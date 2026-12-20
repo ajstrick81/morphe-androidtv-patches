@@ -33,7 +33,7 @@ How each app delivers ads, where our patches cut in, and what proves it worked. 
 | [mediaset](#mediaset) | Proprietary native / JS ad engine | 8.1.20, 8.1.13 | 1 | 1 | yes (2 lines) | **no** |
 | [mediasetspain](#mediasetspain) | Proprietary native / JS ad engine | 8.1.20, 8.1.19 | 1 | 1 | **no** | **no** |
 | [mlbtv](#mlbtv) | Google IMA / DAI client SDK | 26.8.1.1 | 1 | 9 | yes (7 lines) | **no** |
-| [netflix](#netflix) | Proprietary native / JS ad engine | 13.0.1 build 25028, 13.2.1 build 27207, 13.2.2 build 27250 | 8 | 3 | **no** | **no** |
+| [netflix](#netflix) | Proprietary native / JS ad engine | 13.0.1 build 25028, 13.2.1 build 27207, 13.2.2 build 27250, 13.2.2 | 8 | 3 | **no** | **no** |
 | [paramount](#paramount) | Google IMA / DAI client SDK | 17.3.0, 16.19.0, 16.17.0, 16.12.0, 16.8.0 | 1 | 3 | **no** | **no** |
 | [peacock](#peacock) | Server-side stitching (SSAI) via manifest | 7.8.100, 7.10.102, 7.11.200 | 3 | 10 | yes (6 lines) | **no** |
 | [pluto](#pluto) | Server-side stitching (SSAI) via manifest | 5.66.0-leanback, 17.3.0 | 6 | 11 | yes (31 lines) | yes |
@@ -437,7 +437,7 @@ Runtime evidence (tags `MORPHE-MLB-ADBREAK`, `MORPHE-MLB-MANIFEST`; first 12 of 
 
 ## netflix
 
-**Package** `com.netflix.ninja` · **Targets** `13.0.1 build 25028`, `13.2.1 build 27207`, `13.2.2 build 27250` · **Engine** Proprietary native / JS ad engine
+**Package** `com.netflix.ninja` · **Targets** `13.0.1 build 25028`, `13.2.1 build 27207`, `13.2.2 build 27250`, `13.2.2` · **Engine** Proprietary native / JS ad engine
 
 | Layer | |
 |---|---|

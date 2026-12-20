@@ -108,7 +108,9 @@ you open the clone instead. Log into the clone once and you're set.
    (publisher *Netflix, Inc.*, package `com.netflix.ninja`) and get version
    **`13.0.1 build 25028`** (stable), **`13.2.2 build 27250`** (stable — see note
    below), or **`13.2.1 build 27207`** (experimental). Check the build number:
-   APKMirror also lists a `13.2.2 build 27249`, which is not supported. This listing has
+   APKMirror also lists a `13.2.2 build 27249`, which is not supported. Some copies of
+   build 27250 show their version as just `13.2.2` in Morphe: that's the same build and is
+   recognised too ([#408](https://github.com/ajstrick81/morphe-androidtv-patches/issues/408)). This listing has
    **no App Bundle** — download the single **`armeabi-v7a`** APK. Morphe Manager
    flags 13.2.1 as experimental. Note that the household suppression
    layers (`Suppress Household Prompt`) are client-side prompt and UI suppression
