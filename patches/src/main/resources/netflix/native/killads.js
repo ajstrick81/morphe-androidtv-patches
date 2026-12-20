@@ -612,12 +612,31 @@ function dumpMASTER(){ if(masterDone||mdumpDone)return; _mdumpN++;
   mdumpDone=true; L('MASTER-DUMP: '+hits+' getAdMetadata source hit(s) — re-anchor from these bodies (or 0 = token itself renamed)');
 }
 // ---------- (B) pause patch ----------
-var B_ANCHOR='void 0:e.displayAd',B_OLD='e.displayAd',B_NEW='void 0     ';
-var bDone=false, bSite=null;   // bSite: last written site, a REARM sentinel
-function patchB(rs){ if(bDone)return; var p=pat(B_ANCHOR);
-  for(var i=0;i<rs.length;i++){var r=rs[i];if(r.size>128*1024*1024)continue;
-    try{var h=safeScanSync(r.base,r.size,p);for(var j=0;j<h.length;j++){var t=h[j].address.add(7);var cur=null;try{cur=t.readCString(B_OLD.length);}catch(e){}if(cur!==B_OLD)continue;Memory.protect(t,B_NEW.length,'rw-');t.writeByteArray(bytesOf(B_NEW));bDone=true;bSite=t;L('PATCH B: pause z() displayAd->void0 @'+t);}}catch(e){}}
+// The pause ternary `?void 0:<x>.displayAd`: <x>.displayAd -> void 0 (length-preserving), so the saga sees no ad.
+// #414 (Fire TV Cube, 13.0.1-25028): `PATCH B` landed, yet the pause ad still showed and the periodic check
+// found no unpatched `void 0:e.displayAd` anywhere. Two gaps: patchB skipped regions over 128 MB, where the
+// live JS source sits (the same blind spot V3 fixed for the ad kill, #212), and it matched the local `e` only,
+// while a re-minify renames single-char locals (V3 needed its re-minify recovery in that very process). So B
+// now scans anonymous memory big-region aware (jsRanges) plus the private file-backed mappings it scanned
+// before, wildcards the local, and edits every unpatched copy it finds, not just the first region's.
+// Confirmed on the Cube (willster78, 2026-12-20): `PATCH B ... in 2 copies (local m+e)` and no pause ad;
+// the live copy used `m`.
+var B_NEW='void 0     ';   // replaces '<x>.displayAd' (11 bytes)
+var B_TOKEN=pat('void 0:')+' ?? '+pat('.displayAd'), B_LOCAL=/^void 0:[A-Za-z_$]\.displayAd$/;
+var bDone=false, bSite=null, bLocals='';   // bSite: last written site, a REARM sentinel
+function bRanges(rs){ var out=jsRanges(); for(var i=0;i<rs.length;i++) if(rs[i].file) out.push(rs[i]); return out; }
+function bUnpatched(hit, read){ var c=read(hit,18); return (c&&B_LOCAL.test(c))?c.charAt(7):null; }
+function patchB(rs){ if(bDone)return; var found=bFindAll(bRanges(rs)), n=0, loc={};
+  for(var i=0;i<found.length;i++){ var t=found[i].a.add(7);
+    try{ Memory.protect(t,B_NEW.length,'rw-'); t.writeByteArray(bytesOf(B_NEW)); n++; loc[found[i].v]=1; bSite=t; }catch(e){} }
+  if(n){ bDone=true; bLocals=Object.keys(loc).join('+');
+    L('PATCH B: pause displayAd->void0 in '+n+' cop'+(n>1?'ies':'y')+' (local '+bLocals+') last @'+bSite+since()); }
 }
+function bFindAll(rs){ var out=[], seen={};
+  for(var i=0;i<rs.length;i++){ if(rs[i].file&&rs[i].size>128*1024*1024) continue; var h;
+    try{ h=safeScanSync(rs[i].base,rs[i].size,B_TOKEN); }catch(e){ continue; }
+    for(var j=0;j<h.length;j++){ var a=h[j].address, v=bUnpatched(a,rd); if(v&&!seen[String(a)]){ seen[String(a)]=1; out.push({a:a,v:v}); } } }
+  return out; }
 // ---------- (FP) local network fingerprint minimization (OPT-IN; default OFF) ----------
 // Blanks ip/ipv6/mac/ssid in the c() interface map that feeds the nrdp device signal
 // (u.ifList). ONLY changes what is REPORTED to Netflix, not the device's actual
@@ -1178,7 +1197,7 @@ function freshCopy(p){ var js=jsRanges(), a;
   if(p['ADV']&&(a=v3Find(js,pat(ADV_ANCHOR),at(ADV_OFF,ADV_EXP)))) return 'ADV@'+a;
   if(p['MASTER']&&(a=v3Find(js,pat(M1_ANCHOR),at(M1_OFF,M1_EXP)))) return 'M1@'+a;
   if(p['A2']&&(a=v3Find(js,pat(A2_ANCHOR),at(A2_OFF,A2_EXP)))) return 'A2@'+a;
-  if(p['B']&&(a=v3Find(js,pat(B_ANCHOR),at(7,B_OLD)))) return 'B@'+a;
+  if(p['B']&&(a=v3Find(js,B_TOKEN,function(x){ return bUnpatched(x,readSite)?x:null; }))) return 'B@'+a;
   return null; }
 function periodicCheck(now){
   if(_scanOff) return;
@@ -1237,12 +1256,58 @@ function followCheck(now){
   if(hit){ try{ n=v3SweepCopies('V3 follow-up'); }catch(e){ L('V3 follow-up ERR '+e); } _followHits+=n; if(n) noteSentinels(); }
   _wdLast=Date.now();   // the scan's own run time is not a wake gap
   return true; }
+// Foreground trigger (#414). The wake trigger needs the process to be SUSPENDED: a 5 s timer firing over a
+// minute late. A Fire TV Cube stays awake in standby (always-listening mic), so its timers keep ticking, no
+// gap is ever seen, and after a 3 h standby the first title played a pre-roll in the same, once-patched
+// process; until the next periodic check (15 min on Amazon) nothing looked. So the watchdog also tracks
+// whether Netflix is the top app: Android moves the top app into the `top-app` cpuset only while the device
+// is awake, so /proc/self/cpuset flips back to it on screen-on and when Netflix is reopened
+// (/proc/self/oom_score_adj == 0 is the fallback where cpusets are missing). Coming back after at least
+// FG_AWAY_MS away runs ONE read-only check for unpatched ad code (the periodic check's freshCopy, ~4 s on a
+// 4K Max) and opens a REARM window only on a hit. A full window would scan for minutes right as playback
+// starts, the moment the #376 aborts came on Amazon ARM32. Shorter trips (Home and back) only log.
+// Cost: two small /proc reads every 5 s, plus one check per return.
+var FG_ENABLED=true, FG_AWAY_MS=10*60*1000;
+var _fg=null, _fgAwayT=0, _fgOff=false, _fgSrc='', _proc=null;
+function readProc(path){
+  try{
+    if(!_proc){ var o=Module.findGlobalExportByName('open'), r=Module.findGlobalExportByName('read'), c=Module.findGlobalExportByName('close');
+      if(!o||!r||!c) return null;
+      _proc={open:new NativeFunction(o,'int',['pointer','int']), read:new NativeFunction(r,'long',['int','pointer','ulong']),
+        close:new NativeFunction(c,'int',['int']), buf:Memory.alloc(128), paths:{}}; }
+    var pp=_proc.paths[path]||(_proc.paths[path]=Memory.allocUtf8String(path));
+    var fd=_proc.open(pp,0); if(fd<0) return null;
+    var n=Number(_proc.read(fd,_proc.buf,127)); _proc.close(fd);
+    return n>0?_proc.buf.readCString(n):null;
+  }catch(e){ return null; }
+}
+// true = top app, false = not, null = unknown (neither file readable).
+function fgNow(){
+  var c=readProc('/proc/self/cpuset'); if(c!==null&&c.indexOf('/')>=0){ _fgSrc='cpuset'; return c.indexOf('top-app')>=0; }
+  var o=readProc('/proc/self/oom_score_adj'); if(o!==null&&/^-?\d+/.test(o)){ _fgSrc='oom_score_adj'; return parseInt(o,10)<=0; }
+  return null; }
+// Returns how long Netflix was away when it has just come back to the top after FG_AWAY_MS or more, else 0.
+function fgCheck(now){
+  if(!FG_ENABLED||_fgOff) return 0;
+  var fg=fgNow();
+  if(fg===null){ _fgOff=true; L('FG trigger off: neither /proc/self/cpuset nor oom_score_adj is readable'); return 0; }
+  if(_fg===null){ _fg=fg; _fgAwayT=fg?0:now; L('FG trigger armed ('+_fgSrc+'): Netflix is '+(fg?'':'not ')+'the top app; re-check after '+secs(FG_AWAY_MS)+' away'+since()); return 0; }
+  if(fg===_fg) return 0;
+  _fg=fg;
+  if(!fg){ _fgAwayT=now; L('FG: Netflix left the top ('+_fgSrc+')'+since()); return 0; }
+  var away=now-_fgAwayT; L('FG: Netflix back on top after '+secs(away)+' ('+_fgSrc+')'+since());
+  return away>=FG_AWAY_MS?away:0; }
 // The watchdog: wake gap first (even mid-window, it restarts the window), then the sentinel reads, then the
 // periodic check.
 function wakeWatch(){ var now=Date.now(), gap=_wdLast?now-_wdLast:0; _wdLast=now;
   setTimeout(wakeWatch,WAKE_TICK_MS);
+  var back=fgCheck(now);   // tracked from the start, so the time away is right
   if(!rearmEverLanded()) return;
   if(gap>WAKE_GAP_MS){ rearm('wake: '+secs(gap)+' between '+secs(WAKE_TICK_MS)+' ticks (process was suspended)'); return; }
+  if(back&&!rearmBusy){ var hit=null; try{ hit=freshCopy(landedPlan()); }catch(e){ L('FG check ERR '+e); }
+    var t1=Date.now(); _wdLast=t1;   // the check's own run time is not a wake gap
+    if(hit){ rearm('foreground: unpatched '+hit+' after '+secs(back)+' away (#414)'); return; }
+    L('FG check ok: no unpatched ad code after '+secs(back)+' away ('+(t1-now)+' ms)'+since()); return; }
   if(rearmBusy) return;
   if(!_followUntil&&v3AdvDone&&v3MasterDone) followStart('ad kill landed');
   if(sentinelKey()!==_sentKey){ noteSentinels(); _sentLast=now; return; }
@@ -1289,7 +1354,7 @@ L('fastMASTER armed (getAdMetadata early race-win scanner — beat first-title p
 setTimeout(fastMASTER,200);
 L('dumpMASTER armed (recon: dump getAdMetadata body if both exact+wildcard MASTER miss — #166)');
 setTimeout(dumpMASTER,2000);
-if(REARM_ENABLED){ L('wakeWatch armed (#370: re-apply the ad kill if Netflix rebuilds its ad code after sleep; periodic check every 5 min, 15 min on Amazon, #369)'); setTimeout(wakeWatch,WAKE_TICK_MS); }
+if(REARM_ENABLED){ L('wakeWatch armed (#370: re-apply the ad kill if Netflix rebuilds its ad code after sleep; foreground trigger '+(FG_ENABLED?'on':'off')+', #414; periodic check every 5 min, 15 min on Amazon, #369)'); setTimeout(wakeWatch,WAKE_TICK_MS); }
 if(HH_ENABLED){ L('fastHH armed (household prompt suppression, early race-win scanner)'); setTimeout(fastHH,200);
 }
 if(CLCS_PROBE_ENABLED){ L('clcsProbe armed (DEV recon: locate runtime CLCS interstitial consumer — Nikflix seam)'); setTimeout(clcsProbe,200); }

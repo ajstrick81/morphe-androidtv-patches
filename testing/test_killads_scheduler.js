@@ -72,6 +72,15 @@ const Memory = {
     base.chk(size);
     const out = [];
     const end = base.o + size;
+    if (toks.includes('??')) {   // Frida wildcard byte
+      const want = toks.map(h => (h === '??' ? -1 : parseInt(h, 16)));
+      for (let i = base.o; i + want.length <= end; i++) {
+        let k = 0;
+        while (k < want.length && (want[k] < 0 || MEM[i + k] === want[k])) k++;
+        if (k === want.length) out.push({ address: new P(i), size: want.length });
+      }
+      return out;
+    }
     const needle = Buffer.from(toks.map(h => parseInt(h, 16)));
     let i = base.o;
     while (true) {
@@ -261,6 +270,44 @@ function runTest() {
   ok(sandbox.snapshotScratch === null, 'no snapshot buffer allocated off Amazon ARM32');
   T.safeScanSync(directBase, 4096, '78 79 7a');
   ok(logs.filter(m => /^snapshot-scan: off/.test(m)).length === 1, 'scanner choice is logged once');
+
+  // #414: B finds the pause ternary whatever the single-char local, in every copy, big regions included.
+  const bBuf = new P(alloc(65536));
+  const bOld = 'f=x?void 0:e.displayAd;', bNew = 'g=y?void 0:t.displayAd;';
+  MEM.write(bOld, bBuf.o + 100, 'latin1');
+  MEM.write(bNew, bBuf.o + 4000, 'latin1');
+  MEM.write('q=void 0:ab.displayAd;', bBuf.o + 8000, 'latin1');   // two-char local: not ours, left alone
+  sandboxRanges = () => [{ base: bBuf, size: 65536 }];
+  sandbox.bDone = false; sandbox.bSite = null;
+  sandbox.patchB([]);
+  const bAfter = MEM.toString('latin1', bBuf.o, bBuf.o + 9000);
+  ok(bAfter.includes('f=x?void 0:void 0     ;') && bAfter.includes('g=y?void 0:void 0     ;'), 'patchB edits both copies (locals e and t)');
+  ok(bAfter.includes('q=void 0:ab.displayAd;'), 'patchB leaves a non-matching shape alone');
+  ok(sandbox.bDone === true && sandbox.bLocals === 'e+t', 'bDone set, locals logged (' + sandbox.bLocals + ')');
+  ok(logs.some(m => /^PATCH B: pause displayAd->void0 in 2 copies \(local e\+t\)/.test(m)), 'PATCH B log names the copy count');
+  ok(sandbox.freshCopy({ B: true }) === null, 'periodic check sees no unpatched B after the edit');
+  MEM.write('h=z?void 0:n.displayAd;', bBuf.o + 12000, 'latin1');
+  ok(/^B@/.test(String(sandbox.freshCopy({ B: true }))), 'periodic check spots a new copy with another local');
+
+  // #414: foreground trigger. Simulated /proc reads.
+  let fgCpuset = '/top-app', fgOom = '0';
+  sandbox.readProc = path => (path === '/proc/self/cpuset' ? fgCpuset : path === '/proc/self/oom_score_adj' ? fgOom : null);
+  sandbox._fg = null; sandbox._fgOff = false;
+  const t0 = 1e12;
+  ok(sandbox.fgCheck(t0) === 0 && sandbox._fg === true, 'FG arms as top app');
+  fgCpuset = '/background';
+  ok(sandbox.fgCheck(t0 + 5000) === 0 && sandbox._fg === false, 'FG sees Netflix leave the top');
+  fgCpuset = '/top-app';
+  ok(sandbox.fgCheck(t0 + 60000) === 0, 'back after 55 s: no re-check');
+  fgCpuset = '/background'; sandbox.fgCheck(t0 + 70000);
+  fgCpuset = '/top-app';
+  ok(sandbox.fgCheck(t0 + 70000 + 3 * 3600 * 1000) === 3 * 3600 * 1000, 'back after 3 h: re-check with the time away');
+  fgCpuset = null; fgOom = '900';
+  sandbox._fg = null;
+  ok(sandbox.fgCheck(t0) === 0 && sandbox._fg === false && sandbox._fgSrc === 'oom_score_adj', 'FG falls back to oom_score_adj');
+  fgOom = null;
+  sandbox._fg = null;
+  ok(sandbox.fgCheck(t0) === 0 && sandbox._fgOff === true, 'FG turns itself off when nothing is readable');
 
   console.log(fail ? ('\n' + fail + ' FAILED') : '\nALL PASS');
   process.exit(fail ? 1 : 0);
