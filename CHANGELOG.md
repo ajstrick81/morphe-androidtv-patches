@@ -1,3 +1,10 @@
+## [1.72.1](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.72.0...v1.72.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **netflix:** don't scan ART's ashmem Java heap on Fire OS 7 ([#409](https://github.com/ajstrick81/morphe-androidtv-patches/issues/409)) ([4916ad0](https://github.com/ajstrick81/morphe-androidtv-patches/commit/4916ad0a732893942a3c2f6c97a14bd0262357a3)), closes [#376](https://github.com/ajstrick81/morphe-androidtv-patches/issues/376) [#376](https://github.com/ajstrick81/morphe-androidtv-patches/issues/376)
+
 # [1.72.0](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.71.1...v1.72.0) (2026-12-19)
 
 
