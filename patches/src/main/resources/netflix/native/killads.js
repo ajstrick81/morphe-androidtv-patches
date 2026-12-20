@@ -1209,8 +1209,15 @@ function periodicCheck(now){
 // with v3SweepCopies. The patched copies stay as they are, so no flags are cleared and no window is opened.
 var FOLLOW_MS=10*60*1000, FOLLOW_EVERY_MS=15000, FOLLOW_EVERY_AMAZON_MS=30000;
 var _followUntil=0, _followLast=0, _followN=0, _followHits=0, _followOn=false;
+// TEST BUILD (#376): off on the Amazon kernel-copy scanner, to see whether the follow-up's scans
+// overlapping playback start are behind the AFTKA aborts. Wake and periodic checks stay on.
+// A pre-roll can slip through at the first title with this off (#370). Not for main.
+var FOLLOW_ON_AMAZON=false, _followSkipLogged=false;
 function followEvery(){ return scanMode==='snapshot'?FOLLOW_EVERY_AMAZON_MS:FOLLOW_EVERY_MS; }
-function followStart(why){ if(!REARM_ENABLED) return; _followUntil=Date.now()+FOLLOW_MS; _followLast=Date.now();
+function followStart(why){ if(!REARM_ENABLED) return;
+  if(scanMode==='snapshot'&&!FOLLOW_ON_AMAZON){ _followUntil=Date.now()+FOLLOW_MS;
+    if(!_followSkipLogged){ _followSkipLogged=true; L('V3 follow-up: off on Amazon (test build #376; '+why+')'+since()); } return; }
+  _followUntil=Date.now()+FOLLOW_MS; _followLast=Date.now();
   if(!_followOn){ _followOn=true; _followN=0; _followHits=0;
     L('V3 follow-up: checking for a further copy of the ad code every '+secs(followEvery())+' for '+secs(FOLLOW_MS)+' ('+why+')'+since()); } }
 function followCheck(now){
