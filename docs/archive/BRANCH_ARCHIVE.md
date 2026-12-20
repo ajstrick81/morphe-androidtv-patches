@@ -204,3 +204,17 @@ same change as this entry. The real counts were 0–4.
 |---|---|---|---|
 | `pluto17-support` | `4b89800e` | 2026-10-28 | PR #269 (closed). AllGray's Pluto 17.x ad removal. `main` shipped its own **Skip ads (v17)** for the same version (#251, #294, #319), so merging both would have shipped competing patches. Still open to a small PR making **Clone** work on both 5.66.0-leanback and 17.x |
 | `fix/pluto-v17-midroll-diagnostic` | `7e2bdff7` | 2026-10-31 | No PR. Debug logging of v17 DASH period classification to find the #284 mid-roll leak; #284 closed 2026-11-02 |
+
+## 2026-12-20: Netflix -14 test branches (#385)
+
+Archived + deleted with the **Archive branches** workflow (dry run, then
+execute) once the -14 dialog patch shipped. Both only trailed `main`.
+
+| Tag `archive/…` | Tip SHA | Last commit | Notes |
+|---|---|---|---|
+| `test/netflix-minus14-patch` | `d41d758a` | 2026-12-19 | Test build of **Suppress Netflix -14 dialog** for forumaster's device run (#385). The patch shipped opt-in in #407 (v1.72.0) |
+| `docs/netflix-minus14-workaround` | `cfd149a0` | 2026-12-19 | Pushed here by mistake; its -14 workaround docs landed in `main` through #402 |
+
+Still live, because testers are using their CI builds: `test/pv-live-slate-diag`
+(Prime Video live-slate diagnostic logging, #381) and `test/netflix-ashmem-scan`
+(Netflix scanner A/B test build, #376). Archive them when those issues settle.
