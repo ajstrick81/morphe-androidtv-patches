@@ -1,5 +1,5 @@
 {
-  "version": "1.72.1",
+  "version": "1.72.2",
   "appNames": {
     "bbc.iplayer.android": "BBC iPlayer (Android TV)",
     "com.discovery.dplay": "discovery+ Android TV",
@@ -194,7 +194,8 @@
         "com.netflix.ninja": [
           "13.0.1 build 25028",
           "13.2.1 build 27207",
-          "13.2.2 build 27250"
+          "13.2.2 build 27250",
+          "13.2.2"
         ]
       },
       "compatibility": [
@@ -215,6 +216,10 @@
             },
             {
               "version": "13.2.2 build 27250",
+              "experimental": false
+            },
+            {
+              "version": "13.2.2",
               "experimental": false
             }
           ]
@@ -369,7 +374,8 @@
         "com.netflix.ninja": [
           "13.0.1 build 25028",
           "13.2.1 build 27207",
-          "13.2.2 build 27250"
+          "13.2.2 build 27250",
+          "13.2.2"
         ]
       },
       "compatibility": [
@@ -390,6 +396,10 @@
             },
             {
               "version": "13.2.2 build 27250",
+              "experimental": false
+            },
+            {
+              "version": "13.2.2",
               "experimental": false
             }
           ]
@@ -1258,7 +1268,8 @@
         "com.netflix.ninja": [
           "13.0.1 build 25028",
           "13.2.1 build 27207",
-          "13.2.2 build 27250"
+          "13.2.2 build 27250",
+          "13.2.2"
         ]
       },
       "compatibility": [
@@ -1279,6 +1290,10 @@
             },
             {
               "version": "13.2.2 build 27250",
+              "experimental": false
+            },
+            {
+              "version": "13.2.2",
               "experimental": false
             }
           ]
@@ -1559,7 +1574,8 @@
         "com.netflix.ninja": [
           "13.0.1 build 25028",
           "13.2.1 build 27207",
-          "13.2.2 build 27250"
+          "13.2.2 build 27250",
+          "13.2.2"
         ]
       },
       "compatibility": [
@@ -1580,6 +1596,10 @@
             },
             {
               "version": "13.2.2 build 27250",
+              "experimental": false
+            },
+            {
+              "version": "13.2.2",
               "experimental": false
             }
           ]
@@ -1598,7 +1618,8 @@
         "com.netflix.ninja": [
           "13.0.1 build 25028",
           "13.2.1 build 27207",
-          "13.2.2 build 27250"
+          "13.2.2 build 27250",
+          "13.2.2"
         ]
       },
       "compatibility": [
@@ -1619,6 +1640,10 @@
             },
             {
               "version": "13.2.2 build 27250",
+              "experimental": false
+            },
+            {
+              "version": "13.2.2",
               "experimental": false
             }
           ]
@@ -1637,7 +1662,8 @@
         "com.netflix.ninja": [
           "13.0.1 build 25028",
           "13.2.1 build 27207",
-          "13.2.2 build 27250"
+          "13.2.2 build 27250",
+          "13.2.2"
         ]
       },
       "compatibility": [
@@ -1658,6 +1684,10 @@
             },
             {
               "version": "13.2.2 build 27250",
+              "experimental": false
+            },
+            {
+              "version": "13.2.2",
               "experimental": false
             }
           ]
@@ -2178,7 +2208,8 @@
         "com.netflix.ninja": [
           "13.0.1 build 25028",
           "13.2.1 build 27207",
-          "13.2.2 build 27250"
+          "13.2.2 build 27250",
+          "13.2.2"
         ]
       },
       "compatibility": [
@@ -2199,6 +2230,10 @@
             },
             {
               "version": "13.2.2 build 27250",
+              "experimental": false
+            },
+            {
+              "version": "13.2.2",
               "experimental": false
             }
           ]
@@ -2215,7 +2250,8 @@
         "com.netflix.ninja": [
           "13.0.1 build 25028",
           "13.2.1 build 27207",
-          "13.2.2 build 27250"
+          "13.2.2 build 27250",
+          "13.2.2"
         ]
       },
       "compatibility": [
@@ -2236,6 +2272,10 @@
             },
             {
               "version": "13.2.2 build 27250",
+              "experimental": false
+            },
+            {
+              "version": "13.2.2",
               "experimental": false
             }
           ]

@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-20T00:09:08",
-  "description": "## [1.72.1](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.72.0...v1.72.1) (2026-12-20)\n\n\n### Bug Fixes\n\n* **netflix:** don't scan ART's ashmem Java heap on Fire OS 7 ([#409](https://github.com/ajstrick81/morphe-androidtv-patches/issues/409)) ([4916ad0](https://github.com/ajstrick81/morphe-androidtv-patches/commit/4916ad0a732893942a3c2f6c97a14bd0262357a3)), closes [#376](https://github.com/ajstrick81/morphe-androidtv-patches/issues/376) [#376](https://github.com/ajstrick81/morphe-androidtv-patches/issues/376)",
-  "download_url": "https://github.com/ajstrick81/morphe-androidtv-patches/releases/download/v1.72.1/patches-1.72.1.mpp",
+  "created_at": "2026-12-20T00:26:35",
+  "description": "## [1.72.2](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.72.1...v1.72.2) (2026-12-20)\n\n\n### Bug Fixes\n\n* **netflix:** recognise build 27250 when its versionName is plain \"13.2.2\" ([#410](https://github.com/ajstrick81/morphe-androidtv-patches/issues/410)) ([3da8c83](https://github.com/ajstrick81/morphe-androidtv-patches/commit/3da8c834eb8f863963263d7332c9edce7f3c066c)), closes [#408](https://github.com/ajstrick81/morphe-androidtv-patches/issues/408)",
+  "download_url": "https://github.com/ajstrick81/morphe-androidtv-patches/releases/download/v1.72.2/patches-1.72.2.mpp",
   "signature_download_url": "",
-  "version": "1.72.1"
+  "version": "1.72.2"
 }

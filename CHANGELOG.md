@@ -1,3 +1,10 @@
+## [1.72.2](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.72.1...v1.72.2) (2026-12-20)
+
+
+### Bug Fixes
+
+* **netflix:** recognise build 27250 when its versionName is plain "13.2.2" ([#410](https://github.com/ajstrick81/morphe-androidtv-patches/issues/410)) ([3da8c83](https://github.com/ajstrick81/morphe-androidtv-patches/commit/3da8c834eb8f863963263d7332c9edce7f3c066c)), closes [#408](https://github.com/ajstrick81/morphe-androidtv-patches/issues/408)
+
 ## [1.72.1](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.72.0...v1.72.1) (2026-12-20)
 
 
