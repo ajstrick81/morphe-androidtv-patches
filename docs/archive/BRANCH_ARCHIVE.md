@@ -300,5 +300,10 @@ as its tag before the branch was deleted.
 | `chore/patch-skill-refresh` | `d11aee99` | 2026-12-11 | Merged #387 |
 | `docs/primevideo-live-nba-capture` | `4b7d120e` | 2026-12-11 | Merged #388 |
 
-Still live: `test/pv-live-slate-diag` (#381) and `test/netflix-ashmem-scan`
-(#376) for testers' CI builds. Archive them when those issues settle.
+Still live: `test/pv-live-slate-diag` (#381) for a tester's CI build. Archive it when that issue settles.
+
+**Later the same day.** `test/netflix-ashmem-scan` was archived once its two test builds had done their job:
+
+| Tag `archive/…` | Tip SHA | Last commit | Notes |
+|---|---|---|---|
+| `test/netflix-ashmem-scan` | `e715845f` | 2026-12-20 | #376 test builds for forumaster's AFTKA runs. `821fc4d`: the scanner skips ART's ashmem heap, shipped in #409 (v1.72.1). `e715845`: V3 follow-up off on Amazon ARM32, shipped in #415 (v1.72.3) |
