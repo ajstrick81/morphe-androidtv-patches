@@ -43,6 +43,16 @@ const Memory = {
   allocUtf8String(s) { const a = alloc(s.length + 1); MEM.write(s, a, 'latin1'); return new P(a); },
   scanSync(base, size, patStr) {
     base.chk(size);
+    if (patStr.includes('??')) {   // Frida wildcard byte
+      const want = patStr.split(' ').map(h => (h === '??' ? -1 : parseInt(h, 16)));
+      const out = [], end = base.o + size;
+      for (let i = base.o; i + want.length <= end; i++) {
+        let k = 0;
+        while (k < want.length && (want[k] < 0 || MEM[i + k] === want[k])) k++;
+        if (k === want.length) out.push({ address: new P(i), size: want.length });
+      }
+      return out;
+    }
     const needle = Buffer.from(patStr.split(' ').map(h => parseInt(h, 16)));
     const out = [], end = base.o + size;
     for (let i = base.o; (i = MEM.indexOf(needle, i)) >= 0 && i + needle.length <= end; i++) out.push({ address: new P(i), size: needle.length });
@@ -369,6 +379,35 @@ sandbox.FOLLOW_MS = followMs;
     'Amazon: follow-up off, logged once, watchdog will not ask again');
   ok(sandbox.followCheck(clock + 60000) === false, 'Amazon: no follow-up check runs');
   sandbox.scanMode = mode;
+}
+
+// #414: a device that never suspends (Fire TV Cube in standby) shows no wake gap. Netflix leaving and
+// re-taking the top for 10+ min runs one read-only check instead; only unpatched code opens a window.
+{
+  let top = '/top-app';
+  sandbox.readProc = p => (p === '/proc/self/cpuset' ? top : null);
+  sandbox._fg = null; sandbox._fgOff = false;
+  const scanOff = sandbox._scanOff; sandbox._scanOff = true;   // keep the periodic check out of this case
+  const tick = ms => { clock += ms; sandbox._wdLast = clock - 5000; T.wakeWatch(); };   // the timer kept running
+  for (let n = 0; n < 50 && sandbox.rearmBusy; n++) { clock += 200000; sandbox._wdLast = clock; sandbox.rearmPass(); }   // close any open window
+  let m = since(); tick(5000);
+  ok(loggedSince(m, /^FG trigger armed \(cpuset\): Netflix is the top app/), 'FG: armed from /proc/self/cpuset');
+  top = '/background'; tick(5000);
+  top = '/top-app'; m = since(); tick(60000);
+  ok(loggedSince(m, /^FG: Netflix back on top after 60\.0 s/) && !loggedSince(m, /^REARM #\d+: foreground/), 'FG: back after 60 s only logs');
+  top = '/background'; tick(5000);
+  for (let n = 0; n < 50 && sandbox.rearmBusy; n++) { clock += 200000; sandbox._wdLast = clock; sandbox.rearmPass(); }
+  top = '/top-app'; m = since(); tick(3 * 3600e3);
+  ok(loggedSince(m, /^FG check ok: no unpatched ad code after \d+\.0 s away/) && !sandbox.rearmBusy && !loggedSince(m, /^REARM #/),
+    'FG: back after 3 h, nothing rebuilt: one read-only check, no REARM window');
+  const cf = newCopy();
+  top = '/background'; tick(5000);
+  top = '/top-app'; m = since(); tick(3 * 3600e3);
+  ok(loggedSince(m, /^REARM #\d+: foreground: unpatched V3-ADV@0x[0-9a-f]+ after 10800\.0 s away \(#414\)/) && sandbox.rearmBusy,
+    'FG: back after 3 h with a rebuilt copy and no wake gap: the check opens a REARM window');
+  drain();
+  ok(patched(cf), 'FG: the window patches the copy built while away');
+  sandbox.readProc = () => null; sandbox._scanOff = scanOff;
 }
 
 console.log(fail ? ('\n' + fail + ' FAILED') : '\nALL PASS');
