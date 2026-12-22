@@ -1167,7 +1167,7 @@ function rearmPass(){ if(!rearmBusy) return;
       v3SweepCopies('REARM #'+rearmN); }
     if((p['MASTER']||p['MASTERw'])&&!masterDone){ if(p['MASTER']) patchMASTER(R()); if(!masterDone&&p['MASTERw']) patchMASTERw(R()); }
     if(p['A']) patchA(R()); if(p['A2']) patchA2(R()); if(p['ADV']) patchADV(R()); if(p['ADVw']) patchADVw(R());
-    if(p['DAI']) patchDAI(R()); if(p['B']) patchB(R());
+    if(p['DAI']) patchDAI(R()); if(p['B']){ var bWas=bDone; patchB(R()); if(!bWas&&bDone) bAfterStart('REARM #'+rearmN+' patched B'); }
   }catch(e){ L('REARM pass ERR '+e); }
   var got=famList(p,true), miss=famList(p,false), now=Date.now();
   if(got.length&&!rearmFound){ rearmFound=true; L('REARM #'+rearmN+': unpatched ad code found and patched after '+secs(now-rearmT)+' ('+got.join('+')+')'); }
@@ -1337,8 +1337,94 @@ function observe(){ if(hhYield()||adkDefer()){ setTimeout(observe,1000); return;
   if(cyc<560) setTimeout(observe,3000);   // ~28 min coverage
 }
 
+// ---------- EVALPROBE (test build for #414 / #168; read-only) ----------
+// Logs each script Netflix hands to V8 through nrdp.gibbon.eval, and whether it carries the pause-ad (B) or
+// pre-roll (V3) code. Question it answers: when Netflix comes back on screen after standby and rebuilds its
+// pause-ad code, does that code come through eval as plain source, i.e. before V8 compiles it? If so, a
+// load-hook can edit it there and win the race the heap scan loses (willster78's Cube, Dec 21).
+// Hook site from experimental/netflix-household-loadhook/ABI_DECODE_2026-09-15.md §7: the ARM prologue of
+// the eval callback, libnetflix.so 13.0.1 build 25028. It attaches only if the expected instructions are
+// there, so any other build logs "off" and nothing else changes. It never writes. Inside the hook it does a
+// few small reads (through the kernel reader on Amazon ARM32) and no scans: a scan inside the eval callback
+// hung appboot in September. The search for ad code runs after eval returns, over that script only.
+var EVALPROBE_ENABLED=true, EP_OFF=0x137626c, EP_WORDS=[[0,0xe92d48f0],[0x18,0xe1a04001]];   // push {r4-r7,fp,lr}; mov r4,r1
+var EP_MIN=2000, EP_MAX=64*1024*1024, EP_LOG_MAX=60;
+var EP_TOKENS=[['B',B_TOKEN],['displayAd',pat('displayAd')],['getAdMetadata',pat('getAdMetadata')],['adBreaks',pat('adBreaks')]];
+var _epN=0, _epLogged=0, _epRead=null, _epBuf=null, _epSeen={}, _epTry=0;
+function epU32(a){ var b=epBytes(a,4); return b?(b[0]|(b[1]<<8)|(b[2]<<16)|(b[3]<<24))>>>0:null; }
+function epBytes(a,n){
+  try{
+    if(_epRead){ if(_epRead(_epBuf,a,n)!==n) return null; return new Uint8Array(_epBuf.readByteArray(n)); }
+    return new Uint8Array(a.readByteArray(n));
+  }catch(e){ return null; }
+}
+// A V8 one-byte String (32-bit, no pointer compression): tagged pointer, map at +0, length at +8, chars at +12.
+function epStr(t){
+  if(!t||t.isNull()||(t.toUInt32()&1)!==1) return null;
+  var sp=t.sub(1), m=epU32(sp); if(m===null||(m&1)!==1) return null;
+  var len=epU32(sp.add(8)); if(len===null||len<EP_MIN||len>EP_MAX) return null;
+  var h=epBytes(sp.add(12),48); if(!h) return null;
+  for(var i=0;i<h.length;i++){ var c=h[i]; if(c!==9&&c!==10&&c!==13&&(c<32||c>126)) return null; }
+  var head=''; for(i=0;i<h.length;i++) head+=String.fromCharCode(h[i]);
+  return {p:sp, len:len, head:head};
+}
+// The source sits one or two hops from r0-r3 (a handle slot, then the tagged String).
+function epFind(ctx){
+  var regs=[['r0',ctx.r0],['r1',ctx.r1],['r2',ctx.r2],['r3',ctx.r3]];
+  for(var i=0;i<regs.length;i++){ var v=regs[i][1], s=epStr(v); if(s){ s.via=regs[i][0]; return s; }
+    for(var k=0;k<12;k++){ var w=epU32(v.add(4*k)); if(w===null) break; var wp=ptr(w);
+      if((s=epStr(wp))){ s.via=regs[i][0]+'>+'+(4*k); return s; }
+      var w2=((w&1)===0&&w>4096)?epU32(wp):null;
+      if(w2!==null&&(s=epStr(ptr(w2)))){ s.via=regs[i][0]+'>+'+(4*k)+'>'; return s; } } }
+  return null;
+}
+function epSearch(n,s,t0){
+  var found=[], r=null;
+  if(scanMode!=='snapshot'){ r=Process.findRangeByAddress(s.p); if(!r||s.p.add(12+s.len).compare(r.base.add(r.size))>0){ L('EVAL #'+n+': script no longer mapped, not searched'); return; } }
+  for(var i=0;i<EP_TOKENS.length;i++){ var h=[]; try{ h=safeScanSync(s.p.add(12),s.len,EP_TOKENS[i][1]); }catch(e){ L('EVAL #'+n+' search ERR '+e); return; }
+    if(h.length) found.push(EP_TOKENS[i][0]+'x'+h.length); }
+  L('EVAL #'+n+': '+(found.length?'AD CODE in this script: '+found.join(' '):'no ad code')+' ('+(Date.now()-t0)+' ms after eval)');
+}
+function evalProbe(){
+  if(!EVALPROBE_ENABLED) return;
+  var mod=Process.findModuleByName('libnetflix.so')||Process.findModuleByName('libandroid_netflix.so');
+  if(!mod){ if(++_epTry<1500) setTimeout(evalProbe,20); else L('EVALPROBE: off (libnetflix.so never loaded)'); return; }
+  var at=mod.base.add(EP_OFF);
+  for(var i=0;i<EP_WORDS.length;i++){ var w=null; try{ w=at.add(EP_WORDS[i][0]).readU32(); }catch(e){}
+    if(w!==EP_WORDS[i][1]){ L('EVALPROBE: off (this libnetflix.so is not 13.0.1 build 25028: +0x'+EP_WORDS[i][0].toString(16)+' = '+(w===null?'unreadable':'0x'+(w>>>0).toString(16))+')'); return; } }
+  if(wantSnapshotScan(Process.arch,sysprop('ro.product.manufacturer'))){
+    try{ _epRead=createKernelReader(); _epBuf=Memory.alloc(64); }catch(e){ L('EVALPROBE: off (no fault-free reader on Amazon ARM32: '+e+')'); return; } }
+  try{
+    Interceptor.attach(at,{
+      onEnter:function(){ var n=++_epN; this.n=n; this.s=null; this.t=Date.now();
+        var s=null; try{ s=epFind(this.context); }catch(e){}
+        var fg=(_fg===null?'?':(_fg?'on top':'not on top'));
+        if(!s){ if(_epLogged<EP_LOG_MAX){ _epLogged++; L('EVAL #'+n+': no source string found (or under '+EP_MIN+' chars); Netflix '+fg+since()); } return; }
+        var key=s.p+':'+s.len, again=_epSeen[key]; _epSeen[key]=1;
+        if(_epLogged<EP_LOG_MAX||s.len>=1024*1024){ _epLogged++;
+          L('EVAL #'+n+': '+s.len+' chars via '+s.via+(again?' (same string as before)':'')+'; Netflix '+fg+'; head='+JSON.stringify(s.head)+since()); }
+        if(!again) this.s=s; },
+      onLeave:function(){ var s=this.s, n=this.n, t=Date.now(); if(s) setTimeout(function(){ epSearch(n,s,t); },0); }
+    });
+    L('EVALPROBE armed @libnetflix.so+0x'+EP_OFF.toString(16)+(_epRead?' (kernel reads)':' (direct reads)')+'; read-only, logs each eval and whether it carries ad code'+since());
+  }catch(e){ L('EVALPROBE: off (attach failed: '+e+')'); }
+}
+// After-checks (test build): after a REARM window patches B, look for a further unpatched copy at 1, 3 and 6
+// minutes. Read-only; answers whether a third copy kept the pause ad alive on Dec 21.
+var B_AFTER_ENABLED=true, B_AFTER_AT=[60000,180000,360000];
+function bAfterStart(tag){ if(!B_AFTER_ENABLED) return; var t0=Date.now();
+  L('B after-check: '+tag+'; checking for another unpatched copy at 1, 3 and 6 min');
+  B_AFTER_AT.forEach(function(ms,i){ setTimeout(function run(){
+    if(hhYield()||adkDefer()||rearmBusy){ setTimeout(run,2000); return; }
+    var hit=null, t=Date.now(); try{ hit=freshCopy({B:true}); }catch(e){ L('B after-check ERR '+e); return; }
+    _wdLast=Date.now();
+    L('B after-check '+(i+1)+'/'+B_AFTER_AT.length+' ('+secs(t-t0)+' after the patch): '+(hit?'UNPATCHED '+hit+' (a further copy)':'no unpatched copy')+' ('+(Date.now()-t)+' ms)');
+  },ms); });
+}
+
 L('killads ready [stability build: scan budget + device-range filter, monitor '+(OBSERVE_ENABLED?'ON':'OFF')+'] (A/A2/ADV/DAI/MASTER ad-kill + B pause, single-shot per copy, REARM '+(REARM_ENABLED?'ON':'OFF')+')');
 setTimeout(apply,5000);
+if(EVALPROBE_ENABLED){ L('EVALPROBE armed: waiting for libnetflix.so (test build, #414)'); setTimeout(evalProbe,0); }
 if(OBSERVE_ENABLED) setTimeout(observe,9000);
 // ANCHOR MAP (drift self-detection) â€” periodic at-a-glance hook state on its OWN timer, so the summary
 // ALWAYS appears (apply()'s DONE line is gated on the whole loop completing and can be missed on some

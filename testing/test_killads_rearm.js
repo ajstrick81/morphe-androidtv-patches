@@ -30,6 +30,8 @@ class P {
   writeU8(b) { this.chk(1); MEM[this.o] = b; }
   writeByteArray(a) { this.chk(a.length); for (let i = 0; i < a.length; i++) MEM[this.o + i] = a[i]; }
   toString() { return '0x' + this.o.toString(16); }
+  isNull() { return this.o === 0; }
+  toUInt32() { return this.o; }
 }
 
 let clock = 1764927000000;
@@ -113,7 +115,7 @@ const loggedSince = (i, re) => logs.slice(i).some(m => re.test(m));
 
 vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync(SRC, 'latin1')
-  + '\n;this.__t={wakeWatch,patchV3,patchB,jsRanges,rwRanges,apply,noteSentinels,readSite,sentinelSummary};', sandbox);
+  + '\n;this.__t={wakeWatch,patchV3,patchB,jsRanges,rwRanges,apply,noteSentinels,readSite,sentinelSummary,epFind,epSearch,evalProbe,bAfterStart};', sandbox);
 const T = sandbox.__t;
 timers = [];
 
@@ -408,6 +410,35 @@ sandbox.FOLLOW_MS = followMs;
   drain();
   ok(patched(cf), 'FG: the window patches the copy built while away');
   sandbox.readProc = () => null; sandbox._scanOff = scanOff;
+}
+
+// EVALPROBE (#414 test build): finds a V8 one-byte String one or two hops from a register, then reports
+// which ad code that script carries. Read-only.
+{
+  const src = 'function(){' + 'x'.repeat(3000) + ' z=function(e){var f=null==e?void 0:e.displayAd;return f};'
+    + 'a.prototype.getAdMetadata=function(a){return a.adverts.adBreaks}}';
+  const base = alloc(src.length + 64), str = base + 16;
+  MEM.writeUInt32LE(0x2001, str); MEM.writeUInt32LE(0, str + 4); MEM.writeUInt32LE(src.length, str + 8);
+  MEM.write(src, str + 12, 'latin1');
+  ranges.push({ base: new P(base), size: src.length + 64, file: null });
+  const slot = alloc(16); MEM.writeUInt32LE(str + 1, slot);   // handle slot -> tagged String
+  const info = alloc(32); MEM.writeUInt32LE(slot, info + 8);   // r2 -> [.., .., slot]
+  const s = T.epFind({ r0: new P(0), r1: new P(0), r2: new P(info), r3: new P(0) });
+  ok(s && s.len === src.length && s.p.o === str && /^function\(\)\{x/.test(s.head) && s.via === 'r2>+8>',
+    'EVALPROBE: finds the source string two hops from r2 (handle slot, then the tagged String)');
+  ok(!T.epFind({ r0: new P(0), r1: new P(0), r2: new P(0), r3: new P(0) }), 'EVALPROBE: no string -> null, no throw');
+  let m = since(); T.epSearch(7, s, clock);
+  ok(loggedSince(m, /^EVAL #7: AD CODE in this script: Bx1 displayAdx1 getAdMetadatax1 adBreaksx1/),
+    'EVALPROBE: reports the pause-ad and pre-roll code in the eval\'d script');
+  const fm = sandbox.Process.findModuleByName;
+  sandbox.Process.findModuleByName = () => ({ base: new P(0x2000), size: 0x100 });
+  m = since(); T.evalProbe();
+  ok(loggedSince(m, /^EVALPROBE: off \(this libnetflix\.so is not 13\.0\.1 build 25028/) && !loggedSince(m, /^EVALPROBE armed @/),
+    'EVALPROBE: stays off when the hook site does not hold the expected instructions');
+  sandbox.Process.findModuleByName = fm;
+  m = since(); const before = timers.length; T.bAfterStart('test');
+  ok(loggedSince(m, /^B after-check: test; checking/) && timers.length === before + 3, 'B after-check: schedules three read-only checks');
+  timers.splice(before, 3);
 }
 
 console.log(fail ? ('\n' + fail + ' FAILED') : '\nALL PASS');
