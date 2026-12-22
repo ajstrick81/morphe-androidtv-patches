@@ -1719,6 +1719,22 @@
       ],
       "fingerprints": [
         {
+          "id": "FireTvCapabilitiesFingerprint",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/netflix/misc/firetv/Fingerprints.kt",
+          "line": 22,
+          "returnType": "V",
+          "parameters": [
+            "Landroid/content/Context;",
+            "Z",
+            "Z"
+          ],
+          "hasCustomMatcher": false,
+          "note": "───────────────────────────────────────────────────────────────────────────── The method that answers Fire TV's capability request (#420). When the Fire TV launcher sends com.amazon.device.REQUEST_CAPABILITIES, CapabilityRequestReceiver.onReceive calls this static (Context, Z, Z)V helper. It broadcasts com.amazon.device.CAPABILITIES to com.amazon.tv.launcher with the app's launch target: PLAY_INTENT_PACKAGE (signed in) or SIGNIN_INTENT_PACKAGE, plus the class com.netflix.ninja.MainActivity, the amzn_deeplink_data extra name and partner ID GVCPO. Both package extras come from one hardcoded const-string \"com.netflix.ninja\", which the clone keeps. The method name rotates per build (25028: M135Cu0D; 27249: M0s8NeYn; 29005: INotificationSideChannelDefault), so we anchor on the extra key. It matched exactly one method in 13.0.1 25028, 13.2.2 27249 and 13.2.5 29005 (static check, 2026-12-22), each with exactly one \"com.netflix.ninja\" literal. ─────────────────────────────────────────────────────────────────────────────",
+          "usedBy": [
+            "Fire TV: open search results in the clone"
+          ]
+        },
+        {
           "id": "DexGuardCertCheckFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/netflix/misc/security/Fingerprints.kt",
           "line": 30,
@@ -1772,6 +1788,22 @@
           "name": "Clone Netflix",
           "description": "Installs the patched Netflix as a separate app alongside the stock one (package suffix .$CLONE_SUFFIX), instead of replacing it. Required on devices where Netflix is a preinstalled system app that can't be uninstalled (Onn, Fire TV, most Android TV boxes). Keep the stock Netflix installed + enabled — the clone borrows its signature to pass Netflix's native tamper check (stock auto-updating is fine). You just launch the clone instead. Recommended: leave ON.",
           "uses": []
+        },
+        {
+          "id": "fireTvLaunchTargetPatch",
+          "kind": "bytecodePatch",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/netflix/misc/firetv/FireTvLaunchTargetPatch.kt",
+          "line": 37,
+          "name": "Fire TV: open search results in the clone",
+          "description": "Experimental, Fire TV only. Makes the clone tell Fire TV to launch the clone instead of stock Netflix when you pick \\\"Watch on Netflix\\\" from Alexa or Fire TV search. Not yet device-tested: Fire TV may still choose stock Netflix. Only the launch target Netflix reports to the Fire TV launcher changes. Needs Clone Netflix. Opt-in.",
+          "default": false,
+          "uses": [
+            {
+              "fingerprint": "FireTvCapabilitiesFingerprint",
+              "call": "instructions",
+              "smali": "com.netflix.ninja"
+            }
+          ]
         },
         {
           "id": "suppressHouseholdPromptPatch",
@@ -1873,8 +1905,8 @@
         "13.2.2"
       ],
       "summary": {
-        "patches": 8,
-        "fingerprints": 3,
+        "patches": 9,
+        "fingerprints": 4,
         "unusedFingerprints": [],
         "runtimeMessages": 0
       }
