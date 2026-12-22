@@ -119,20 +119,6 @@
         "Device signature not captured."
       ]
     },
-    "mlbtv": {
-      "engine": "ima-dai",
-      "runtime": "MLB.tv player.",
-      "delivery": "Live: Google DAI pod serving (same shape as Paramount live).",
-      "seam": "Pod requests (slate-redirect near drop-in).",
-      "action": "Redirect live ad pods to a slate.",
-      "patch_evidence": "Tag MORPHE-MLB-ADBREAK.",
-      "device_signature": null,
-      "drift": null,
-      "gaps": [
-        "Early (recon-stage) seam.",
-        "Device signature not captured."
-      ]
-    },
     "peacock": {
       "engine": "ssai-manifest",
       "runtime": "Peacock player with WebView + XTV client + OkHttp networking.",
@@ -158,20 +144,6 @@
       "drift": "R8 renames classes each version → per-version re-pin map (10.36.5000 shipped 2026-09-29: ImagePauseAds l→m, TvWebFragment client Po→Ap, Rainmaker sf→Sf, NetworkResponse Mm/d→qn/d).",
       "gaps": [
         "No runtime log line.",
-        "Device signature not captured."
-      ]
-    },
-    "foxone": {
-      "engine": "ima-dai",
-      "runtime": "Same Fox IMA-DAI SDK as Tubi.",
-      "delivery": "Client-side via the Fox SDK.",
-      "seam": "Tubi hooks 1/2/3/5/6 are near drop-in; auto-skip-by-seek (dispatchAdPodStart + seekTo) explored.",
-      "action": "Skip ads.",
-      "patch_evidence": null,
-      "device_signature": null,
-      "drift": null,
-      "gaps": [
-        "Auto-skip-by-seek 3-patch WIP uncommitted.",
         "Device signature not captured."
       ]
     },

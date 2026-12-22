@@ -6,7 +6,8 @@
 # ... `j2`. Our extension is merged into each app's dex, and obfuscated apps
 # have their own top-level `a`, `b`, `g` ... classes, so the two collide: in
 # MLB 26.8.1.1 the app's `Lg;` won over our renamed Kotlin `listOf` helper and
-# MlbManifestRewriter failed with NoSuchMethodError. A package only we use
+# MlbManifestRewriter failed with NoSuchMethodError (that patch was retired on
+# 2026-12-22; the rule protects every app). A package only we use
 # can't collide with anything in the target app.
 -repackageclasses 'ajstrick81.morphe.extension.r8'
 
@@ -67,14 +68,6 @@
     *;
 }
 
-# MLB At Bat — ad-break overlay helper. Called directly from injected smali
-# via invoke-static {} in Lb6/h$d;.b(), Lb6/h$i;.onAdBreakStarted()/onAdBreakEnded().
--keep class ajstrick81.morphe.extension.mlbtv.ads.AdBreakOverlayHelper {
-    public static void registerAdViewGroup(android.view.ViewGroup);
-    public static void showOverlay();
-    public static void hideOverlay();
-}
-
 # Twitch Android TV (Starshot/laserarray WebView) — HLS ad-segment scrubber.
 # TwitchAtvWebViewHelper.wrapClient(WebViewClient) is called directly from injected
 # smali via invoke-static {} at the app's WebView.setWebViewClient(...) call site.
@@ -86,15 +79,6 @@
     public static void onSpeedKeyEventVoid(int, android.view.KeyEvent);
     public static boolean onSpeedKeyEvent(android.view.KeyEvent);
     public static void onSpeedKeyEventVoid(android.view.KeyEvent);
-}
-
-# MLB At Bat — Patch 6: HLS manifest ad-segment stripper. Called directly
-# from injected smali via invoke-static {} in Lr5/a;.f(Lq5/i;)J, right after
-# the network response InputStream is obtained.
--keep class ajstrick81.morphe.extension.mlbtv.ads.MlbManifestRewriter {
-    public static void setPendingDataSpec(java.lang.Object);
-    public static java.io.InputStream wrap(java.io.InputStream);
-    public static java.io.InputStream wrap(java.lang.Object, java.io.InputStream);
 }
 
 # Pluto DASH period strip — skipAdsPatch Hook 5 (see SkipAdsPatch.kt).

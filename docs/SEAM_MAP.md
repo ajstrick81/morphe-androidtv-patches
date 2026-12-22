@@ -13,7 +13,7 @@ How each app delivers ads, where our patches cut in, and what proves it worked. 
 
 | Engine | Apps | How ads arrive | Seams that port within the family |
 |---|---|---|---|
-| **Google IMA / DAI client SDK** | paramount, mlbtv, tubi, foxone, rte, vix | The app's player asks Google's IMA SDK (client-side) or DAI (server-stitched pods) for ad breaks. The ad schedule surfaces in Java/Kotlin as cue points, ad-break lists or an AdsManager. | Empty the cue-point / ad-break accessor; neuter AdsManager.start; null the SSAI AdsLoader getter; redirect live pods to a slate. Seams found in one IMA app usually port to the next (Fox One = Tubi-class). |
+| **Google IMA / DAI client SDK** | paramount, tubi, rte, vix | The app's player asks Google's IMA SDK (client-side) or DAI (server-stitched pods) for ad breaks. The ad schedule surfaces in Java/Kotlin as cue points, ad-break lists or an AdsManager. | Empty the cue-point / ad-break accessor; neuter AdsManager.start; null the SSAI AdsLoader getter; redirect live pods to a slate. Seams found in one IMA app usually port to the next (Fox One = Tubi-class). |
 | **Server-side stitching (SSAI) via manifest** | hbomax, pluto, espn, peacock, discoveryplus, tvunplugged | The CDN stitches ads into the stream itself. The only client-visible trace is the manifest (ad periods, DateRanges, ID3/beacon tags) and the host names that serve it. | Force a clean manifest (origin block, CDN fallback, ad-free URL swap); strip ad periods; or, for live passthrough SSAI, detect the break and MASK it (slate + mute). |
 | **Proprietary native / JS ad engine** | primevideo, netflix, disney, twitchatv, mediaset, mediasetspain, joyn | The ad decision lives in the app's own runtime — a native library, a JS VM inside a .so, or a WebView — not in a standard SDK. | Find where the ad schedule crosses into the player (a response buffer, a JS function, an insertion-point accessor) and empty it there; native seams need re-pointing per version. |
 
@@ -26,13 +26,11 @@ How each app delivers ads, where our patches cut in, and what proves it worked. 
 | [disney](#disney) | Proprietary native / JS ad engine | 26.20.0+rc3-2026.11.02, 26.16.0+rc2-2026.09.08, 26.12.1+rc1-2026.07.15 | 2 | 6 | **no** | yes |
 | [espn](#espn) | Server-side stitching (SSAI) via manifest | 6.11.1 | 4 | 7 | yes (50 lines) | **no** |
 | [f1tv](#f1tv) | ? | 3.0.49.4-SP166.4.1-release-R54.2-tv | 1 | 5 | **no** | **no** |
-| [foxone](#foxone) | Google IMA / DAI client SDK | 1.9.2 | 1 | 8 | **no** | **no** |
 | [future](#future) | ? | 19.7, 20.1 | 2 | 5 | **no** | **no** |
 | [hbomax](#hbomax) | Server-side stitching (SSAI) via manifest | 7.14.0.69, 7.9.0.61, 7.7.0.78, 7.5.0.73, 7.2.0.41 | 5 | 13 | yes (23 lines) | **no** |
 | [joyn](#joyn) | Proprietary native / JS ad engine | 6.5.2-ATV-605282491 | 1 | 1 | **no** | **no** |
 | [mediaset](#mediaset) | Proprietary native / JS ad engine | 8.1.20, 8.1.13 | 1 | 1 | yes (2 lines) | **no** |
 | [mediasetspain](#mediasetspain) | Proprietary native / JS ad engine | 8.1.20, 8.1.19 | 1 | 1 | **no** | **no** |
-| [mlbtv](#mlbtv) | Google IMA / DAI client SDK | 26.8.1.1 | 1 | 9 | yes (7 lines) | **no** |
 | [netflix](#netflix) | Proprietary native / JS ad engine | 13.0.1 build 25028, 13.2.1 build 27207, 13.2.2 build 27250, 13.2.2 | 8 | 3 | **no** | **no** |
 | [paramount](#paramount) | Google IMA / DAI client SDK | 17.3.0, 16.19.0, 16.17.0, 16.12.0, 16.8.0 | 1 | 3 | **no** | **no** |
 | [peacock](#peacock) | Server-side stitching (SSAI) via manifest | 7.8.100, 7.10.102, 7.11.200 | 3 | 10 | yes (6 lines) | **no** |
@@ -206,37 +204,6 @@ Runtime evidence (tags `MORPHE-ESPN-SLATE`; first 12 of 50):
 
 </details>
 
-## foxone
-
-**Package** `com.fox.foxone` · **Targets** `1.9.2` · **Engine** Google IMA / DAI client SDK
-
-| Layer | |
-|---|---|
-| Runtime | Same Fox IMA-DAI SDK as Tubi. |
-| Delivery | Client-side via the Fox SDK. |
-| Code seam | Tubi hooks 1/2/3/5/6 are near drop-in; auto-skip-by-seek (dispatchAdPodStart + seekTo) explored. |
-| Patch action | Skip ads. |
-| Patch evidence | _unknown_ |
-| Device signature | _unknown_ |
-| Drift history | _unknown_ |
-
-**Gaps:** Auto-skip-by-seek 3-patch WIP uncommitted. · Device signature not captured.
-
-<details><summary>Patches and fingerprints (generated)</summary>
-
-| Patch | Fingerprint | Class / method | Returns | Strings | Action |
-|---|---|---|---|---|---|
-| Skip ads | `FoxImaAdEventListenerFingerprint` | `listeners/FoxImaAdListeners`.`adEventListener_delegate$lambda$0$0` | — |  | addInstructions `return-void` |
-| Skip ads | `FoxImaAdsLoadedListenerFingerprint` | `listeners/FoxImaAdListeners`.`adsLoadedListener_delegate$lambda$0$0` | — |  | addInstructions `return-void` |
-| Skip ads | `FoxPlayerClearVodAdsFingerprint` | `player/FoxPlayer`.`clearVodAds` | — |  | addInstructions `return-void` |
-| Skip ads | `FoxImaVodStreamRequestFingerprint` | `loaders/FoxImaStreamIdLoader`.`requestVODDAIUrl` | `V` |  | addInstructions `                 const-string v0, ` |
-| Skip ads | `FoxImaLiveStreamRequestFingerprint` | `loaders/FoxImaStreamIdLoader`.`requestImaStreamId` | `V` |  | addInstructions `                 const-string v0, ` |
-| Skip ads | `YospaceDispatchAdEventFingerprint` | `listener/YospaceAnalyticEventObserver`.`dispatchAdEvent` | `V` |  | addInstructions `return-void` |
-| Skip ads | `YospaceDispatchSlateEventFingerprint` | `listener/YospaceAnalyticEventObserver`.`dispatchSlateEvent` | `V` |  | addInstructions `return-void` |
-| Skip ads | `YospaceSeekPolicyFingerprint` | `handler/YospaceSeekablePlaybackPolicyHandler`.`setHandleFastForwardSeek` | — |  | addInstructions `return-void` |
-
-</details>
-
 ## future
 
 **Package** `com.future.moviesByFawesomeAndroidTV` · **Targets** `19.7`, `20.1` · **Engine** unclassified
@@ -390,48 +357,6 @@ Runtime evidence (tags `MediasetAds`; first 12 of 2):
 | Patch | Fingerprint | Class / method | Returns | Strings | Action |
 |---|---|---|---|---|---|
 | Skip ads | `ShouldInterceptRequestFingerprint` | `(custom matcher)`.`shouldInterceptRequest` | `Landroid/webkit/WebResourceResponse;` |  | apply |
-
-</details>
-
-## mlbtv
-
-**Package** `com.bamnetworks.mobile.android.gameday.atbat` · **Targets** `26.8.1.1` · **Engine** Google IMA / DAI client SDK
-
-| Layer | |
-|---|---|
-| Runtime | MLB.tv player. |
-| Delivery | Live: Google DAI pod serving (same shape as Paramount live). |
-| Code seam | Pod requests (slate-redirect near drop-in). |
-| Patch action | Redirect live ad pods to a slate. |
-| Patch evidence | Tag MORPHE-MLB-ADBREAK. |
-| Device signature | _unknown_ |
-| Drift history | _unknown_ |
-
-**Gaps:** Early (recon-stage) seam. · Device signature not captured.
-
-<details><summary>Patches and fingerprints (generated)</summary>
-
-| Patch | Fingerprint | Class / method | Returns | Strings | Action |
-|---|---|---|---|---|---|
-| MLB At Bat Android TV | `VodStreamRequest3ArgFingerprint` | `(custom matcher)`.— | `Lcom/google/ads/interactivemedia/v3/api/StreamRequest;` |  | addInstructions |
-| MLB At Bat Android TV | `VodStreamRequest4ArgFingerprint` | `(custom matcher)`.— | `Lcom/google/ads/interactivemedia/v3/api/StreamRequest;` |  | addInstructions |
-| MLB At Bat Android TV | `SsaiMediaSourceStartupFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions `                 return-void             ` |
-| MLB At Bat Android TV | `DaiStreamManagerHandlerFingerprint` | `(custom matcher)`.— | `V` | `IMA DAI Stream Event: ` `GSTREAM:DAI` | addInstructions `                 return-void             ` |
-| MLB At Bat Android TV | `ExoMediaPlayerMetadataFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions `                 return-void             ` |
-| MLB At Bat Android TV | `SsaiDisplayContainerFingerprint` | `(custom matcher)`.— | — |  | apply `getAdViewGroup` |
-| MLB At Bat Android TV | `AdBreakStartedFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions `.trimIndent(),         )          AdBreakEndedFingerprint.method.addInstructions(             0,             ` |
-| MLB At Bat Android TV | `AdBreakEndedFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions |
-| MLB At Bat Android TV | `OkHttpDataSourceOpenFingerprint` | `(custom matcher)`.— | `J` |  | apply `Ljava/io/InputStream;` |
-
-Runtime evidence (tags `MORPHE-MLB-ADBREAK`, `MORPHE-MLB-MANIFEST`; first 12 of 7):
-
-- D `registerAdViewGroup() — ad view group registered` — AdBreakOverlayHelper.kt:56
-- W `ad break signaled but no ad view group registered — overlay cannot be shown` — AdBreakOverlayHelper.kt:99
-- D `overlay shown — commercial break in progress` — AdBreakOverlayHelper.kt:106
-- D `overlay hidden — commercial break ended` — AdBreakOverlayHelper.kt:111
-- W `failed to read DataSpec uri via reflection` — MlbManifestRewriter.kt:139
-- D `manifest census: segments=… adSegments=… ` — MlbManifestRewriter.kt:175
-- D `stripped … ad segment(s) from manifest` — MlbManifestRewriter.kt:227
 
 </details>
 
