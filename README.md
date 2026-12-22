@@ -31,8 +31,6 @@
 | 🟢 [Paramount+](#paramount) | VOD + pause ads · live untouched | [`16.17.0`](https://www.apkmirror.com/apk/cbs-interactive-inc/paramount-2/paramount-android-tv-16-17-0-release/paramount-android-tv-16-17-0-2-android-apk-download/) · `16.19.0` · ⚠️ experimental: [`17.3.0`](https://www.apkmirror.com/apk/cbs-interactive-inc/paramount-2/paramount-android-tv-17-3-0-release/paramount-android-tv-17-3-0-3-android-apk-download/) | 11/12/26 |
 | 🟢 [Twitch](#twitch) | Ad overlay + blanked live ads · TV build only | [`13.0.0.2`](https://www.apkmirror.com/apk/twitch-interactive-inc/twitch-android-tv/twitch-live-streaming-android-tv-13-0-0-2-release/) | 10/28/26 |
 | 🟢 [ESPN](#espn) | Live breaks masked (slate + mute) · VOD ads | [`6.11.1`](https://www.apkmirror.com/apk/disney/espn-android-tv/espn-android-tv-6-11-1-release/) | 9/28/26 |
-| 🟡 [MLB.tv](#mlb-tv) | VOD ads · overlay over live gambling ads · live breaks not yet seen on a device | `26.8.1.1` | 12/1/26 |
-| 🟡 [Fox One](#fox-one) | VOD (IMA/DAI) + live (Yospace) ads · 🇺🇸 · not yet device-verified | `1.9.2` | 11/30/26 |
 | 🟢 [RTÉ Player](#rte-player) | VOD ads · 🇮🇪 geo-locked | [`3.160.3`](https://www.apkmirror.com/apk/rte/rte-player-android-tv/rte-player-android-tv-3-160-3-release/) | 9/14/26 |
 | 🟢 [RaiPlay](#raiplay) | VOD ads · live-channel 404 fix | `5.0.1` · `5.0.0` | 9/27/26 |
 | 🟢 [Mediaset Infinity](#mediaset-infinity) | VOD + live ads, pause + welcome ads · 🇮🇹 geo-locked | `8.1.20` · [`8.1.13`](https://apkpure.com/mediaset-infinity-tv/it.mediaset.infinitytv/download) | 11/19/26 |
@@ -227,26 +225,6 @@ Read more: [system design teardown](docs/PLUTO_TV_ATV_SYSTEM_DESIGN.md)
 | **Clone ESPN** | ⬜ Off (opt-in) | Installs alongside a stock ESPN that can't be uninstalled (common on Amazon Fire TV and some TV boxes), with its own package and icon. |
 
 **Slate styles:** while a break is up, press the D-pad to open a picker and switch between **Video** (your own clips), **Video + Score** (clips plus a live-score strip), **Be Right Back** (an animated broadcast graphic with a live countdown) and **Blank**. Slate media is user-supplied local files in the app's external files dir; nothing is bundled. Drop a `slate_off` marker file there to disable the live slate without re-patching. Overlay assets and setup: [`docs/slates/espn_overlay/`](docs/slates/espn_overlay/).
-
-</details>
-
-<a id="mlb-tv"></a>
-<details>
-<summary><b>⚾ MLB.tv</b> · VOD ads removed · live gambling-ad overlay · live breaks not yet confirmed</summary>
-
-- **Version:** `26.8.1.1` (package `com.bamnetworks.mobile.android.gameday.atbat`), from the Android TV listing.
-- **What it does:** the **MLB At Bat Android TV** patch removes VOD ads, rewrites the HLS manifest to drop ad segments, and shows an overlay over live gambling ads while the game keeps playing.
-- **Status:** patching and free-content playback were confirmed on a Thomson 270 after the #361 fix (thanks to [pholcroft](https://github.com/pholcroft)). Ad stripping during a live game hasn't been seen yet. If you catch a game with breaks, a logcat filtered on `MORPHE-MLB-MANIFEST` in an issue would confirm it.
-
-</details>
-
-<a id="fox-one"></a>
-<details>
-<summary><b>🦊 Fox One</b> · VOD and live ad systems suppressed · not yet verified on a device</summary>
-
-- **Version:** `1.9.2` (package `com.fox.foxone`), US only.
-- **What it does:** **Skip ads** turns off the Google IMA/DAI ad calls used for on-demand video and the Yospace server-side ads used for live streams. It uses the same Fox ad SDK seams as Tubi.
-- **Status:** it's in the bundle, but nobody has reported patching or testing it on a device yet. Reports, good or bad, are welcome in an issue.
 
 </details>
 
