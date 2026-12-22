@@ -111,13 +111,4 @@ object AppCompatibilities {
             AppTarget("6.11.1"),
         ),
     )
-
-    val MLB_TV = Compatibility(
-    name = "MLB.tv Android TV",
-    packageName = "com.bamnetworks.mobile.android.gameday.atbat",
-    formFactor = FormFactor.TV,
-    appIconColor = 0x002D72,
-    targets = listOf(AppTarget("26.8.1.1"),
-        ),
-    )    
 }

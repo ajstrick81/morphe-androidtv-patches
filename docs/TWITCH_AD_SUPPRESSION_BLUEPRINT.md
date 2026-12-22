@@ -125,7 +125,7 @@ The residual pre-roll's playlist is parsed **inside the native IVS pipeline**
    builds the player + source for live) and look for a `DataSource`/`DataSpec`
    whose `.m3u8` response `InputStream` can be wrapped — the same seam MLB uses,
    one layer lower than the parser. If found, reuse the
-   [`MlbManifestRewriter`](../extensions/extension/src/main/java/ajstrick81/morphe/extension/mlbtv/ads/MlbManifestRewriter.kt)
+   [`MlbManifestRewriter`](https://github.com/ajstrick81/morphe-androidtv-patches/blob/c2c154f/extensions/extension/src/main/java/ajstrick81/morphe/extension/mlbtv/ads/MlbManifestRewriter.kt) (retired 2026-12-22, see [RETIRED_APPS](archive/RETIRED_APPS.md))
    pattern. **Caveat:** a *pre-roll* is prepended to content, so dropping its head
    segments is safe (no gap); a mid-roll would need a backup-stream splice.
 2. **Native IVS `.so` hook.** If the m3u8 fetch/parse is fully native
