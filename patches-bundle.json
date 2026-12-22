@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-20T17:55:45",
-  "description": "## [1.72.3](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.72.2...v1.72.3) (2026-12-20)\n\n\n### Bug Fixes\n\n* **netflix:** turn the V3 follow-up off on Amazon ARM32 ([#376](https://github.com/ajstrick81/morphe-androidtv-patches/issues/376)) ([#415](https://github.com/ajstrick81/morphe-androidtv-patches/issues/415)) ([b0df12d](https://github.com/ajstrick81/morphe-androidtv-patches/commit/b0df12de4f1002e2a94f0d0612d2fc9a4d6a7c5d))",
-  "download_url": "https://github.com/ajstrick81/morphe-androidtv-patches/releases/download/v1.72.3/patches-1.72.3.mpp",
+  "created_at": "2026-12-22T13:03:09",
+  "description": "## [1.72.4](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.72.3...v1.72.4) (2026-12-22)\n\n\n### Bug Fixes\n\n* retire the MLB.tv and Fox One patches ([#421](https://github.com/ajstrick81/morphe-androidtv-patches/issues/421)) ([179ed8c](https://github.com/ajstrick81/morphe-androidtv-patches/commit/179ed8c2fd1dc9cffd17fe92dcc234b4a23b6f33))",
+  "download_url": "https://github.com/ajstrick81/morphe-androidtv-patches/releases/download/v1.72.4/patches-1.72.4.mpp",
   "signature_download_url": "",
-  "version": "1.72.3"
+  "version": "1.72.4"
 }

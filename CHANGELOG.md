@@ -1,3 +1,10 @@
+## [1.72.4](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.72.3...v1.72.4) (2026-12-22)
+
+
+### Bug Fixes
+
+* retire the MLB.tv and Fox One patches ([#421](https://github.com/ajstrick81/morphe-androidtv-patches/issues/421)) ([179ed8c](https://github.com/ajstrick81/morphe-androidtv-patches/commit/179ed8c2fd1dc9cffd17fe92dcc234b4a23b6f33))
+
 ## [1.72.3](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.72.2...v1.72.3) (2026-12-20)
 
 
