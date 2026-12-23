@@ -65,6 +65,10 @@ val cloneAppPatch = resourcePatch(
 ) {
     compatibleWith(Constants.COMPATIBILITY)
 
+    // 13.2.3+ derives string-decryption keys from the package name's length.
+    // It also crashes any repackaged copy on purpose until its checks pass.
+    dependsOn(stockPackageKeyPatch, cleanTamperVerdictPatch)
+
     finalize {
         val packageName = packageMetadata.packageName
         val newPackageName = "$packageName.$CLONE_SUFFIX"
