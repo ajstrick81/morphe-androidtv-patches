@@ -108,15 +108,16 @@
     },
     "espn": {
       "engine": "ssai-manifest",
-      "runtime": "ESPN player (MediaPlayerViewModel) with passthrough SSAI on live.",
+      "runtime": "ESPN player (MediaPlayerViewModel) with passthrough SSAI on live. 6.14.0 drops the native MediaX libraries (`libjni_mediax_player.so`, `libnve_ffi.so`) and plays through media3 only.",
       "delivery": "Live: passthrough SSAI, breaks marked by DateRanges in the manifest. VOD: client flag.",
       "seam": "Live: DateRanges × playhead → break detector. VOD: `isAdDisabled`. `ProgramData.eventId` feeds the scoreboard slate.",
       "action": "Live: mask (animated slate + mute). VOD: ads disabled.",
       "patch_evidence": "Tag MORPHE-ESPN-SLATE (slate on/off, mute, scoreboard).",
       "device_signature": null,
-      "drift": "onProgramData needs an R8 -keep or NoSuchMethodError bounces live games.",
+      "drift": "onProgramData needs an R8 -keep or NoSuchMethodError bounces live games. 6.14.0 minifies the `com.disney.dmp` SDK (InterstitialManager is `td6`, SgaiPlaybackSession `ikc`, TimelineInfo `mxd`), while `com.espn.video.dmp` keeps its names. The patch finds the renamed classes by their log and `toString()` text (`MinifiedDmpNames.kt`) and passes the names to the slate helper; mute goes through `MediaPlayerIntent.SetMuted`.",
       "gaps": [
-        "Device signature not captured."
+        "Device signature not captured.",
+        "6.14.0 is static-only so far: the hooks apply, but break masking, mute, the scoreboard card and VOD ad suppression have not been confirmed on a device."
       ]
     },
     "peacock": {
