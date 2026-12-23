@@ -2,6 +2,7 @@ package ajstrick81.morphe.patches.netflix.misc.security
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.bytecodePatch
+import ajstrick81.morphe.patches.netflix.misc.clone.cleanTamperVerdictPatch
 import ajstrick81.morphe.patches.netflix.shared.Constants
 import java.util.logging.Logger
 
@@ -26,9 +27,11 @@ import java.util.logging.Logger
 //
 // 13.2.3 build 27285 no longer contains this check: no "CertCheck" or "DexGuard"
 // string and no plain certificate hash in the dex (docs/analysis/netflix/
-// 2026-12_13.2.3-bringup.md). There is nothing to neutralise, so the patch skips
-// that one version by name. Every other version must still match, so a real drift
-// keeps failing loudly instead of shipping a build that crashes on launch.
+// 2026-12_13.2.3-bringup.md). Its replacement is answered by cleanTamperVerdictPatch,
+// a dependency here so that a build without Clone Netflix gets it too. The rest of
+// this patch has nothing to neutralise there and skips that one version by name.
+// Every other version must still match, so a real drift keeps failing loudly
+// instead of shipping a build that crashes on launch.
 // ─────────────────────────────────────────────────────────────────────────────
 private val VERSIONS_WITHOUT_JAVA_CERT_CHECK = setOf("13.2.3 build 27285")
 
@@ -40,11 +43,14 @@ val disableCertCheckPatch = bytecodePatch(
 ) {
     compatibleWith(Constants.COMPATIBILITY)
 
+    // 13.2.3+ moved the tamper checks; this no-ops on versions that lack them.
+    dependsOn(cleanTamperVerdictPatch)
+
     execute {
         val version = packageMetadata.versionName
         if (version in VERSIONS_WITHOUT_JAVA_CERT_CHECK) {
             Logger.getLogger("Disable Netflix CertCheck").warning(
-                "Nothing to patch: Netflix $version has no Java CertCheck",
+                "Netflix $version has no Java CertCheck; its newer tamper checks are answered separately",
             )
             return@execute
         }
