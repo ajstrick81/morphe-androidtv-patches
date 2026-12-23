@@ -24,7 +24,7 @@ How each app delivers ads, where our patches cut in, and what proves it worked. 
 | [bbciplayer](#bbciplayer) | ? |  | 1 | 2 | **no** | **no** |
 | [discoveryplus](#discoveryplus) | Server-side stitching (SSAI) via manifest | 22.1.0.71 | 4 | 6 | yes (3 lines) | yes |
 | [disney](#disney) | Proprietary native / JS ad engine | 26.20.0+rc3-2026.11.02, 26.16.0+rc2-2026.09.08, 26.12.1+rc1-2026.07.15 | 2 | 6 | **no** | yes |
-| [espn](#espn) | Server-side stitching (SSAI) via manifest | 6.11.1 | 4 | 7 | yes (50 lines) | **no** |
+| [espn](#espn) | Server-side stitching (SSAI) via manifest | 6.14.0, 6.11.1 | 4 | 8 | yes (51 lines) | **no** |
 | [f1tv](#f1tv) | ? | 3.0.49.4-SP166.4.1-release-R54.2-tv | 1 | 5 | **no** | **no** |
 | [future](#future) | ? | 19.7, 20.1 | 2 | 5 | **no** | **no** |
 | [hbomax](#hbomax) | Server-side stitching (SSAI) via manifest | 7.14.0.69, 7.9.0.61, 7.7.0.78, 7.5.0.73, 7.2.0.41 | 5 | 13 | yes (23 lines) | **no** |
@@ -134,19 +134,19 @@ Runtime evidence (tags `DplayStreamSelector`; first 12 of 3):
 
 ## espn
 
-**Package** `com.espn.score_center` · **Targets** `6.11.1` · **Engine** Server-side stitching (SSAI) via manifest
+**Package** `com.espn.score_center` · **Targets** `6.14.0`, `6.11.1` · **Engine** Server-side stitching (SSAI) via manifest
 
 | Layer | |
 |---|---|
-| Runtime | ESPN player (MediaPlayerViewModel) with passthrough SSAI on live. |
+| Runtime | ESPN player (MediaPlayerViewModel) with passthrough SSAI on live. 6.14.0 drops the native MediaX libraries (`libjni_mediax_player.so`, `libnve_ffi.so`) and plays through media3 only. |
 | Delivery | Live: passthrough SSAI, breaks marked by DateRanges in the manifest. VOD: client flag. |
 | Code seam | Live: DateRanges × playhead → break detector. VOD: `isAdDisabled`. `ProgramData.eventId` feeds the scoreboard slate. |
 | Patch action | Live: mask (animated slate + mute). VOD: ads disabled. |
 | Patch evidence | Tag MORPHE-ESPN-SLATE (slate on/off, mute, scoreboard). |
 | Device signature | _unknown_ |
-| Drift history | onProgramData needs an R8 -keep or NoSuchMethodError bounces live games. |
+| Drift history | onProgramData needs an R8 -keep or NoSuchMethodError bounces live games. 6.14.0 minifies the `com.disney.dmp` SDK (InterstitialManager is `td6`, SgaiPlaybackSession `ikc`, TimelineInfo `mxd`), while `com.espn.video.dmp` keeps its names. The patch finds the renamed classes by their log and `toString()` text (`MinifiedDmpNames.kt`) and passes the names to the slate helper; mute goes through `MediaPlayerIntent.SetMuted`. |
 
-**Gaps:** Device signature not captured.
+**Gaps:** Device signature not captured. · 6.14.0 (experimental): two live breaks masked and cleared on an onn 4K Plus on 2026-12-22, with mute confirmed at the audio mixer on the first. ESPN's own log prints `isAdDisabled:true`, but no on-demand video has been played and the scoreboard card is untested on this version.
 
 <details><summary>Patches and fingerprints (generated)</summary>
 
@@ -154,28 +154,28 @@ Runtime evidence (tags `DplayStreamSelector`; first 12 of 3):
 |---|---|---|---|---|---|
 | Clone ESPN _(opt-in)_ | — | — | — |  |  |
 | Disable auto-updates | — | — | — |  |  |
-| ESPN Android TV | `InterstitialManagerInitFingerprint` | `(custom matcher)`.— | — |  | instructions `isAdDisabled` |
+| ESPN Android TV | `InterstitialManagerInitFingerprint` | `(custom matcher)`.— | — |  |  `isAdDisabled` |
 | ESPN live commercial-break slate | `PlayerActivityOnResumeFingerprint` | `(custom matcher)`.— | — |  | addInstructions `invoke-static { p0 }, Lajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper;` |
 | ESPN live commercial-break slate | `PlayerActivityOnPauseFingerprint` | `(custom matcher)`.— | — |  | addInstructions `invoke-static { p0 }, Lajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper;` |
 | ESPN live commercial-break slate | `SessionListenerOnEventFingerprint` | `(custom matcher)`.— | — |  | addInstructions `invoke-static { p1 }, Lajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper;` |
 | ESPN live commercial-break slate | `AttachSessionFingerprint` | `(custom matcher)`.— | — |  | addInstructions `invoke-static { p1 }, Lajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper;` |
 | ESPN live commercial-break slate | `ProgramDataAvailableFingerprint` | `(custom matcher)`.— | — |  | addInstructions `invoke-static { p0 }, Lajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper;` |
-| ESPN live commercial-break slate | `PlaylistRetrievedFingerprint` | `(custom matcher)`.— | — |  | addInstructions `invoke-static { p2 }, Lajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper;` |
+| ESPN live commercial-break slate | `PlaylistRetrievedFingerprint` | `(custom matcher)`.`playlistRetrieved` | `V` |  | addInstructions `invoke-static { p2 }, Lajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper;` |
 
-Runtime evidence (tags `MORPHE-ESPN-SLATE`; first 12 of 50):
+Runtime evidence (tags `MORPHE-ESPN-SLATE`; first 12 of 51):
 
-- D `registerActivity() — host container registered` — EspnAdBreakOverlayHelper.kt:208
-- D `setSession(…)` — EspnAdBreakOverlayHelper.kt:223
-- W `dump session failed: …` — EspnAdBreakOverlayHelper.kt:244
-- W `getPlaybackSession failed: …` — EspnAdBreakOverlayHelper.kt:245
-- W `dump playbackSession failed: …` — EspnAdBreakOverlayHelper.kt:247
-- W `getDataSource failed: …` — EspnAdBreakOverlayHelper.kt:248
-- W `dump dataSource failed: …` — EspnAdBreakOverlayHelper.kt:249
-- D `META[…] …() = …` — EspnAdBreakOverlayHelper.kt:262
-- W `getBreaks poll failed: …` — EspnAdBreakOverlayHelper.kt:292
-- W `…() not found on …` — EspnAdBreakOverlayHelper.kt:300
-- W `BreakInfo reflection failed: …` — EspnAdBreakOverlayHelper.kt:319
-- D `getBreaks -> … breaks … playhead=…` — EspnAdBreakOverlayHelper.kt:327
+- D `registerActivity() — host container registered` — EspnAdBreakOverlayHelper.kt:222
+- D `configureMinified(…)` — EspnAdBreakOverlayHelper.kt:245
+- D `setSession(…)` — EspnAdBreakOverlayHelper.kt:286
+- W `dump session failed: …` — EspnAdBreakOverlayHelper.kt:307
+- W `getPlaybackSession failed: …` — EspnAdBreakOverlayHelper.kt:308
+- W `dump playbackSession failed: …` — EspnAdBreakOverlayHelper.kt:310
+- W `getDataSource failed: …` — EspnAdBreakOverlayHelper.kt:311
+- W `dump dataSource failed: …` — EspnAdBreakOverlayHelper.kt:312
+- D `META[…] …() = …` — EspnAdBreakOverlayHelper.kt:325
+- W `getBreaks poll failed: …` — EspnAdBreakOverlayHelper.kt:361
+- W `…() not found on …` — EspnAdBreakOverlayHelper.kt:369
+- W `BreakInfo reflection failed: …` — EspnAdBreakOverlayHelper.kt:396
 
 </details>
 

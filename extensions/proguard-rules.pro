@@ -188,6 +188,7 @@
     public static void onPlayerEvent(java.lang.Object);
     public static void onDateRanges(java.lang.Object);
     public static void onProgramData(java.lang.Object);
+    public static void configureMinified(java.lang.String, java.lang.Object);
 }
 # EspnAdBreakOverlayHelper reflects the app's suspend DisneyMediaPlaybackSession
 # chain and passes its own kotlin.coroutines.Continuation; keep the coroutine
