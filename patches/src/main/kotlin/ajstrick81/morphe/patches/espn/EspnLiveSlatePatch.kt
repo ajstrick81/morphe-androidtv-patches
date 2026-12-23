@@ -77,6 +77,19 @@ val espnLiveSlatePatch = bytecodePatch(
                 "->setSession(Ljava/lang/Object;)V",
         )
 
+        // 3a) Minified player SDK (6.14.0): hand the helper the names it has to read
+        //     by reflection, plus the ViewModel (p0), which takes the mute intent.
+        //     Runs before setSession above. v0 is free at method entry.
+        minifiedPlayerNames()?.let { names ->
+            AttachSessionFingerprint.method.addInstructions(
+                0,
+                """
+                    const-string v0, "$names"
+                    invoke-static { v0, p0 }, Lajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper;->configureMinified(Ljava/lang/String;Ljava/lang/Object;)V
+                """,
+            )
+        }
+
         // 3b) Playing-game IDENTITY — hand the helper the ProgramData when the stream
         //     title becomes available, so the live-score strip can match the EXACT
         //     game (via ProgramData.eventId) instead of guessing "first in-progress".

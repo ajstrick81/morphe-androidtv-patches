@@ -4,6 +4,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.bytecodePatch
 import ajstrick81.morphe.patches.shared.compat.AppCompatibilities
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
@@ -55,13 +56,22 @@ val espnAdsPatch = bytecodePatch(
         // param register was allocated — robust across recompiles.
         // NOTE: const/16 (8-bit register field), not const/4 — isAdDisabled is a
         // high param register (p6 in a .locals 24 ctor, well above v15).
-        val method = InterstitialManagerInitFingerprint.method
+        //
+        // Where the DMP package is minified (6.14.0), the class and field are found
+        // through the InterstitialManager log line; the write is then patched the same way.
+        val namedInit = InterstitialManagerInitFingerprint.methodOrNull
+        val minifiedField = if (namedInit == null) minifiedIsAdDisabledField() else null
+        val fieldName = minifiedField?.name ?: "isAdDisabled"
+
+        fun writesFlag(insn: Instruction) = insn.opcode == Opcode.IPUT_BOOLEAN &&
+            ((insn as? ReferenceInstruction)?.reference as? FieldReference)?.name == fieldName
+
+        val method = namedInit ?: mutableClassDefBy(minifiedField!!.definingClass).methods.single {
+            it.name == "<init>" && it.implementation?.instructions?.any(::writesFlag) == true
+        }
         val instructions = method.implementation!!.instructions.toList()
 
-        val iputIndex = instructions.indexOfFirst { insn ->
-            insn.opcode == Opcode.IPUT_BOOLEAN &&
-                ((insn as? ReferenceInstruction)?.reference as? FieldReference)?.name == "isAdDisabled"
-        }
+        val iputIndex = instructions.indexOfFirst(::writesFlag)
         require(iputIndex >= 0) { "ESPN: isAdDisabled iput-boolean not found in InterstitialManager.<init>" }
 
         val valueRegister = (instructions[iputIndex] as TwoRegisterInstruction).registerA
