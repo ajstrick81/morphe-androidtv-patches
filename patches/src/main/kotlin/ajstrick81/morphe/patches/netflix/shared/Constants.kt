@@ -52,12 +52,12 @@ object Constants {
             // Morphe Manager matches versionName exactly, so without this entry it
             // flagged the recommended build as unsupported (#408).
             AppTarget("13.2.2"),
-            // 13.2.3 (27285): UNVERIFIED test target. Patched and installed, but not yet
-            // launched on a device. New DexGuard layout: the Java CertCheck is gone,
-            // libnetflix.so is encrypted, and string keys depend on the package name
-            // (StockPackageKeyPatch). See docs/analysis/netflix/2026-12_13.2.3-bringup.md.
-            // Do not release this entry until the clone has launched and the KILL log
-            // shows the ad kill verified.
+            // 13.2.3 (27285): DOES NOT WORK YET, test target only. The patched clone
+            // crashes ~0.6 s after launch in a DexGuard check (onn 4K Plus, 2026-12-22),
+            // one of 97 such checks in 54 classes. See
+            // docs/analysis/netflix/2026-12_13.2.3-bringup.md. Do not merge or release
+            // this entry until the clone launches and the KILL log shows the ad kill
+            // verified.
             AppTarget("13.2.3 build 27285", isExperimental = true),
         )
     )
