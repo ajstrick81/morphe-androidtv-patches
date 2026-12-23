@@ -115,7 +115,7 @@ const loggedSince = (i, re) => logs.slice(i).some(m => re.test(m));
 
 vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync(SRC, 'latin1')
-  + '\n;this.__t={wakeWatch,patchV3,patchB,jsRanges,rwRanges,apply,noteSentinels,readSite,sentinelSummary,epFind,epSearch,evalProbe,bAfterStart};', sandbox);
+  + '\n;this.__t={wakeWatch,patchV3,patchB,jsRanges,rwRanges,apply,noteSentinels,readSite,sentinelSummary,epFind,epSearch,evalProbe,bAfterStart,epStr,pmapRun};', sandbox);
 const T = sandbox.__t;
 timers = [];
 
@@ -439,6 +439,26 @@ sandbox.FOLLOW_MS = followMs;
   m = since(); const before = timers.length; T.bAfterStart('test');
   ok(loggedSince(m, /^B after-check: test; checking/) && timers.length === before + 3, 'B after-check: schedules three read-only checks');
   timers.splice(before, 3);
+}
+
+// PAUSE MAP (#414 test build): lists displayAd code sites with context, counts JSON payloads and patched B.
+{
+  const r = newCopy();   // unpatched z(): ...void 0:e.displayAd...
+  const base = r.base.o + AT + AD_CODE.length + 64;
+  MEM.write('{"data":{"displayAd":{"url":"x"}}} u=null==t?void 0:t?.displayAd;', base, 'latin1');
+  let m = since(); T.pmapRun('test');
+  const sum = logs.slice(m).find(x => /^PAUSE MAP #\d+ \(test\): /.test(x)) || '';
+  ok(/ 1 in JSON \(server payloads\)/.test(sum) && /in [1-9]\d* distinct contexts/.test(sum),
+    'PAUSE MAP: counts the JSON payload and lists code contexts (' + sum.slice(0, 160) + ')');
+  ok(loggedSince(m, /^PAUSE MAP #\d+ site \d+\/\d+ x\d+ @0x[0-9a-f]+: .*t\?\.\[displayAd\];/),
+    'PAUSE MAP: shows a ?.displayAd site that patch B does not match, with its context');
+  ok(loggedSince(m, /^PAUSE MAP #\d+ site .*void 0:e\.\[displayAd\];return f/), 'PAUSE MAP: shows the unpatched B site in context');
+  // two-byte (UTF-16) source string
+  const src = 'function(){var a=1;' + 'y'.repeat(200) + '}';
+  const sb = alloc(2 * src.length + 32), sp = sb + 8;
+  MEM.writeUInt32LE(0x3001, sp); MEM.writeUInt32LE(src.length, sp + 8); MEM.write(src, sp + 12, 'utf16le');
+  const w = T.epStr(new P(sp + 1));
+  ok(w && w.wide === true && w.len === src.length && /^function\(\)\{var a=1;/.test(w.head), 'EVALPROBE: reads a two-byte (UTF-16) source string');
 }
 
 console.log(fail ? ('\n' + fail + ' FAILED') : '\nALL PASS');

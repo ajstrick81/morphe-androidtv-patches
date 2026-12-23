@@ -629,7 +629,7 @@ function bUnpatched(hit, read){ var c=read(hit,18); return (c&&B_LOCAL.test(c))?
 function patchB(rs){ if(bDone)return; var found=bFindAll(bRanges(rs)), n=0, loc={};
   for(var i=0;i<found.length;i++){ var t=found[i].a.add(7);
     try{ Memory.protect(t,B_NEW.length,'rw-'); t.writeByteArray(bytesOf(B_NEW)); n++; loc[found[i].v]=1; bSite=t; }catch(e){} }
-  if(n){ bDone=true; bLocals=Object.keys(loc).join('+');
+  if(n){ bDone=true; bLocals=Object.keys(loc).join('+'); if(typeof PMAP_ENABLED!=='undefined'&&PMAP_ENABLED&&_pmapN===0) setTimeout(function(){ pmapRun('after B landed at launch'); },20000);
     L('PATCH B: pause displayAd->void0 in '+n+' cop'+(n>1?'ies':'y')+' (local '+bLocals+') last @'+bSite+since()); }
 }
 function bFindAll(rs){ var out=[], seen={};
@@ -1302,6 +1302,7 @@ function fgCheck(now){
 function wakeWatch(){ var now=Date.now(), gap=_wdLast?now-_wdLast:0; _wdLast=now;
   setTimeout(wakeWatch,WAKE_TICK_MS);
   var back=fgCheck(now);   // tracked from the start, so the time away is right
+  if(back&&PMAP_ENABLED){ setTimeout(function(){ pmapRun('5 s after Netflix came back on top'); },5000); setTimeout(function(){ pmapRun('120 s after Netflix came back on top'); },120000); }
   if(!rearmEverLanded()) return;
   if(gap>WAKE_GAP_MS){ rearm('wake: '+secs(gap)+' between '+secs(WAKE_TICK_MS)+' ticks (process was suspended)'); return; }
   if(back&&!rearmBusy){ var hit=null; try{ hit=freshCopy(landedPlan()); }catch(e){ L('FG check ERR '+e); }
@@ -1348,7 +1349,7 @@ function observe(){ if(hhYield()||adkDefer()){ setTimeout(observe,1000); return;
 // few small reads (through the kernel reader on Amazon ARM32) and no scans: a scan inside the eval callback
 // hung appboot in September. The search for ad code runs after eval returns, over that script only.
 var EVALPROBE_ENABLED=true, EP_OFF=0x137626c, EP_WORDS=[[0,0xe92d48f0],[0x18,0xe1a04001]];   // push {r4-r7,fp,lr}; mov r4,r1
-var EP_MIN=2000, EP_MAX=64*1024*1024, EP_LOG_MAX=60;
+var EP_MIN=64, EP_MAX=64*1024*1024, EP_LOG_MAX=80, EP_MISS_DUMP=12, _epMiss=0;
 var EP_TOKENS=[['B',B_TOKEN],['displayAd',pat('displayAd')],['getAdMetadata',pat('getAdMetadata')],['adBreaks',pat('adBreaks')]];
 var _epN=0, _epLogged=0, _epRead=null, _epBuf=null, _epSeen={}, _epTry=0;
 function epU32(a){ var b=epBytes(a,4); return b?(b[0]|(b[1]<<8)|(b[2]<<16)|(b[3]<<24))>>>0:null; }
@@ -1364,10 +1365,16 @@ function epStr(t){
   var sp=t.sub(1), m=epU32(sp); if(m===null||(m&1)!==1) return null;
   var len=epU32(sp.add(8)); if(len===null||len<EP_MIN||len>EP_MAX) return null;
   var h=epBytes(sp.add(12),48); if(!h) return null;
-  for(var i=0;i<h.length;i++){ var c=h[i]; if(c!==9&&c!==10&&c!==13&&(c<32||c>126)) return null; }
-  var head=''; for(i=0;i<h.length;i++) head+=String.fromCharCode(h[i]);
-  return {p:sp, len:len, head:head};
+  function pr(c){ return c===9||c===10||c===13||(c>=32&&c<=126); }
+  var one=true, two=true, i, head='';
+  for(i=0;i<h.length;i++){ if(!pr(h[i])) one=false; if(i&1){ if(h[i]!==0) two=false; } else if(!pr(h[i])) two=false; }
+  if(one){ for(i=0;i<h.length;i++) head+=String.fromCharCode(h[i]); return {p:sp, len:len, head:head, wide:false}; }
+  if(two){ for(i=0;i<h.length;i+=2) head+=String.fromCharCode(h[i]); return {p:sp, len:len, head:head, wide:true}; }
+  return null;
 }
+// Hex words at a pointer, for the first few evals the probe can't read (why it misses them).
+function epWords(v){ var out=[]; for(var k=0;k<4;k++){ var w=epU32(v.add(4*k)); if(w===null){ out.push('-'); break; } out.push(w.toString(16)); } return out.join(','); }
+function epU16(patStr){ return patStr.split(' ').map(function(b){ return b==='??'?'?? ??':b+' 00'; }).join(' '); }
 // The source sits one or two hops from r0-r3 (a handle slot, then the tagged String).
 function epFind(ctx){
   var regs=[['r0',ctx.r0],['r1',ctx.r1],['r2',ctx.r2],['r3',ctx.r3]];
@@ -1380,8 +1387,8 @@ function epFind(ctx){
 }
 function epSearch(n,s,t0){
   var found=[], r=null;
-  if(scanMode!=='snapshot'){ r=Process.findRangeByAddress(s.p); if(!r||s.p.add(12+s.len).compare(r.base.add(r.size))>0){ L('EVAL #'+n+': script no longer mapped, not searched'); return; } }
-  for(var i=0;i<EP_TOKENS.length;i++){ var h=[]; try{ h=safeScanSync(s.p.add(12),s.len,EP_TOKENS[i][1]); }catch(e){ L('EVAL #'+n+' search ERR '+e); return; }
+  if(scanMode!=='snapshot'){ r=Process.findRangeByAddress(s.p); if(!r||s.p.add(12+(s.wide?2:1)*s.len).compare(r.base.add(r.size))>0){ L('EVAL #'+n+': script no longer mapped, not searched'); return; } }
+  for(var i=0;i<EP_TOKENS.length;i++){ var h=[]; try{ h=safeScanSync(s.p.add(12),s.wide?2*s.len:s.len,s.wide?epU16(EP_TOKENS[i][1]):EP_TOKENS[i][1]); }catch(e){ L('EVAL #'+n+' search ERR '+e); return; }
     if(h.length) found.push(EP_TOKENS[i][0]+'x'+h.length); }
   L('EVAL #'+n+': '+(found.length?'AD CODE in this script: '+found.join(' '):'no ad code')+' ('+(Date.now()-t0)+' ms after eval)');
 }
@@ -1399,15 +1406,53 @@ function evalProbe(){
       onEnter:function(){ var n=++_epN; this.n=n; this.s=null; this.t=Date.now();
         var s=null; try{ s=epFind(this.context); }catch(e){}
         var fg=(_fg===null?'?':(_fg?'on top':'not on top'));
-        if(!s){ if(_epLogged<EP_LOG_MAX){ _epLogged++; L('EVAL #'+n+': no source string found (or under '+EP_MIN+' chars); Netflix '+fg+since()); } return; }
+        if(!s){ var c=this.context, dump='';
+          if(_epMiss++<EP_MISS_DUMP){ try{ dump=' regs r0='+c.r0+'['+epWords(c.r0)+'] r1='+c.r1+'['+epWords(c.r1)+'] r2='+c.r2+'['+epWords(c.r2)+'] r3='+c.r3+'['+epWords(c.r3)+']'; }catch(e){} }
+          if(_epLogged<EP_LOG_MAX){ _epLogged++; L('EVAL #'+n+': no source string found (or under '+EP_MIN+' chars); Netflix '+fg+dump+since()); } return; }
         var key=s.p+':'+s.len, again=_epSeen[key]; _epSeen[key]=1;
         if(_epLogged<EP_LOG_MAX||s.len>=1024*1024){ _epLogged++;
-          L('EVAL #'+n+': '+s.len+' chars via '+s.via+(again?' (same string as before)':'')+'; Netflix '+fg+'; head='+JSON.stringify(s.head)+since()); }
+          L('EVAL #'+n+': '+s.len+(s.wide?' two-byte':'')+' chars via '+s.via+(again?' (same string as before)':'')+'; Netflix '+fg+'; head='+JSON.stringify(s.head)+since()); }
         if(!again) this.s=s; },
       onLeave:function(){ var s=this.s, n=this.n, t=Date.now(); if(s) setTimeout(function(){ epSearch(n,s,t); },0); }
     });
     L('EVALPROBE armed @libnetflix.so+0x'+EP_OFF.toString(16)+(_epRead?' (kernel reads)':' (direct reads)')+'; read-only, logs each eval and whether it carries ad code'+since());
   }catch(e){ L('EVALPROBE: off (attach failed: '+e+')'); }
+}
+
+// PAUSE-AD SITE MAP (test build, #414; read-only). willster78, Dec 22: after a 98-min standby with no rebuild,
+// both patched B copies intact and every check clean, the pause ad still showed on every pause. B and its
+// checks only see `void 0:<one letter>.displayAd`, so another consumer of displayAd (a second pause-ad query
+// path, or another minified shape) would be invisible to both. This logs every `displayAd` in JS memory with
+// its context, so we can see what is actually there: after B lands at launch, and 5 s and 120 s after Netflix
+// is back on top after 10+ minutes away. Code sites are listed one per distinct context; JSON (`"displayAd"`,
+// server pause-ad payloads) is only counted.
+var PMAP_ENABLED=true, PMAP_MAX_HITS=400, PMAP_MAX_LOG=25, PMAP_TOK=pat('displayAd'), PMAP_PATCHED=pat('void 0:void 0     ');
+var _pmapN=0, _pmapBusy=false;
+function pmapClean(x){ return x===null?'?':x.replace(/[^\x20-\x7e]/g,'.'); }
+function pmapRun(tag){
+  if(!PMAP_ENABLED) return;
+  if(_pmapBusy||hhYield()||adkDefer()||rearmBusy){ setTimeout(function(){ pmapRun(tag); },2000); return; }
+  _pmapBusy=true; var t0=Date.now(), n=++_pmapN;
+  try{
+    var rs=bRanges(rwRanges()), hits=[], patched=0, i, j, h;
+    for(i=0;i<rs.length;i++){ if(rs[i].file&&rs[i].size>128*1024*1024) continue;
+      try{ h=safeScanSync(rs[i].base,rs[i].size,PMAP_TOK); }catch(e){ continue; }
+      for(j=0;j<h.length&&hits.length<PMAP_MAX_HITS;j++) hits.push(h[j].address);
+      try{ patched+=safeScanSync(rs[i].base,rs[i].size,PMAP_PATCHED).length; }catch(e){} }
+    var json=0, code={}, order=[];
+    for(i=0;i<hits.length;i++){ var a=hits[i], before=readSite(a.sub(60),60), after=readSite(a.add(9),50);
+      var prev=before===null?'':before.charAt(59);
+      if(prev==='"'){ json++; continue; }
+      var ctx=pmapClean(before)+'[displayAd]'+pmapClean(after);
+      if(!code[ctx]){ code[ctx]={n:0,a:a}; order.push(ctx); } code[ctx].n++; }
+    _wdLast=Date.now();
+    L('PAUSE MAP #'+n+' ('+tag+'): '+hits.length+(hits.length>=PMAP_MAX_HITS?'+':'')+' displayAd hits: '+json+' in JSON (server payloads), '
+      +(hits.length-json)+' in code/query text in '+order.length+' distinct contexts; patched B copies (void 0:void 0) = '+patched+' ('+(Date.now()-t0)+' ms)'+since());
+    for(i=0;i<order.length&&i<PMAP_MAX_LOG;i++){ var c=code[order[i]];
+      L('PAUSE MAP #'+n+' site '+(i+1)+'/'+order.length+' x'+c.n+' @'+c.a+': '+order[i]); }
+    if(order.length>PMAP_MAX_LOG) L('PAUSE MAP #'+n+': '+(order.length-PMAP_MAX_LOG)+' more contexts not shown');
+  }catch(e){ L('PAUSE MAP ERR '+e); }
+  _pmapBusy=false;
 }
 // After-checks (test build): after a REARM window patches B, look for a further unpatched copy at 1, 3 and 6
 // minutes. Read-only; answers whether a third copy kept the pause ad alive on Dec 21.
