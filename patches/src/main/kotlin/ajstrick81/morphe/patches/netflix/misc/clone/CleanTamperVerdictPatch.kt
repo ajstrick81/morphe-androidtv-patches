@@ -40,7 +40,8 @@ import java.util.logging.Logger
 // Only the local verdict changes. Nothing is sent anywhere, and Widevine DRM and
 // account checks are untouched.
 //
-// Unnamed on purpose: it only runs as a dependency of Clone Netflix.
+// Unnamed on purpose: it only runs as a dependency, of both Clone Netflix and
+// Disable Netflix CertCheck. Any re-signed build needs it, renamed or not.
 // ─────────────────────────────────────────────────────────────────────────────
 
 private enum class Check(val parameters: List<String>, val verdictSlot: Int, val stateSlot: Int) {
@@ -128,6 +129,6 @@ internal val cleanTamperVerdictPatch = bytecodePatch {
             method.addInstructions(0, cleanVerdict(check, expected.stateKeys.getValue(check)))
         }
 
-        Logger.getLogger("Clone Netflix").info("Answered ${methods.size} tamper-check wrappers with a clean verdict")
+        Logger.getLogger("Clean Tamper Verdict").info("Answered ${methods.size} tamper-check wrappers with a clean verdict")
     }
 }

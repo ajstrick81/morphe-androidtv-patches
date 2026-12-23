@@ -34,6 +34,13 @@ def wrappers():
             for m in re.findall(r'^\.method public static (\S+\((?:Ljava/lang/Class;|Landroid/content/Context;\[Ljava/lang/String;)IJI\)\[Ljava/lang/Object;)$',t,re.M):
                 out.append((re.search(r'^\.class .*?(L\S+;)',t,re.M)[1],m))
     return out
+def st_cls(m): return '(Ljava/lang/Class' in m
+def state_key(m,seed,o):
+    # Class wrappers: [2] state, [3] verdict. Context wrappers: [2] verdict, [3] state.
+    # A failing verdict adds 0x10 to the state input; take it off to get the clean K.
+    st,vd=(2,3) if st_cls(m) else (3,2)
+    failed=o[0]!=o[vd]
+    return i32(unscr(o[st])-seed-(0x10 if failed else 0)),failed,o[vd]
 def boot(mode='bad'):
     vm=newvm(); vm.nat=[]; natives(vm,mode)
     vm.clinit('Lo/getParentFragment;'); return vm
@@ -49,7 +56,7 @@ if __name__=='__main__':
             try:
                 r=vm.call(d+'->'+m,a)
                 o=[x.d[0] if isinstance(x,Arr) and x.d else x for x in r.d]
-                K=i32(unscr(o[2])-SEED); Ks[(K,'same' if o[0]==o[3] else 'diff')]+=1; res.append((fl,K,o[0]==ID,o[3]==ID))
+                K,failed,vd=state_key(m,SEED,o); Ks[('class' if st_cls(m) else 'context',hex(K&M32),'failed' if failed else 'clean')]+=1; res.append((fl,K,o[0]==ID,vd==ID))
             except JThrow as e: c=e
             except Exception as e: err[type(e).__name__+' '+str(e)[:130]]+=1; res.append((fl,'ERR'))
             else: continue

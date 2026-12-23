@@ -29,7 +29,10 @@ dec/            apktool d -r output of base.apk
 
 1. `python unpack.py` writes `hidden0.dex` (a class loader). Decompile it and copy the
    smali to `dec/hidden/o/`. Run it again to get `hidden1.dex` (the checks) and do the same.
-2. `python wrap.py` prints K for each wrapper. It should be one value for each kind.
+2. `python wrap.py` prints the clean K for each wrapper. The first summary line should show one
+   value for each kind (`class`, `context`). The stubbed native checks always fail, which
+   shifts the `class` state by `0x10`; the script already takes that off. Some wrappers time
+   out or hit an unsupported call; the rest are enough.
 3. Put the values in `oracle.py` (`KC`, `KX`, `EXP`) and run it. The proof is that
    `onCreate` stores exactly the constants that later components compare against, and that a
    failing verdict crashes.
