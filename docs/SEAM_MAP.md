@@ -146,7 +146,7 @@ Runtime evidence (tags `DplayStreamSelector`; first 12 of 3):
 | Device signature | _unknown_ |
 | Drift history | onProgramData needs an R8 -keep or NoSuchMethodError bounces live games. 6.14.0 minifies the `com.disney.dmp` SDK (InterstitialManager is `td6`, SgaiPlaybackSession `ikc`, TimelineInfo `mxd`), while `com.espn.video.dmp` keeps its names. The patch finds the renamed classes by their log and `toString()` text (`MinifiedDmpNames.kt`) and passes the names to the slate helper; mute goes through `MediaPlayerIntent.SetMuted`. |
 
-**Gaps:** Device signature not captured. · 6.14.0 is static-only so far: the hooks apply, but break masking, mute, the scoreboard card and VOD ad suppression have not been confirmed on a device.
+**Gaps:** Device signature not captured. · 6.14.0 (experimental): two live breaks masked and cleared on an onn 4K Plus on 2026-12-22, with mute confirmed at the audio mixer on the first. ESPN's own log prints `isAdDisabled:true`, but no on-demand video has been played and the scoreboard card is untested on this version.
 
 <details><summary>Patches and fingerprints (generated)</summary>
 
