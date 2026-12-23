@@ -52,9 +52,9 @@ object Constants {
             // Morphe Manager matches versionName exactly, so without this entry it
             // flagged the recommended build as unsupported (#408).
             AppTarget("13.2.2"),
-            // 13.2.3 (27285): DOES NOT WORK YET, test target only. The patched clone
-            // crashes ~0.6 s after launch in a DexGuard check (onn 4K Plus, 2026-12-22),
-            // one of 97 such checks in 54 classes. See
+            // 13.2.3 (27285): UNVERIFIED, test target only. The first clone crashed
+            // ~0.6 s after launch in a DexGuard check (onn 4K Plus, 2026-12-22).
+            // CleanTamperVerdictPatch fixes that in offline tests, not yet on a device. See
             // docs/analysis/netflix/2026-12_13.2.3-bringup.md. Do not merge or release
             // this entry until the clone launches and the KILL log shows the ad kill
             // verified.
