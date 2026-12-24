@@ -34,14 +34,14 @@
 | 🟢 [RTÉ Player](#rte-player) | VOD ads · 🇮🇪 geo-locked | [`3.160.3`](https://www.apkmirror.com/apk/rte/rte-player-android-tv/rte-player-android-tv-3-160-3-release/) | 9/14/26 |
 | 🟢 [RaiPlay](#raiplay) | VOD ads · live-channel 404 fix | `5.0.1` · `5.0.0` | 9/27/26 |
 | 🟢 [Mediaset Infinity](#mediaset-infinity) | VOD + live ads, pause + welcome ads · 🇮🇹 geo-locked | `8.1.20` · [`8.1.13`](https://apkpure.com/mediaset-infinity-tv/it.mediaset.infinitytv/download) | 11/19/26 |
-| 🟡 [Mediaset Infinity España TV](#mediaset-infinity-espana-tv) | VOD + live ads, launch + pause ads · 🇪🇸 geo-locked · some live pre-rolls remain | `8.1.19` (Android TV) · `8.1.20` (Fire TV) ⚠️ experimental | 12/16/26 |
+| 🟡 [Mediaset Infinity España TV](#mediaset-infinity-espana-tv) | VOD + live ads, launch + pause ads · 🇪🇸 geo-locked · some live pre-rolls remain | ⚠️ experimental: `8.1.19` (Android TV) · `8.1.20` (Fire TV) | 12/16/26 |
 | 🟡 [Xumo Play](#xumo-play) | Client-inserted ads (VOD + live) · not yet device-verified | `4.9.147` | 10/29/26 |
 | 🟢 [discovery+](#discovery-plus) | Ads via the ad-free stream · Italian free tier (opt-in) | `22.1.0.71` ⚠️ experimental | 11/20/26 |
 | 🟡 [Joyn](#joyn) | Pre/mid-roll ads (Joyn's Ad SDK turned off) · 🇩🇪 geo-locked · not yet device-verified | [`6.5.2-ATV-605282491`](https://www.apkmirror.com/apk/sevenone-entertainment-group-gmbh/joyn-deine-streaming-app-android-tv/joyn-deine-streaming-app-android-tv-6-5-2-atv-605282491-release/) ⚠️ experimental | 11/20/26 |
 | 🟢 [Fawesome](#fawesome) | Pre/mid-roll, banner + pause ads · update prompt | `19.7` | 10/26/26 |
 | 🟢 [F1 TV](#f1-tv) | No ads involved: unlocks 4K (UHD) · needs F1 TV Premium | `3.0.49.4-SP166.4.1-release-R54.2-tv` | 10/16/26 |
 | 🟡 [YouTube TV](#youtube-tv) | Live breaks masked with a slate (manual, hold OK) · ads not removed | `3.83.01` ⚠️ experimental | 12/13/26 |
-| 🟡 [YouTube (Android TV)](#youtube) | Video ads + sponsored feed items · needs MicroG RE | [`7.31.300`](https://www.apkmirror.com/apk/google-inc/youtube-for-android-tv/youtube-for-android-tv-7-31-300-release/) ⚠️ experimental · `7.05.301` static only | 11/16/26 |
+| 🟡 [YouTube (Android TV)](#youtube) | Video ads + sponsored feed items · needs MicroG RE | ⚠️ experimental: [`7.31.300`](https://www.apkmirror.com/apk/google-inc/youtube-for-android-tv/youtube-for-android-tv-7-31-300-release/) · `7.05.301` (static only) | 11/16/26 |
 | 🟡 [BBC iPlayer](#bbc-iplayer) | TV compatibility · 🇬🇧 UK only | [`1.0.1` (101)](https://www.apkmirror.com/apk/british-broadcasting-corporation/bbc-iplayer-android-tv-2/bbc-iplayer-android-tv-1-0-1-release/bbc-iplayer-android-tv-1-0-1-android-apk-download/) ⚠️ experimental | 11/27/26 |
 
 <sub>🟢 Working &nbsp;·&nbsp; 🟡 Partial / testing &nbsp;·&nbsp; 🔴 Under development / broken &nbsp;·&nbsp; Version links go to the exact Android TV release on APKMirror.</sub>

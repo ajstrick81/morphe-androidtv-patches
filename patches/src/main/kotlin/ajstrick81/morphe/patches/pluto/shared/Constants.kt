@@ -27,6 +27,7 @@ object Constants {
         packageName = "tv.pluto.android",
         formFactor = FormFactor.TV,
         appIconColor = 0xB8B004,
-        targets = listOf(AppTarget("17.3.0"))
+        // Experimental, so Morphe Manager recommends 5.66.0-leanback, as the README does.
+        targets = listOf(AppTarget("17.3.0", isExperimental = true))
     )
 }

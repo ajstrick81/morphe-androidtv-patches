@@ -8,8 +8,8 @@ Exits non-zero and prints one line per problem. Stdlib only, no network.
 
 Adapted from jev-kit's tools/check_docs.py (MIT, Copyright (c) 2026 Jonathan
 Avis, https://github.com/jonathanavis96/jev-kit). Changes for this repo:
-- scans README/CLAUDE/CONTRIBUTING, docs/, testing/, analysis/ and
-  experimental/ instead of README + docs/ only;
+- scans README/CLAUDE/CONTRIBUTING, docs/, testing/, analysis/,
+  experimental/, skills/ and .claude/skills/ instead of README + docs/ only;
 - skips docs/archive/*-reddit-post.md, which are preserved verbatim on purpose;
 - heading anchors follow GitHub's slug rule (one hyphen per space, so
   "A — B" becomes "a--b");
@@ -23,7 +23,8 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-SCAN_DIRS = ("docs", "testing", "analysis", "experimental")
+SCAN_DIRS = ("docs", "testing", "analysis", "experimental", "skills",
+             ".claude/skills")
 ROOT_FILES = ("README.md", ".claude/CLAUDE.md", ".github/CONTRIBUTING.md")
 PRUNE_DIRS = {".git", "node_modules", "build", "decompiled", ".gradle"}
 VERBATIM_RE = re.compile(r"docs/archive/.*-reddit-post\.md$")
