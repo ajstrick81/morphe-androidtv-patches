@@ -64,11 +64,17 @@ import org.json.JSONObject
  *              (the only mode that makes a network call; not project-owned)
  *   blank    - plain black
  *
+ * START-UP: the first WebView in the process takes about a second to create, and
+ * its page a moment more to draw (#381: ads kept playing, then a black screen, on
+ * the first break). So once a stream arms, the stadium page is built ahead of the
+ * first break and kept hidden ([preloadSlate]). Later breaks build it on demand,
+ * which takes a fraction of a second, so no page is held for the whole game.
+ *
  * Markers in /sdcard/Android/data/<pkg>/files/ (nothing is bundled):
  *   slate_off          disable the slate (ads play normally)
  *   slate_mode         stadium | graphic | scores | blank
  *   slate_preview      show the slate for 15 s when the app starts (to check
- *                      the look without a live game)
+ *                      the look without a live game); built ahead, as in a game
  *   slate_hold_ms      how long 30 fps must last before the slate shows
  *                      (default 500)
  *   slate_leagues      scores mode leagues, e.g. "basketball/nba,football/nfl"
@@ -96,6 +102,9 @@ object PrimeVideoLiveSlateHelper {
     private const val FAILSAFE_HIDE_MS = 480_000L   // never mask longer than 8 min
     private const val STALL_HIDE_MS = 15_000L       // frames stopped (playback ended)
     private const val PREVIEW_MS = 15_000L
+    private const val PREVIEW_PRELOAD_MS = 1_000L
+    private const val PREVIEW_START_MS = 5_000L
+    private const val RESUME_PRELOAD_MS = 1_500L
     private const val TICK_MS = 1_000L
     private const val ENTER_FADE_MS = 160L
     private const val EXIT_FADE_MS = 220L
@@ -153,6 +162,10 @@ object PrimeVideoLiveSlateHelper {
     private var previewing = false
     private var currentMode = Mode.STADIUM
     private var pageView: android.webkit.WebView? = null
+    private var preloadWanted = false               // a stream armed and no slate has shown in it yet
+    private var preloaded: FrameLayout? = null      // stadium layer built ahead, hidden in the content root
+    private var preloadedPage: android.webkit.WebView? = null
+    private var retireOld: (() -> Unit)? = null     // removes the slate a style switch replaced
     private var pickerView: LinearLayout? = null
     private var pickerIndex = 0
     private var fadeViews: Pair<TextView, TextView>? = null
@@ -176,13 +189,15 @@ object PrimeVideoLiveSlateHelper {
         val app = activity.applicationContext
         netExecutor.execute { appSmile(app) }
         Log.i(TAG, "registered ${activity.javaClass.simpleName} (onHold=${onHoldUs / 1000} ms)")
+        if (preloadWanted) mainHandler.postDelayed({ preloadSlate() }, RESUME_PRELOAD_MS)
         if (markerExists(activity, PREVIEW_MARKER)) {
+            mainHandler.postDelayed({ preloadWanted = true; preloadSlate() }, PREVIEW_PRELOAD_MS)
             mainHandler.postDelayed({
                 Log.i(TAG, "preview: showing slate for ${PREVIEW_MS / 1000} s")
                 previewing = true
                 showSlate("preview")
                 mainHandler.postDelayed({ if (previewing) { previewing = false; hideSlate("preview end") } }, PREVIEW_MS)
-            }, 3_000L)
+            }, PREVIEW_START_MS)
         }
     }
 
@@ -191,6 +206,7 @@ object PrimeVideoLiveSlateHelper {
     fun unregisterActivity(activity: Activity) {
         if (activityRef.get() === activity) {
             hideSlate("activity stopped")
+            releasePreload()                         // it belongs to this activity; onStart builds it again
             mainHandler.removeCallbacks(tick)
             activityRef = WeakReference(null)
         }
@@ -210,7 +226,7 @@ object PrimeVideoLiveSlateHelper {
     fun onEngineGone(engine: Any?) {
         if (engine != null && engineRef.get() === engine) {
             resetRequested = true
-            mainHandler.post { if (!previewing) hideSlate("engine shutdown") }
+            mainHandler.post { if (!previewing) { hideSlate("engine shutdown"); dropPreload() } }
         }
     }
 
@@ -284,6 +300,7 @@ object PrimeVideoLiveSlateHelper {
                 armed = true
                 fastRunUs = 0; slowRunUs = 0
                 Log.i(TAG, "cadence armed: ${if (fam == 0) "60/30" else "50/25"} fps stream")
+                mainHandler.post { preloadWanted = true; preloadSlate() }
             }
         }
         val fastWin = if (fam == 1) FAM50_FAST else FAM60_FAST
@@ -322,6 +339,7 @@ object PrimeVideoLiveSlateHelper {
         lastPtsUs = Long.MIN_VALUE
         family = -1; fam60Us = 0; fam50Us = 0; fastRunUs = 0; slowRunUs = 0
         armed = false
+        mainHandler.post { if (!previewing) dropPreload() }
         diagAccUs = 0; diagFast = 0; diagSlow = 0; diagOther = 0
         if (inBreak) {
             inBreak = false
@@ -353,13 +371,15 @@ object PrimeVideoLiveSlateHelper {
             Log.i(TAG, "slate_off present; break left alone")
             return
         }
+        setMuted(true)                               // first: building the slate can take a moment
         currentMode = readMode(activity)
         previousFocus = WeakReference(activity.currentFocus)
+        val early = preloaded
         attach(root, currentMode)
-        setMuted(true)
+        dropPreload()                                // used, or not needed for this style
         shown = true
         shownAt = SystemClock.uptimeMillis()
-        Log.i(TAG, "slate shown mode=${currentMode.token} reason=$reason")
+        Log.i(TAG, "slate shown mode=${currentMode.token} reason=$reason slate=${if (early != null && overlay === early) "built ahead" else "built now"}")
     }
 
     private fun hideSlate(reason: String) {
@@ -373,10 +393,10 @@ object PrimeVideoLiveSlateHelper {
         Log.i(TAG, "slate hidden ($reason) after ${(SystemClock.uptimeMillis() - shownAt) / 1000} s")
     }
 
-    private fun attach(root: ViewGroup, mode: Mode) {
+    private fun attach(root: ViewGroup, mode: Mode, onShown: (() -> Unit)? = null) {
         val ctx = root.context
         val layer = when (mode) {
-            Mode.STADIUM -> buildStadium(ctx) ?: buildGraphic(ctx)
+            Mode.STADIUM -> takePreload(root) ?: buildStadium(ctx) ?: buildGraphic(ctx)
             Mode.GRAPHIC -> buildGraphic(ctx)
             Mode.SCORES -> buildScores(ctx)
             Mode.BLANK -> FrameLayout(ctx).apply { setBackgroundColor(Color.BLACK) }
@@ -385,18 +405,78 @@ object PrimeVideoLiveSlateHelper {
         layer.isFocusable = true
         layer.isFocusableInTouchMode = true
         layer.setOnKeyListener { _, keyCode, event -> onKey(root, keyCode, event) }
-        root.addView(layer, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        layer.alpha = 0f
+        if (layer.parent == null) root.addView(layer, fullSize()) else layer.visibility = View.VISIBLE
         layer.bringToFront()
         layer.requestFocus()
-        layer.alpha = 0f
-        layer.animate().alpha(1f).setDuration(ENTER_FADE_MS).start()
+        layer.animate().alpha(1f).setDuration(ENTER_FADE_MS).withEndAction { onShown?.invoke() }.start()
         overlay = layer
+    }
+
+    private fun fullSize() =
+        ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+
+    // ── stadium page built ahead of the first break ────────────────────────────
+
+    /**
+     * Build the stadium slate now and keep it in the content root as INVISIBLE:
+     * laid out at full size with its page loaded, but not drawn and not focusable.
+     * The WebView is marked INVISIBLE too, not just the layer around it, so that a
+     * WebView that checks only its own visibility also pauses the page's animation.
+     */
+    private fun preloadSlate() {
+        if (!preloadWanted || shown || preloaded != null) return
+        val activity = activityRef.get() ?: return
+        val root = activity.findViewById<ViewGroup>(android.R.id.content) ?: return
+        if (markerExists(activity, DISABLE_MARKER) || readMode(activity) != Mode.STADIUM) return
+        val t0 = SystemClock.uptimeMillis()
+        val layer = buildStadium(root.context) ?: return
+        preloadedPage = pageView
+        pageView = null
+        preloadedPage?.visibility = View.INVISIBLE
+        layer.visibility = View.INVISIBLE
+        root.addView(layer, fullSize())
+        preloaded = layer
+        Log.i(TAG, "slate page built ahead in ${SystemClock.uptimeMillis() - t0} ms")
+    }
+
+    /** The slate built ahead, if it is still in this content root. */
+    private fun takePreload(root: ViewGroup): FrameLayout? {
+        val layer = preloaded ?: return null
+        if (layer.parent !== root) { releasePreload(); return null }
+        pageView = preloadedPage
+        pageView?.visibility = View.VISIBLE
+        preloaded = null
+        preloadedPage = null
+        return layer
+    }
+
+    private fun releasePreload() {
+        val layer = preloaded
+        val page = preloadedPage
+        preloaded = null
+        preloadedPage = null
+        (layer?.parent as? ViewGroup)?.removeView(layer)
+        releasePage(page)
+    }
+
+    /** Release it and don't build another until the next stream arms. */
+    private fun dropPreload() {
+        preloadWanted = false
+        releasePreload()
+    }
+
+    private fun runRetireOld() {
+        val retire = retireOld
+        retireOld = null
+        retire?.invoke()
     }
 
     private fun teardownLayer(animated: Boolean = false) {
         closePicker()
         stopFade()
         stopScores()
+        runRetireOld()                               // a style switch was still fading in
         val page = pageView
         pageView = null
         val v = overlay ?: run { releasePage(page); return }
@@ -598,9 +678,26 @@ object PrimeVideoLiveSlateHelper {
         val chosen = PICKER_MODES[pickerIndex]
         persistMode(root.context, chosen)
         if (chosen == currentMode) { closePicker(); return }
-        teardownLayer()
+        // Fade the new slate in over the old one, then remove the old one, so the
+        // ad underneath never shows through (#381).
+        closePicker()
+        stopFade()
+        stopScores()
+        runRetireOld()
+        val oldLayer = overlay
+        val oldPage = pageView
+        oldLayer?.animate()?.cancel()                // still fading in after a quick second pick
+        oldLayer?.alpha = 1f
+        overlay = null
+        pageView = null
         currentMode = chosen
-        attach(root, chosen)
+        retireOld = {
+            (oldLayer?.parent as? ViewGroup)?.removeView(oldLayer)
+            releasePage(oldPage)
+        }
+        attach(root, chosen) { runRetireOld() }
+        oldLayer?.isFocusable = false
+        oldLayer?.setOnKeyListener(null)
         Log.i(TAG, "slate swapped -> ${chosen.token}")
     }
 

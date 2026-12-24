@@ -66,7 +66,7 @@ value is shown.
 | `slate_mode` | `stadium`, `graphic` (classic), `scores` or `blank` (the picker writes this for you). |
 | `slate_hold_ms` | Delay before the slate appears, in ms (500–10000, default 500). |
 | `slate_leagues` | Scores leagues, comma-separated, e.g. `basketball/nba,football/nfl,basketball/wnba`. |
-| `slate_preview` | Shows the slate for 15 s a few seconds after the app opens, to check the look without a game. Delete it afterwards. |
+| `slate_preview` | Shows the slate for 15 s about 5 seconds after the app opens, to check the look without a game. The page is built ahead first, as in a game. Delete it afterwards. |
 
 Example from a PC with adb (PowerShell):
 
@@ -81,7 +81,8 @@ adb shell "mkdir -p /sdcard/Android/data/com.amazon.amazonvideo.livingroom/files
 - `engine captured` when playback starts
 - `cadence armed` once a 60 fps stream is recognised
 - `PVLIVE break=on` / `PVLIVE break=off` at each break edge
-- `slate shown mode=...` / `slate hidden (...)`
+- `slate page built ahead in N ms`, shortly after `cadence armed`: the page is ready before the first break
+- `slate shown mode=... slate=built ahead|built now` / `slate hidden (...)`
 - a `cadence:` counter line every 30 s
 
 Background: the live NBA capture analysis in
