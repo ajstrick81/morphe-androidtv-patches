@@ -321,6 +321,8 @@ Still live: `test/pv-live-slate-diag` (#381) for a tester's CI build. Archive it
 | `chore/drop-mlbtv-foxone` | `3dd48db2` | 2026-12-22 | Merged #421 (v1.72.4) |
 | `feat/netflix-13.2.3-27285` | `8149ea7e` | 2026-12-22 | Merged #423 |
 | `experiment/netflix-13.2.3-audit-fixes` | `e956fd64` | 2026-12-22 | Merged #424 |
+| `docs/netflix-414-standby-findings` | `bf607564` | 2026-12-24 | Merged #425 |
+| `ci/smaller-build-artifacts` | `32c01c88` | 2026-12-24 | Merged #426 |
 
 **Never merged.**
 
@@ -328,4 +330,5 @@ Still live: `test/pv-live-slate-diag` (#381) for a tester's CI build. Archive it
 |---|---|---|---|
 | `feat/netflix-420-firetv-launch-target` | `de1369dc` | 2026-12-22 | No PR. Opt-in patch that made the Netflix clone report itself to the Fire TV launcher. Fire TV rejected it (#420). What was learned is in [`experimental/netflix-420-firetv-launch-target/`](../../experimental/netflix-420-firetv-launch-target/README.md) |
 
-Still live for testers: `test/netflix-414-evalprobe` (#414) and `test/pv-live-slate-diag` (#381).
+Still live for testers: `test/netflix-414-evalprobe` (#414), `test/pv-live-slate-diag` (#381) and
+`test/peacock-404-unblock-cdn` (#404).

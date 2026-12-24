@@ -25,10 +25,28 @@ Tested by forumaster on a Fire TV Stick 4K Max (1st gen, AFTKA, Fire OS 7.7.1.3)
 - Every Netflix record logged after a reboot still named `com.netflix.ninja`, and both
   "Watch on Netflix" attempts opened stock.
 
-The likely reason is that the launcher compares the sender's package with Amazon's own record for
-Netflix's partner ID (`GVCPO`). That is inferred from the log and from names in a public index of
-the Fire OS 8 launcher (`COMRADE_CHECK_PACKAGE_NAME`, `validateProviderAndPackageName`), not
-confirmed on Fire OS 7.
+## Why
+
+The launcher looks the package up in its own table of partners, and the clone isn't in it. In all
+eight cases it logged this on the same thread just before the mismatch error (found by forumaster
+in the same logs, posted on #420 on 2026-12-24):
+
+```text
+ProviderMetadataController: Comrade Intent package name is not found in table, provider id: GVxxx, packageName: coxxxxxxxxxxxxxxxxxxxxx
+```
+
+Stock's four logged replies passed without it. This confirms on Fire OS 7 what we had only inferred
+from names in a public index of the Fire OS 8 launcher (`COMRADE_CHECK_PACKAGE_NAME`,
+`validateProviderAndPackageName`).
+
+It appears to check the package **named in** the reply, not the app that sent it. With the normal
+1.72.5 clone, whose reply still names `com.netflix.ninja`, the launcher logged a Netflix `PLAY`
+record within about a second of each of the clone's three broadcasts. That match is by timing only;
+the broadcast contents weren't captured. So the clone can be accepted only by naming stock, and then
+Fire TV opens stock.
+
+Not known: how Fire TV fills the table, and what happens with stock disabled (it was enabled
+throughout).
 
 ## What does work
 
