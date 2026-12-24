@@ -323,6 +323,7 @@ Still live: `test/pv-live-slate-diag` (#381) for a tester's CI build. Archive it
 | `experiment/netflix-13.2.3-audit-fixes` | `e956fd64` | 2026-12-22 | Merged #424 |
 | `docs/netflix-414-standby-findings` | `bf607564` | 2026-12-24 | Merged #425 |
 | `ci/smaller-build-artifacts` | `32c01c88` | 2026-12-24 | Merged #426 |
+| `docs/netflix-420-lookup-table` | `bb42a3e3` | 2026-12-24 | Merged #427 |
 
 **Never merged.**
 
