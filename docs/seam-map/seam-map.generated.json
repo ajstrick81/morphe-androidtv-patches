@@ -1755,6 +1755,23 @@
           ]
         },
         {
+          "id": "NetflixApplicationConstructorFingerprint",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/netflix/misc/signature/Fingerprints.kt",
+          "line": 10,
+          "definingClass": "Lcom/netflix/ninja/NetflixApplication;",
+          "name": "<init>",
+          "returnType": "V",
+          "accessFlags": [
+            "PUBLIC",
+            "CONSTRUCTOR"
+          ],
+          "hasCustomMatcher": false,
+          "note": "The constructor of Netflix's Application class: the first app code to run, before attachBaseContext and before any content provider. Present with the same shape (no parameters, two registers) in 13.0.1 build 25028, 13.2.2 build 27249 and 13.2.5 build 29005.",
+          "usedBy": [
+            "Run Netflix without the clone"
+          ]
+        },
+        {
           "id": "NotWhitelistedFlagSetterFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/netflix/misc/whitelist/Fingerprints.kt",
           "line": 27,
@@ -1831,6 +1848,22 @@
           ]
         },
         {
+          "id": "keepOriginalPackagePatch",
+          "kind": "bytecodePatch",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/netflix/misc/signature/KeepOriginalPackagePatch.kt",
+          "line": 33,
+          "name": "Run Netflix without the clone",
+          "description": "Experimental. Lets the patched Netflix start under its original package name. Turn OFF \\\"Clone Netflix\\\" when you use this. Only for TVs where stock Netflix can be fully uninstalled: Android won't install this over the stock app, and on TVs where Netflix is built in (such as Onn) the clone is still needed. Answers Netflix's own signature check inside the app with Netflix's public certificate. Opt-in.",
+          "default": false,
+          "uses": [
+            {
+              "fingerprint": "NetflixApplicationConstructorFingerprint",
+              "call": "addInstructions",
+              "smali": "invoke-static {}, $EXTENSION_CLASS->install()V"
+            }
+          ]
+        },
+        {
           "id": "suppressNotWhitelistedDialogPatch",
           "kind": "bytecodePatch",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/netflix/misc/whitelist/SuppressNotWhitelistedDialogPatch.kt",
@@ -1882,8 +1915,29 @@
         }
       ],
       "runtime": {
-        "tags": [],
-        "messages": []
+        "tags": [
+          "NFSIG"
+        ],
+        "messages": [
+          {
+            "level": "I",
+            "text": "installed=",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/netflix/signature/NetflixSignature.java",
+            "line": 64
+          },
+          {
+            "level": "E",
+            "text": "could not install",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/netflix/signature/NetflixSignature.java",
+            "line": 67
+          },
+          {
+            "level": "I",
+            "text": "answered the signature question for ",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/netflix/signature/NetflixSignature.java",
+            "line": 91
+          }
+        ]
       },
       "packages": [
         "com.netflix.ninja"
@@ -1896,10 +1950,10 @@
         "13.2.3 build 27285"
       ],
       "summary": {
-        "patches": 8,
-        "fingerprints": 3,
+        "patches": 9,
+        "fingerprints": 4,
         "unusedFingerprints": [],
-        "runtimeMessages": 0
+        "runtimeMessages": 3
       }
     },
     "paramount": {

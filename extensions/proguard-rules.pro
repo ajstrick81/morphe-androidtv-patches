@@ -258,3 +258,10 @@
     public static void setBreakActive(boolean);
     public static boolean isShowing();
 }
+
+# Netflix — "Run Netflix without the clone". NetflixSignature.install() is called only
+# from smali injected into NetflixApplication's constructor (see
+# netflix/misc/signature/KeepOriginalPackagePatch.kt), so R8 would strip it.
+-keep class ajstrick81.morphe.extension.netflix.signature.NetflixSignature {
+    public static void install();
+}

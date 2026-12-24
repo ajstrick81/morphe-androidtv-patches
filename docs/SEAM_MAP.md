@@ -31,7 +31,7 @@ How each app delivers ads, where our patches cut in, and what proves it worked. 
 | [joyn](#joyn) | Proprietary native / JS ad engine | 6.5.2-ATV-605282491 | 1 | 1 | **no** | **no** |
 | [mediaset](#mediaset) | Proprietary native / JS ad engine | 8.1.20, 8.1.13 | 1 | 1 | yes (2 lines) | **no** |
 | [mediasetspain](#mediasetspain) | Proprietary native / JS ad engine | 8.1.20, 8.1.19 | 1 | 1 | **no** | **no** |
-| [netflix](#netflix) | Proprietary native / JS ad engine | 13.0.1 build 25028, 13.2.1 build 27207, 13.2.2 build 27250, 13.2.2, 13.2.3 build 27285 | 8 | 3 | **no** | **no** |
+| [netflix](#netflix) | Proprietary native / JS ad engine | 13.0.1 build 25028, 13.2.1 build 27207, 13.2.2 build 27250, 13.2.2, 13.2.3 build 27285 | 9 | 4 | yes (3 lines) | **no** |
 | [paramount](#paramount) | Google IMA / DAI client SDK | 17.3.0, 16.19.0, 16.17.0, 16.12.0, 16.8.0 | 1 | 3 | **no** | **no** |
 | [peacock](#peacock) | Server-side stitching (SSAI) via manifest | 7.8.100, 7.10.102, 7.11.200 | 3 | 10 | yes (6 lines) | **no** |
 | [pluto](#pluto) | Server-side stitching (SSAI) via manifest | 5.66.0-leanback, 17.3.0 | 6 | 11 | yes (31 lines) | yes |
@@ -384,10 +384,17 @@ Runtime evidence (tags `MediasetAds`; first 12 of 2):
 | Suppress Household Prompt _(opt-in)_ | — | — | — |  |  |
 | Minimize Network Fingerprint _(opt-in)_ | — | — | — |  |  |
 | Disable Netflix CertCheck | `DexGuardCertCheckFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions `return-void` |
+| Run Netflix without the clone _(opt-in)_ | `NetflixApplicationConstructorFingerprint` | `ninja/NetflixApplication`.`<init>` | `V` |  | addInstructions `invoke-static {}, $EXTENSION_CLASS->install()V` |
 | Suppress Netflix -14 dialog _(opt-in)_ | `NotWhitelistedFlagSetterFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions `return-void` |
 | Remove Netflix ads (bundle engine) | — | — | — |  |  |
 | Remove Netflix ads (legacy engine) _(opt-in)_ | — | — | — |  |  |
 | Remove Netflix ads (loader) | `NetflixApplicationOnCreateFingerprint` | `ninja/NetflixApplication`.`onCreate` | `V` |  | addInstructions `                 const-string v0, ` |
+
+Runtime evidence (tags `NFSIG`; first 12 of 3):
+
+- I `installed=` — NetflixSignature.java:64
+- E `could not install` — NetflixSignature.java:67
+- I `answered the signature question for ` — NetflixSignature.java:91
 
 </details>
 
