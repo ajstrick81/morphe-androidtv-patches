@@ -59,8 +59,9 @@ public class AdBlockInterceptor implements Interceptor {
     // (prd-(cf|cc|ak|ph|dc|at)) must be mirrored here — v2.7 only had
     // ak/cf, leaving cc/ph/dc/at unblocked at the OkHttp layer.
     private static final String[] AD_CDN_SUFFIXES = {
-        "prd-ak.cdn.peacocktv.com",
-        "prd-cf.cdn.peacocktv.com",
+        // TEST BUILD (#404): prd-ak and prd-cf are NOT blocked here. On 7.11.200 both
+        // serve real content (trailer and movie manifests), and this build checks
+        // whether ads come from them too. See the CDN log lines below.
         "prd-cc.cdn.peacocktv.com",
         "prd-ph.cdn.peacocktv.com",
         "prd-dc.cdn.peacocktv.com",
@@ -138,6 +139,7 @@ public class AdBlockInterceptor implements Interceptor {
 
         for (final String suffix : AD_CDN_SUFFIXES) {
             if (host.endsWith(suffix)) {
+                logCdn(host, chain.request().url().encodedPath(), "BLOCKED");
                 return randomAdResponse(chain);
             }
         }
@@ -158,7 +160,54 @@ public class AdBlockInterceptor implements Interceptor {
             }
         }
 
-        return chain.proceed(chain.request());
+        final Response response = chain.proceed(chain.request());
+        if (host.endsWith(".cdn.peacocktv.com") || host.endsWith(NETSKRT_DOMAIN)) {
+            logCdn(host, chain.request().url().encodedPath(), String.valueOf(response.code()));
+        }
+        return response;
+    }
+
+    // ── TEST BUILD (#404): which CDN served what ─────────────────────────────
+    // adb logcat -s MORPHE-PCK-CDN. Local log only. Every manifest, the first
+    // few requests per host, then one count a minute per host. No query strings,
+    // and long path parts (which can hold tokens) are replaced by their length.
+    private static final String CDN_TAG = "MORPHE-PCK-CDN";
+    private static final int FIRST_PER_HOST = 5;
+    private static final long COUNT_EVERY_MS = 60_000L;
+    private static final java.util.HashMap<String, long[]> CDN_SEEN = new java.util.HashMap<>(); // {count, last count log}
+    private static boolean cdnBanner = false;
+
+    private static void logCdn(final String host, final String path, final String result) {
+        try {
+            synchronized (CDN_SEEN) {
+                final long now = android.os.SystemClock.uptimeMillis();
+                if (!cdnBanner) {
+                    cdnBanner = true;
+                    android.util.Log.i(CDN_TAG, "TEST build (#404): prd-ak and prd-cf not blocked");
+                }
+                long[] seen = CDN_SEEN.get(host);
+                if (seen == null) { seen = new long[] { 0, now }; CDN_SEEN.put(host, seen); }
+                seen[0]++;
+                final boolean manifest = path.endsWith(".mpd") || path.endsWith(".m3u8");
+                if (manifest || seen[0] <= FIRST_PER_HOST) {
+                    android.util.Log.i(CDN_TAG, (manifest ? "MANIFEST " : "request ") + result + " " + host + shortPath(path));
+                } else if (now - seen[1] >= COUNT_EVERY_MS) {
+                    seen[1] = now;
+                    android.util.Log.i(CDN_TAG, "count " + host + " total=" + seen[0] + " last=" + result + " " + shortPath(path));
+                }
+            }
+        } catch (final Throwable ignored) {
+            // Logging must never affect playback.
+        }
+    }
+
+    private static String shortPath(final String path) {
+        final StringBuilder b = new StringBuilder();
+        for (final String part : path.split("/")) {
+            if (part.isEmpty()) continue;
+            b.append('/').append(part.length() > 40 ? "<" + part.length() + ">" : part);
+        }
+        return b.length() > 240 ? b.substring(0, 240) + "..." : b.toString();
     }
 
     /**
