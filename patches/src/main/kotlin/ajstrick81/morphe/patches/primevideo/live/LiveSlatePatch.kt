@@ -3,8 +3,13 @@ package ajstrick81.morphe.patches.primevideo.live
 import ajstrick81.morphe.patches.primevideo.misc.extension.primeVideoExtensionPatch
 import ajstrick81.morphe.patches.primevideo.shared.Constants
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.resourcePatch
+import com.android.tools.smali.dexlib2.AccessFlags
+import com.android.tools.smali.dexlib2.iface.ClassDef
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Prime Video live commercial-break SLATE (mask for server-stitched live ads).
@@ -45,6 +50,56 @@ private val bundleSlatePagePatch = resourcePatch {
             writeBytes(page)
         }
     }
+}
+
+/**
+ * Hook L4 — media3 MediaCodecVideoRenderer.onQueueInputBuffer(DecoderInputBuffer),
+ * called once per compressed video frame, after the buffer is flipped and before
+ * it is queued to the decoder. On 6.24.15 it is Lj1/j;->e0(Lw0/h;)V.
+ *
+ * Everything here is R8-renamed and the method has no string of its own, so it is
+ * found by shape, starting from the class that holds processOutputBuffer:
+ *   - the buffer class is the one parameter type with exactly one ByteBuffer
+ *     (data) and one long (timeUs) field, whose superclass has exactly one int
+ *     (the flags);
+ *   - of the void methods taking it (the other is handleInputBufferSupplementalData),
+ *     only onQueueInputBuffer reads SystemClock.elapsedRealtime().
+ * Anything but one match fails the patch: without this hook the build records nothing new.
+ */
+private fun BytecodePatchContext.hookInputFrames() {
+    val renderer = mutableClassDefBy(VideoProcessOutputBufferFingerprint.method.definingClass)
+
+    fun ClassDef.only(type: String) = fields.filter { it.type == type && !AccessFlags.STATIC.isSet(it.accessFlags) }.singleOrNull()
+
+    val matches = renderer.methods.mapNotNull { method ->
+        val bufferType = method.parameterTypes.singleOrNull()?.toString() ?: return@mapNotNull null
+        val implementation = method.implementation
+        if (method.returnType != "V" || !bufferType.startsWith("L") || implementation == null) return@mapNotNull null
+        val readsClock = implementation.instructions.any {
+            val call = (it as? ReferenceInstruction)?.reference as? MethodReference
+            call?.definingClass == "Landroid/os/SystemClock;" && call.name == "elapsedRealtime"
+        }
+        // p0, p1 are the last two registers; the hook needs four free ones below them.
+        if (!readsClock || implementation.registerCount < 6) return@mapNotNull null
+        val buffer = classDefByOrNull(bufferType) ?: return@mapNotNull null
+        val data = buffer.only("Ljava/nio/ByteBuffer;") ?: return@mapNotNull null
+        val time = buffer.only("J") ?: return@mapNotNull null
+        val flags = buffer.superclass?.let { classDefByOrNull(it) }?.only("I") ?: return@mapNotNull null
+        method to Triple(data, time, flags)
+    }
+    val (method, fields) = matches.singleOrNull()
+        ?: error("Prime Video live slate diagnostics: expected one onQueueInputBuffer, found ${matches.size}")
+    val (data, time, flags) = fields
+
+    method.addInstructions(
+        0,
+        """
+            iget-object v0, p1, ${data.definingClass}->${data.name}:Ljava/nio/ByteBuffer;
+            iget-wide v1, p1, ${time.definingClass}->${time.name}:J
+            iget v3, p1, ${flags.definingClass}->${flags.name}:I
+            invoke-static { v0, v1, v2, v3 }, $HELPER->onInput(Ljava/nio/ByteBuffer;JI)V
+        """,
+    )
 }
 
 @Suppress("unused")
@@ -95,5 +150,8 @@ val primeVideoLiveSlatePatch = bytecodePatch(
         VideoProcessOutputBufferFingerprint.methodOrNull?.addInstructions(
             0, "invoke-static/range { p8 .. p14 }, $HELPER->onFrameEx(IIJZZLjava/lang/Object;)V",
         )
+
+        // L4 — compressed frames, diagnostic build (#381) only.
+        hookInputFrames()
     }
 }

@@ -2,6 +2,8 @@ package ajstrick81.morphe.extension.primevideo.live
 
 import android.os.SystemClock
 import android.util.Log
+import java.nio.Buffer
+import java.nio.ByteBuffer
 
 /**
  * Diagnostics for the Prime Video live slate (#381), for testers to capture.
@@ -22,19 +24,35 @@ import android.util.Log
  *   PROP  MediaPipelineBackendEngine.setProperty(key, value) calls from the
  *         native pipeline: each new key, and each change of value.
  *
- * Volume is bounded: SEC lines are kept in a [RING_S]-second history that is
- * written out at each break=on / break=off, then logged live for [AFTER_ON_S]
- * seconds after break=on and [AFTER_OFF_S] seconds after break=off. FMT and
- * PROP lines are capped outside those windows. Everything uses the slate's own
+ * diag-1 (2026-12-23, 10 breaks) ruled those out: a trailing ad has the game's
+ * exact 60.00 fps spacing, flags and Format. diag-2 adds the compressed frames,
+ * read as they are queued to the decoder ([input], [LiveFrameStats]):
+ *
+ *   INPUT the first three frames: codec, layout, encrypted or not.
+ *   SZ    per 60 frames around a break: every frame's size, near-empty counts,
+ *         SEI/NAL types. An ad converted from 24/30 to 60 fps repeats pictures,
+ *         and a repeated picture compresses to almost nothing.
+ *   DUP30 all game long: near-empty frames per 60, to show how often live play
+ *         looks like that by itself.
+ *   PS    the parameter sets changed (a different encoder setup).
+ *
+ * SEC and SZ both carry pts, the stream clock, so the two can be lined up: the
+ * decoder is fed ahead of the picture.
+ *
+ * Volume is bounded: SEC and SZ lines are kept in a history of about [RING_S]
+ * seconds that is written out at each break=on / break=off, then logged live for
+ * [AFTER_ON_S] seconds after break=on and [AFTER_OFF_S] seconds after break=off.
+ * FMT and PROP lines are capped outside those windows. Everything uses the slate's own
  * tag, so `adb logcat -s MORPHE-PV-SLATE` captures it. Logging only: nothing
  * here changes what the slate does.
  */
 object PrimeVideoLiveSlateDiag {
 
     private const val TAG = "MORPHE-PV-SLATE"
-    const val BUILD = "diag-1 (#381)"
+    const val BUILD = "diag-2 (#381)"
 
     private const val RING_S = 15
+    private const val RING_LINES = 2 * RING_S    // one SEC and one SZ line a second at 60 fps
     private const val AFTER_ON_S = 20
     private const val AFTER_OFF_S = 120
     private const val FMT_CAP = 200          // FMT lines outside the windows, per session
@@ -62,7 +80,17 @@ object PrimeVideoLiveSlateDiag {
     private var fmtChangesSec = 0
     private var lastFormat: Any? = null
     private var fmtLogged = 0
-    private val ring = ArrayDeque<String>(RING_S)
+    private val ring = ArrayDeque<String>(RING_LINES)
+
+    // ── compressed frames (input) ──────────────────────────────────────────────
+    private const val FLAG_KEY_FRAME = 0x1
+    private const val FLAG_ENCRYPTED = 0x40000000
+    private const val MAX_FRAME = 8 * 1024 * 1024
+    private const val MAX_INPUT_ERRORS = 5
+    private val stats = LiveFrameStats { text, detail -> if (detail) detailLine(text) else Log.i(TAG, text) }
+    private var bytes = ByteArray(256 * 1024)
+    private var inputFrames = 0L
+    private var inputErrors = 0
 
     @Volatile private var liveUntilMs = 0L
     @Volatile private var inBreak = false
@@ -76,7 +104,7 @@ object PrimeVideoLiveSlateDiag {
     /** Once per activity start, so a log shows which build produced it. */
     @JvmStatic
     fun banner() {
-        Log.i(TAG, "DIAG build $BUILD: SEC/FMT/PROP lines on (logging only)")
+        Log.i(TAG, "DIAG build $BUILD: SEC/FMT/PROP/SZ/DUP30/PS lines on (logging only)")
     }
 
     /** A new playback session: start fresh. Called from the playback thread. */
@@ -85,16 +113,48 @@ object PrimeVideoLiveSlateDiag {
         clearSecond(SystemClock.uptimeMillis())
         lastFormat = null
         fmtLogged = 0
-        ring.clear()
+        synchronized(ring) { ring.clear() }
+        synchronized(stats) { stats.reset(); inputFrames = 0 }
     }
 
     /** break=on (true) / break=off (false), from the detector on the playback thread. */
     fun transition(on: Boolean) {
         val now = SystemClock.uptimeMillis()
         inBreak = on
-        Log.i(TAG, "DIAG ${if (on) "break=on" else "break=off"}: last ${ring.size} s before it follow")
-        while (ring.isNotEmpty()) Log.i(TAG, ring.removeFirst())
+        val history = synchronized(ring) { ring.toList().also { ring.clear() } }
+        Log.i(TAG, "DIAG ${if (on) "break=on" else "break=off"} at pts=$lastPts inputFrames=$inputFrames: " +
+            "the last ${history.size} lines before it follow")
+        history.forEach { Log.i(TAG, it) }
         liveUntilMs = now + (if (on) AFTER_ON_S else AFTER_OFF_S) * 1000L
+    }
+
+    /**
+     * Every compressed video frame, just before it is queued to the decoder
+     * (media3 onQueueInputBuffer; the buffer is already flipped). The data is
+     * copied through a duplicate, so the player's buffer is not touched.
+     */
+    fun input(data: ByteBuffer?, ptsUs: Long, flags: Int) {
+        if (data == null || inputErrors >= MAX_INPUT_ERRORS) return
+        try {
+            synchronized(stats) {
+                val src = data.duplicate()
+                (src as Buffer).position(0)     // ByteBuffer's own override is missing before Android 9
+                val n = src.remaining()
+                if (n <= 0 || n > MAX_FRAME) return
+                if (bytes.size < n) bytes = ByteArray(n + n / 2)
+                src.get(bytes, 0, n)
+                inputFrames++
+                stats.frame(bytes, n, ptsUs, flags and FLAG_KEY_FRAME != 0, flags and FLAG_ENCRYPTED != 0)
+            }
+        } catch (t: Throwable) {
+            inputErrors++
+            Log.w(TAG, "diag input failed ($inputErrors of $MAX_INPUT_ERRORS before it stops): $t")
+        }
+    }
+
+    /** Something that explains a missing slate (#381: none came up after an app switch). */
+    fun note(text: String) {
+        Log.i(TAG, "DIAG $text")
     }
 
     /** Every decoded video buffer (processOutputBuffer). Keep it cheap. */
@@ -156,14 +216,19 @@ object PrimeVideoLiveSlateDiag {
             "d=${if (minD == Long.MAX_VALUE) "-" else "$minD..$maxD"} " +
             "flags=0x${Integer.toHexString(flagsOr)} " +
             "samples=${if (sampleMin == Int.MAX_VALUE) "-" else if (sampleMin == sampleMax) "$sampleMin" else "$sampleMin..$sampleMax"} " +
-            "decodeOnly=$decodeOnly fmtChanges=$fmtChangesSec inBreak=$inBreak"
-        if (windowOpen(now)) {
+            "decodeOnly=$decodeOnly fmtChanges=$fmtChangesSec inBreak=$inBreak pts=$lastPts"
+        detailLine(line)
+        clearSecond(now)
+    }
+
+    /** Logged at once inside a window, otherwise kept in the history. */
+    private fun detailLine(line: String) {
+        if (windowOpen(SystemClock.uptimeMillis())) {
             Log.i(TAG, line)
-        } else {
-            if (ring.size >= RING_S) ring.removeFirst()
+        } else synchronized(ring) {
+            if (ring.size >= RING_LINES) ring.removeFirst()
             ring.addLast(line)
         }
-        clearSecond(now)
     }
 
     private fun clearSecond(now: Long) {

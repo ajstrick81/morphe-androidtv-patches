@@ -190,6 +190,7 @@ object PrimeVideoLiveSlateHelper {
     /** MainActivity.onStop. */
     @JvmStatic
     fun unregisterActivity(activity: Activity) {
+        PrimeVideoLiveSlateDiag.note("activity stopped (current=${activityRef.get() === activity}, shown=$shown, armed=$armed, inBreak=$inBreak)")
         if (activityRef.get() === activity) {
             hideSlate("activity stopped")
             mainHandler.removeCallbacks(tick)
@@ -257,6 +258,15 @@ object PrimeVideoLiveSlateHelper {
         } catch (t: Throwable) {
             Log.w(TAG, "diag frame failed: $t")
         }
+    }
+
+    /**
+     * Diagnostic build (#381): media3's onQueueInputBuffer, once per compressed
+     * video frame. Logging only; the detector doesn't use it.
+     */
+    @JvmStatic
+    fun onInput(data: java.nio.ByteBuffer?, ptsUs: Long, flags: Int) {
+        PrimeVideoLiveSlateDiag.input(data, ptsUs, flags)
     }
 
     // ═══════════════════════════ cadence detector ══════════════════════════════
@@ -366,9 +376,15 @@ object PrimeVideoLiveSlateHelper {
     // ═══════════════════════════════ show / hide ═══════════════════════════════
 
     private fun showSlate(reason: String) {
-        if (shown) return
+        if (shown) {
+            PrimeVideoLiveSlateDiag.note("show($reason) ignored: a slate is already marked as shown")
+            return
+        }
         val activity = activityRef.get() ?: run { Log.w(TAG, "no activity; slate skipped"); return }
-        val root = activity.findViewById<ViewGroup>(android.R.id.content) ?: return
+        val root = activity.findViewById<ViewGroup>(android.R.id.content) ?: run {
+            PrimeVideoLiveSlateDiag.note("show($reason) skipped: the activity has no content view")
+            return
+        }
         if (markerExists(activity, DISABLE_MARKER)) {
             Log.i(TAG, "slate_off present; break left alone")
             return
