@@ -44,7 +44,7 @@ How each app delivers ads, where our patches cut in, and what proves it worked. 
 | [vix](#vix) | Google IMA / DAI client SDK | 4.46.0_tv, 4.47.2_tv, 4.50.1_tv, 4.51.0_tv, 4.52.0_tv | 3 | 3 | yes (1 lines) | **no** |
 | [xumo](#xumo) | ? | 4.9.147 | 1 | 2 | **no** | **no** |
 | [youtubetv](#youtubetv) | ? | 7.31.300, 7.05.301 | 4 | 7 | yes (4 lines) | **no** |
-| [ziggo](#ziggo) | Proprietary native / JS ad engine | 5.31.15512 | 3 | 3 | **no** | **no** |
+| [ziggo](#ziggo) | Proprietary native / JS ad engine | 5.31.15512 | 4 | 4 | **no** | **no** |
 
 ## bbciplayer
 
@@ -838,7 +838,7 @@ Runtime evidence (tags `MorpheYTTV`; first 12 of 4):
 
 ## ziggo
 
-**Package** `com.ziggo.tv` · **Targets** `5.31.15512` · **Engine** Proprietary native / JS ad engine
+**Package** `com.lgi.ziggotv`, `com.ziggo.tv` · **Targets** `5.31.15512` · **Engine** Proprietary native / JS ad engine
 
 | Layer | |
 |---|---|
@@ -858,6 +858,7 @@ Runtime evidence (tags `MorpheYTTV`; first 12 of 4):
 |---|---|---|---|---|---|
 | Remove pause ads | — | — | — |  |  |
 | Remove fast-forward ads | — | — | — |  |  |
+| Fit phone app to TV | `MainActivityOnCreateFingerprint` | `horizonx/MainActivity`.`onCreate` | `V` |  |  `attachBaseContext` |
 | Block analytics & tracking _(opt-in)_ | `ConvivaChannelFingerprint` | `(custom matcher)`.— | `V` | `getConvivaVersion` `startSession` `trackPlaybackEvent` | instructions |
 | Block analytics & tracking _(opt-in)_ | `AdobeConfigureFingerprint` | `(custom matcher)`.— | `Ljava/lang/Object;` | `config.appId` `Configure with App ID` | addInstructions `                 const-string v0, ` |
 | Block analytics & tracking _(opt-in)_ | `CrashlyticsToggleFingerprint` | `(custom matcher)`.— | `V` | `isCrashlyticsCollectionEnabled` | instructions |

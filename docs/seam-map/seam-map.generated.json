@@ -5121,6 +5121,18 @@
       ],
       "fingerprints": [
         {
+          "id": "MainActivityOnCreateFingerprint",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/ziggo/layout/FitPhoneAppToTvPatch.kt",
+          "line": 49,
+          "definingClass": "Lcom/libertyglobal/horizonx/MainActivity;",
+          "name": "onCreate",
+          "returnType": "V",
+          "hasCustomMatcher": false,
+          "usedBy": [
+            "Fit phone app to TV"
+          ]
+        },
+        {
           "id": "ConvivaChannelFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/ziggo/privacy/Fingerprints.kt",
           "line": 14,
@@ -5183,6 +5195,20 @@
           "uses": []
         },
         {
+          "id": "fitPhoneAppToTvPatch",
+          "kind": "bytecodePatch",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/ziggo/layout/FitPhoneAppToTvPatch.kt",
+          "line": 69,
+          "name": "Fit phone app to TV",
+          "description": "Makes the Ziggo GO phone app use its landscape tablet layout at a sensible size when it runs on a TV. Layout only: it doesn't add remote-control navigation or change where the app works. Experimental: not yet tested on a TV.",
+          "uses": [
+            {
+              "fingerprint": "MainActivityOnCreateFingerprint",
+              "smali": "attachBaseContext"
+            }
+          ]
+        },
+        {
           "id": "blockAnalyticsPatch",
           "kind": "bytecodePatch",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/ziggo/privacy/BlockAnalyticsPatch.kt",
@@ -5212,14 +5238,15 @@
         "messages": []
       },
       "packages": [
+        "com.lgi.ziggotv",
         "com.ziggo.tv"
       ],
       "targets": [
         "5.31.15512"
       ],
       "summary": {
-        "patches": 3,
-        "fingerprints": 3,
+        "patches": 4,
+        "fingerprints": 4,
         "unusedFingerprints": [],
         "runtimeMessages": 0
       }
