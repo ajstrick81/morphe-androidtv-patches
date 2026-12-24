@@ -36,12 +36,19 @@ import java.nio.ByteBuffer
  *         looks like that by itself.
  *   PS    the parameter sets changed (a different encoder setup).
  *
+ * diag-2 (2026-12-23, 4 breaks) settled it: both trailing ads had near-empty frames
+ * all the way through and normal play had almost none, so the slate now waits for
+ * them to stop ([LiveBreakEnd]). Parameter sets don't help: they change at the
+ * 30 to 60 fps switch, to the same values with or without an ad after it. diag-3
+ * keeps the lines, to check that rule on more games.
+ *
  * SEC and SZ both carry pts, the stream clock, so the two can be lined up: the
  * decoder is fed ahead of the picture.
  *
  * Volume is bounded: SEC and SZ lines are kept in a history of about [RING_S]
- * seconds that is written out at each break=on / break=off, then logged live for
- * [AFTER_ON_S] seconds after break=on and [AFTER_OFF_S] seconds after break=off.
+ * seconds that is written out at each break=on, return to full rate and break=off,
+ * then logged live for [AFTER_ON_S] seconds after break=on and [AFTER_OFF_S] seconds
+ * after the other two.
  * FMT and PROP lines are capped outside those windows. Everything uses the slate's own
  * tag, so `adb logcat -s MORPHE-PV-SLATE` captures it. Logging only: nothing
  * here changes what the slate does.
@@ -49,7 +56,7 @@ import java.nio.ByteBuffer
 object PrimeVideoLiveSlateDiag {
 
     private const val TAG = "MORPHE-PV-SLATE"
-    const val BUILD = "diag-2 (#381)"
+    const val BUILD = "diag-3 (#381)"
 
     private const val RING_S = 15
     private const val RING_LINES = 2 * RING_S    // one SEC and one SZ line a second at 60 fps
@@ -104,7 +111,7 @@ object PrimeVideoLiveSlateDiag {
     /** Once per activity start, so a log shows which build produced it. */
     @JvmStatic
     fun banner() {
-        Log.i(TAG, "DIAG build $BUILD: SEC/FMT/PROP/SZ/DUP30/PS lines on (logging only)")
+        Log.i(TAG, "DIAG build $BUILD: SEC/FMT/PROP/SZ/DUP30/PS lines on; the slate waits for repeated frames to stop")
     }
 
     /** A new playback session: start fresh. Called from the playback thread. */
@@ -119,13 +126,19 @@ object PrimeVideoLiveSlateDiag {
 
     /** break=on (true) / break=off (false), from the detector on the playback thread. */
     fun transition(on: Boolean) {
-        val now = SystemClock.uptimeMillis()
         inBreak = on
+        window(if (on) "break=on" else "break=off", if (on) AFTER_ON_S else AFTER_OFF_S)
+    }
+
+    /** Full-rate video is back but the slate is still up: log the whole wait. */
+    fun fullRateBack() = window("full rate back", AFTER_OFF_S)
+
+    private fun window(what: String, seconds: Int) {
         val history = synchronized(ring) { ring.toList().also { ring.clear() } }
-        Log.i(TAG, "DIAG ${if (on) "break=on" else "break=off"} at pts=$lastPts inputFrames=$inputFrames: " +
+        Log.i(TAG, "DIAG $what at pts=$lastPts inputFrames=$inputFrames: " +
             "the last ${history.size} lines before it follow")
         history.forEach { Log.i(TAG, it) }
-        liveUntilMs = now + (if (on) AFTER_ON_S else AFTER_OFF_S) * 1000L
+        liveUntilMs = SystemClock.uptimeMillis() + seconds * 1000L
     }
 
     /**

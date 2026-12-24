@@ -21,9 +21,12 @@ frame inside the app's player:
   when the stream's clock also jumps back, as it did at the first ad frame of
   every break we measured. On the test game it went up 0.24 to 0.57 s after
   the ads began.
-- It lifts once full-rate video has been back for **0.6 s**, about a second
-  after the game returns, and fades out over the game. The short wait keeps a
-  brief return to 60 fps in the middle of an ad from lifting it.
+- Some breaks end with one or two more ads that already run at 60 fps. They were
+  converted from 24 or 30 fps, so they repeat pictures, and a repeated picture is
+  an almost empty frame in the compressed video. Once full-rate video is back, the
+  slate lifts after **1.25 s without a repeated picture**, and fades out over the
+  game. It never waits longer than **35 s**. Replays or graphics right after a
+  break can repeat pictures too, so the game may come back a few seconds late.
 - A stream must play at full rate for 10 seconds before it can trigger, so
   ordinary 24/30 fps shows never do.
 
@@ -66,7 +69,7 @@ value is shown.
 | `slate_mode` | `stadium`, `graphic` (classic), `scores` or `blank` (the picker writes this for you). |
 | `slate_hold_ms` | Delay before the slate appears, in ms (500–10000, default 500). |
 | `slate_leagues` | Scores leagues, comma-separated, e.g. `basketball/nba,football/nfl,basketball/wnba`. |
-| `slate_preview` | Shows the slate for 15 s a few seconds after the app opens, to check the look without a game. Delete it afterwards. |
+| `slate_preview` | Shows the slate for 15 s about 5 seconds after the app opens, to check the look without a game. The page is built ahead first, as in a game. Delete it afterwards. |
 
 Example from a PC with adb (PowerShell):
 
@@ -80,8 +83,11 @@ adb shell "mkdir -p /sdcard/Android/data/com.amazon.amazonvideo.livingroom/files
 
 - `engine captured` when playback starts
 - `cadence armed` once a 60 fps stream is recognised
-- `PVLIVE break=on` / `PVLIVE break=off` at each break edge
-- `slate shown mode=...` / `slate hidden (...)`
+- `PVLIVE break=on` when a break starts, `PVLIVE full rate back` when the 30 fps
+  ads end, and `PVLIVE break=off (...)` when the slate lifts, with the reason and
+  how long it waited
+- `slate page built ahead in N ms`, shortly after `cadence armed`: the page is ready before the first break
+- `slate shown mode=... slate=built ahead|built now` / `slate hidden (...)`
 - a `cadence:` counter line every 30 s
 
 Background: the live NBA capture analysis in

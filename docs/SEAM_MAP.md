@@ -35,7 +35,7 @@ How each app delivers ads, where our patches cut in, and what proves it worked. 
 | [paramount](#paramount) | Google IMA / DAI client SDK | 17.3.0, 16.19.0, 16.17.0, 16.12.0, 16.8.0 | 1 | 3 | **no** | **no** |
 | [peacock](#peacock) | Server-side stitching (SSAI) via manifest | 7.8.100, 7.10.102, 7.11.200 | 3 | 10 | yes (6 lines) | **no** |
 | [pluto](#pluto) | Server-side stitching (SSAI) via manifest | 5.66.0-leanback, 17.3.0 | 6 | 11 | yes (31 lines) | yes |
-| [primevideo](#primevideo) | Proprietary native / JS ad engine | 6.23.23+v15.5.0.70-armv7a, 6.24.7+v16.0.0.332-allAbis, 6.24.13+v16.0.1.93-allAbis, 6.24.15+v16.0.1.422-allAbis | 8 | 12 | yes (101 lines) | yes |
+| [primevideo](#primevideo) | Proprietary native / JS ad engine | 6.23.23+v15.5.0.70-armv7a, 6.24.7+v16.0.0.332-allAbis, 6.24.13+v16.0.1.93-allAbis, 6.24.15+v16.0.1.422-allAbis | 8 | 12 | yes (104 lines) | yes |
 | [raiplay](#raiplay) | ? | 5.0.1, 5.0.0 | 3 | 3 | **no** | **no** |
 | [rte](#rte) | Google IMA / DAI client SDK | 3.160.3 | 1 | 3 | **no** | **no** |
 | [tubi](#tubi) | Google IMA / DAI client SDK | 10.40.5000 | 2 | 14 | yes (2 lines) | **no** |
@@ -555,7 +555,7 @@ Runtime evidence (tags `MORPHE-DASH-MF`, `MORPHE-PLUTO-SLATE`, `MORPHE-PLUTO-MPD
 | Bundle native ad-strip hook | — | — | — |  |  |
 | Load native ad-strip hook | `ApplicationOnCreateFingerprint` | `primevideo/PrimeVideoApplication`.`onCreate` | `V` |  | addInstructions |
 
-Runtime evidence (tags `SkipAdsPatch`, `MORPHE-PV-SLATE`, `PVNativeHook`; first 12 of 101):
+Runtime evidence (tags `SkipAdsPatch`, `MORPHE-PV-SLATE`, `PVNativeHook`; first 12 of 104):
 
 - I `skipAllMedia3AdGroups: entries=` — SkipAdsPatch.java:99
 - E `skipAllMedia3AdGroups failed` — SkipAdsPatch.java:103
@@ -563,12 +563,12 @@ Runtime evidence (tags `SkipAdsPatch`, `MORPHE-PV-SLATE`, `PVNativeHook`; first 
 - E `skipAllExo2AdGroups failed` — SkipAdsPatch.java:135
 - I `enforceAdBlock: blocking getVideoAds (ad decisioning)` — SkipAdsPatch.java:170
 - I `enforceAdBlock: blocking ` — SkipAdsPatch.java:218
-- I `DIAG build …: SEC/FMT/PROP/SZ/DUP30/PS lines on (logging only)` — PrimeVideoLiveSlateDiag.kt:107
-- I `DIAG ${if (on) ` — PrimeVideoLiveSlateDiag.kt:125
-- W `diag input failed (… of … before it stops): …` — PrimeVideoLiveSlateDiag.kt:151
-- I `DIAG …` — PrimeVideoLiveSlateDiag.kt:157
-- I `FMT …` — PrimeVideoLiveSlateDiag.kt:171
-- I `registered … (onHold=… ms)` — PrimeVideoLiveSlateHelper.kt:178
+- I `DIAG build …: SEC/FMT/PROP/SZ/DUP30/PS lines on; the slate waits for repeated frames to stop` — PrimeVideoLiveSlateDiag.kt:114
+- I `DIAG … at pts=… inputFrames=…: ` — PrimeVideoLiveSlateDiag.kt:138
+- W `diag input failed (… of … before it stops): …` — PrimeVideoLiveSlateDiag.kt:164
+- I `DIAG …` — PrimeVideoLiveSlateDiag.kt:170
+- I `FMT …` — PrimeVideoLiveSlateDiag.kt:184
+- I `registered … (onHold=… ms)` — PrimeVideoLiveSlateHelper.kt:196
 
 </details>
 

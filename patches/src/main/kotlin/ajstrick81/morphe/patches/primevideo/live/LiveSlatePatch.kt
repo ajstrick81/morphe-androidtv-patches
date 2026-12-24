@@ -64,7 +64,8 @@ private val bundleSlatePagePatch = resourcePatch {
  *     (the flags);
  *   - of the void methods taking it (the other is handleInputBufferSupplementalData),
  *     only onQueueInputBuffer reads SystemClock.elapsedRealtime().
- * Anything but one match fails the patch: without this hook the build records nothing new.
+ * Anything but one match fails the patch, so a test build can't silently run without
+ * it. (The slate itself copes: with no sizes it lifts on frame spacing alone.)
  */
 private fun BytecodePatchContext.hookInputFrames() {
     val renderer = mutableClassDefBy(VideoProcessOutputBufferFingerprint.method.definingClass)
@@ -151,7 +152,8 @@ val primeVideoLiveSlatePatch = bytecodePatch(
             0, "invoke-static/range { p8 .. p14 }, $HELPER->onFrameEx(IIJZZLjava/lang/Object;)V",
         )
 
-        // L4 — compressed frames, diagnostic build (#381) only.
+        // L4 — compressed frames: their sizes tell a trailing 60 fps ad from the game
+        // (LiveBreakEnd, #381). The diagnostic lines read the rest.
         hookInputFrames()
     }
 }

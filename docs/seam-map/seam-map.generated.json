@@ -3009,7 +3009,7 @@
           "id": "primeVideoLiveSlatePatch",
           "kind": "bytecodePatch",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/primevideo/live/LiveSlatePatch.kt",
-          "line": 106,
+          "line": 107,
           "name": "Prime Video live commercial-break slate",
           "description": "Covers LIVE sports commercial breaks (stitched into the stream, so they can't be removed) with a full-screen \\\"We'll Be Right Back\\\" slate and mutes the player until the game returns. Breaks are detected from the switch from 60 to 30 fps that the ads use. Press the D-pad on the slate to pick a style: the animated Prime Video stadium slate, the classic slate, live scores (fetched from ESPN's public scoreboard), or blank. VOD is not affected. Experimental; turn off at runtime with a `slate_off` marker file.",
           "default": false,
@@ -3158,207 +3158,225 @@
           },
           {
             "level": "I",
-            "text": "DIAG build …: SEC/FMT/PROP/SZ/DUP30/PS lines on (logging only)",
+            "text": "DIAG build …: SEC/FMT/PROP/SZ/DUP30/PS lines on; the slate waits for repeated frames to stop",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateDiag.kt",
-            "line": 107
+            "line": 114
           },
           {
             "level": "I",
-            "text": "DIAG ${if (on) ",
+            "text": "DIAG … at pts=… inputFrames=…: ",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateDiag.kt",
-            "line": 125
+            "line": 138
           },
           {
             "level": "W",
             "text": "diag input failed (… of … before it stops): …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateDiag.kt",
-            "line": 151
+            "line": 164
           },
           {
             "level": "I",
             "text": "DIAG …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateDiag.kt",
-            "line": 157
+            "line": 170
           },
           {
             "level": "I",
             "text": "FMT …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateDiag.kt",
-            "line": 171
+            "line": 184
           },
           {
             "level": "I",
             "text": "registered … (onHold=… ms)",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
-            "line": 178
+            "line": 196
           },
           {
             "level": "I",
             "text": "preview: showing slate for … s",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
-            "line": 182
+            "line": 202
           },
           {
             "level": "I",
             "text": "engine captured (…@…)",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
-            "line": 207
+            "line": 228
           },
           {
             "level": "W",
             "text": "diag property failed: …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
-            "line": 225
+            "line": 246
           },
           {
             "level": "W",
             "text": "onFrame failed: …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
-            "line": 244
+            "line": 265
           },
           {
             "level": "W",
             "text": "diag frame failed: …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
-            "line": 259
+            "line": 280
           },
           {
             "level": "I",
             "text": "splice: stream clock jumped back … ms",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
-            "line": 291
+            "line": 313
           },
           {
             "level": "I",
             "text": "cadence armed: ${if (fam == 0) ",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
-            "line": 313
+            "line": 336
           },
           {
             "level": "I",
             "text": "PVLIVE break=on (slow … ms at ~… fps, base ~… fps${if (spliceHit) ",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
-            "line": 330
+            "line": 355
           },
           {
             "level": "I",
-            "text": "PVLIVE break=off (fast … ms)",
+            "text": "PVLIVE full rate back (fast … ms): checking for a trailing ad",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
-            "line": 335
+            "line": 361
+          },
+          {
+            "level": "I",
+            "text": "PVLIVE 30 fps again after … ms: the break goes on",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
+            "line": 365
+          },
+          {
+            "level": "I",
+            "text": "PVLIVE break=off (…)",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
+            "line": 368
           },
           {
             "level": "I",
             "text": "cadence: fast=… slow=… other=… spacing[…] armed=… inBreak=…",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
-            "line": 344
+            "line": 380
           },
           {
             "level": "W",
             "text": "no activity; slate skipped",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
-            "line": 383
+            "line": 421
           },
           {
             "level": "I",
             "text": "slate_off present; break left alone",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
-            "line": 389
+            "line": 427
           },
           {
             "level": "I",
-            "text": "slate shown mode=… reason=…",
+            "text": "slate shown mode=… reason=… slate=${if (early != null && overlay === early) ",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
-            "line": 398
+            "line": 438
           },
           {
             "level": "I",
             "text": "slate hidden (…) after … s",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
-            "line": 409
+            "line": 449
+          },
+          {
+            "level": "I",
+            "text": "slate page built ahead in … ms",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
+            "line": 496
           },
           {
             "level": "W",
             "text": "stadium: no page (asset or …/index.html); classic card",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
-            "line": 467
+            "line": 567
           },
           {
             "level": "W",
             "text": "stadium: WebView unavailable (…); classic card",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
-            "line": 486
+            "line": 586
           },
           {
             "level": "I",
             "text": "stadium page loading …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
-            "line": 491
+            "line": 591
           },
           {
             "level": "W",
             "text": "smile cache write failed: …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
-            "line": 523
+            "line": 623
           },
           {
             "level": "W",
             "text": "setMuted(…) failed: …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
-            "line": 539
+            "line": 639
           },
           {
             "level": "I",
             "text": "slate swapped -> …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
-            "line": 640
+            "line": 757
           },
           {
             "level": "I",
             "text": "app smile: splash_HD.png not found in ignite-assets.tar",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
-            "line": 771
+            "line": 888
           },
           {
             "level": "I",
             "text": "app smile loaded from splash (…x…)",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
-            "line": 795
+            "line": 912
           },
           {
             "level": "W",
             "text": "app smile failed: …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
-            "line": 798
+            "line": 915
           },
           {
             "level": "I",
             "text": "scores mode leagues=…",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
-            "line": 1126
+            "line": 1243
           },
           {
             "level": "W",
             "text": "scores: HTTP … for …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
-            "line": 1248
+            "line": 1365
           },
           {
             "level": "W",
             "text": "scores: fetch failed for …: …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
-            "line": 1251
+            "line": 1368
           },
           {
             "level": "I",
             "text": "slate mode persisted -> …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
-            "line": 1280
+            "line": 1397
           },
           {
             "level": "W",
             "text": "persistMode failed: …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/primevideo/live/PrimeVideoLiveSlateHelper.kt",
-            "line": 1282
+            "line": 1399
           },
           {
             "level": "I",
@@ -3741,7 +3759,7 @@
         "patches": 8,
         "fingerprints": 12,
         "unusedFingerprints": [],
-        "runtimeMessages": 101
+        "runtimeMessages": 104
       }
     },
     "raiplay": {
