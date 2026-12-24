@@ -1819,7 +1819,7 @@
           "id": "disableCertCheckPatch",
           "kind": "bytecodePatch",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/netflix/misc/security/DisableCertCheckPatch.kt",
-          "line": 27,
+          "line": 39,
           "name": "Disable Netflix CertCheck",
           "description": "Neutralises Netflix's DexGuard signing-certificate anti-tamper check so a re-signed build doesn't self-crash on launch. Required for every Netflix patch.",
           "uses": [
