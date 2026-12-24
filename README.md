@@ -35,7 +35,7 @@
 | 🟢 [RaiPlay](#raiplay) | VOD ads · live-channel 404 fix | `5.0.1` · `5.0.0` | 9/27/26 |
 | 🟢 [Mediaset Infinity](#mediaset-infinity) | VOD + live ads, pause + welcome ads · 🇮🇹 geo-locked | `8.1.20` · [`8.1.13`](https://apkpure.com/mediaset-infinity-tv/it.mediaset.infinitytv/download) | 11/19/26 |
 | 🟡 [Mediaset Infinity España TV](#mediaset-infinity-espana-tv) | VOD + live ads, launch + pause ads · 🇪🇸 geo-locked · some live pre-rolls remain | ⚠️ experimental: `8.1.19` (Android TV) · `8.1.20` (Fire TV) | 12/16/26 |
-| 🟡 [Xumo Play](#xumo-play) | Client-inserted ads (VOD + live) · not yet device-verified | `4.9.147` | 10/29/26 |
+| 🟡 [Xumo Play](#xumo-play) | Client-inserted ads (VOD + live) · one user report so far | `4.9.147` | 12/24/26 |
 | 🟢 [discovery+](#discovery-plus) | Ads via the ad-free stream · Italian free tier (opt-in) | `22.1.0.71` ⚠️ experimental | 11/20/26 |
 | 🟡 [Joyn](#joyn) | Pre/mid-roll ads (Joyn's Ad SDK turned off) · 🇩🇪 geo-locked · not yet device-verified | [`6.5.2-ATV-605282491`](https://www.apkmirror.com/apk/sevenone-entertainment-group-gmbh/joyn-deine-streaming-app-android-tv/joyn-deine-streaming-app-android-tv-6-5-2-atv-605282491-release/) ⚠️ experimental | 11/20/26 |
 | 🟢 [Fawesome](#fawesome) | Pre/mid-roll, banner + pause ads · update prompt | `19.7` | 10/26/26 |
@@ -275,12 +275,12 @@ Read more: [system design teardown](docs/PLUTO_TV_ATV_SYSTEM_DESIGN.md)
 
 <a id="xumo-play"></a>
 <details>
-<summary><b>📼 Xumo Play</b> · client-inserted ads · not yet verified on a device</summary>
+<summary><b>📼 Xumo Play</b> · client-inserted ads · confirmed by one user</summary>
 
 - **Version:** `4.9.147`.
 - **Skip ads:** removes Xumo's client-inserted ads in both the VOD and Live TV players, so content continues where an ad would play.
 - **Limits:** ads that are server-stitched into the stream (FreeWheel SSAI) can't be removed client-side and may remain. Xumo is moving toward SSAI, so coverage can vary by title and region.
-- **Status:** not yet device-verified on `4.9.147`. Please report results in an issue.
+- **Status:** tested by the requester in October 2026, with no ads on demand or on live TV ([#247](https://github.com/ajstrick81/morphe-androidtv-patches/issues/247)). That is the only report so far, and it didn't name a device or app version, so more results are welcome in an issue. Thanks to [Tbo29](https://github.com/Tbo29) for the request and the testing.
 
 </details>
 
