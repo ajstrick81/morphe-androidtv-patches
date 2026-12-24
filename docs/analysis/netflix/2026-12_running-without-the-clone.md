@@ -17,10 +17,13 @@ uninstalled first.
 | Part of the system image (onn 4K Plus) | No, without root. `adb uninstall` returns `DELETE_FAILED_INTERNAL_ERROR`, and removing it for one user (`pm uninstall --user 0`) keeps Android's record of Netflix's key |
 | Part of the system image, rooted | A bind mount over the stock APK keeps Netflix's key on record, so every signature question gets the real answer. The ad remover can't load that way today: it needs its files extracted to the app's library folder, and a mount doesn't do that |
 
-**Fire TV is an open question.** Our docs say Netflix is built in there. AFTVnews wrote in
+**Fire TV: a normal app on at least one model.** forumaster checked a Fire TV Stick 4K Max (1st gen,
+AFTKA, Fire OS 7.7.1.3): `pm list packages -3` lists stock Netflix and `-s` doesn't
+([#420](https://github.com/ajstrick81/morphe-androidtv-patches/issues/420#issuecomment-8037566439)).
+That fits AFTVnews, which wrote in
 [October 2021](https://www.aftvnews.com/amazon-is-preloading-netflix-in-the-background-on-fire-tvs-so-that-it-launches-faster/)
-that Amazon does not preinstall it. Asked on
-[#420](https://github.com/ajstrick81/morphe-androidtv-patches/issues/420#issuecomment-8036897582).
+that Amazon does not preinstall it. Other models haven't been checked. Our docs still say Netflix is
+built in on Fire TV; correct them once the no-clone build has run on one.
 
 ## 2. Netflix's native signature check
 
@@ -71,6 +74,11 @@ a throwaway key, asks the native check's question and hashes the answer the same
 | Netflix's hash, asked twice | `6856339d1cd4588c` (the throwaway key) | `781a5603151bc894` (passes) |
 | Netflix without `GET_SIGNATURES` | no signatures | no signatures |
 | Another app (`android`) | `6b7a44dbad72372f` | `6b7a44dbad72372f`, unchanged |
+
+**Netflix's own start-up code.** `nativeGibbonStartup` from both libraries, run in a CPU emulator
+([script and addresses](../../../experimental/netflix-no-clone/README.md)). With the certificate from
+a Morphe-signed APK it takes the reject path; with Netflix's it goes on to start the engine. Same
+result on 13.0.1 25028 and 13.2.2 27249.
 
 **Patching.** With Clone Netflix off and this patch on, 13.0.1 25028 and 13.2.2 27249 patch with no
 failures. The output keeps `com.netflix.ninja`, and the helper is the first instruction of the
