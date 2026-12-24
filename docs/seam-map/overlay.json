@@ -261,6 +261,21 @@
         "No automatic break trigger. Ruled out 2026-12-13 on coffey: video frame rate, exact frame timing (identical 16685.62 us mean across game and ads) and audio format/decoder restarts. See docs/analysis/tvunplugged/live-break-trigger-2026-12-13.md.",
         "Device signature of a stitched ad not captured."
       ]
+    },
+    "ziggo": {
+      "engine": "proprietary",
+      "runtime": "Flutter app (Dart 3.8.1, compiled ahead of time into `lib/<abi>/libapp.so`). The DEX holds only plugins: a media3 DASH player on the `horizon_player` channel and a second one, `horizon_ad_player`, for client-side ads. No Google IMA.",
+      "delivery": "Client-side: pause ads (VAST, fetched from Dart) and an ad played when fast-forwarding through a break in replay or recordings. Replay and VOD ads can also be stitched server-side as DASH periods, marked with `urn:LGAd:adEvent:2015` or SCTE-35 events.",
+      "seam": "Two async Dart functions that decide whether an ad may show: the pause-ad check (reads `staticAdBreakOnPause`) and the fast-forward-ad check. Found by masked instruction signature in `libapp.so`, on both ABIs.",
+      "action": "Replace one instruction in each with a branch to the function's own `return false`. The app then takes its normal no-ad path.",
+      "patch_evidence": null,
+      "device_signature": null,
+      "drift": "5.31.15512 is the first target. The code ships inside the APK, so it changes only with an app update; a signature that no longer matches exactly once stops the patch with an error.",
+      "gaps": [
+        "Not run on any device, on either ABI. The app only works on Ziggo's own network, so it needs an outside tester.",
+        "No evidence log line for the two ad patches: the edit is inside compiled Dart. The opt-in analytics patch logs under the `ZiggoPatch` tag.",
+        "Stitched ads still play. Unknown whether Ziggo blocks fast-forwarding through a break once the fast-forward ad is gone."
+      ]
     }
   }
 }

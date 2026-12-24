@@ -5113,6 +5113,116 @@
         ],
         "runtimeMessages": 4
       }
+    },
+    "ziggo": {
+      "app": "ziggo",
+      "sourceRoots": [
+        "patches/src/main/kotlin/ajstrick81/morphe/patches/ziggo"
+      ],
+      "fingerprints": [
+        {
+          "id": "ConvivaChannelFingerprint",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/ziggo/privacy/Fingerprints.kt",
+          "line": 14,
+          "returnType": "V",
+          "strings": [
+            "getConvivaVersion",
+            "startSession",
+            "trackPlaybackEvent"
+          ],
+          "hasCustomMatcher": false,
+          "usedBy": [
+            "Block analytics & tracking"
+          ]
+        },
+        {
+          "id": "AdobeConfigureFingerprint",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/ziggo/privacy/Fingerprints.kt",
+          "line": 24,
+          "returnType": "Ljava/lang/Object;",
+          "strings": [
+            "config.appId",
+            "Configure with App ID"
+          ],
+          "hasCustomMatcher": false,
+          "usedBy": [
+            "Block analytics & tracking"
+          ]
+        },
+        {
+          "id": "CrashlyticsToggleFingerprint",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/ziggo/privacy/Fingerprints.kt",
+          "line": 42,
+          "returnType": "V",
+          "strings": [
+            "isCrashlyticsCollectionEnabled"
+          ],
+          "hasCustomMatcher": true,
+          "usedBy": [
+            "Block analytics & tracking"
+          ]
+        }
+      ],
+      "patches": [
+        {
+          "id": "removePauseAdsPatch",
+          "kind": "resourcePatch",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/ziggo/ads/RemoveAdsPatches.kt",
+          "line": 7,
+          "name": "Remove pause ads",
+          "description": "Stops Ziggo GO TV from showing an ad when you pause. The app's own pause-ad check always answers \\\"no\\\". Experimental: not yet tested on a TV.",
+          "uses": []
+        },
+        {
+          "id": "removeFastForwardAdsPatch",
+          "kind": "resourcePatch",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/ziggo/ads/RemoveAdsPatches.kt",
+          "line": 20,
+          "name": "Remove fast-forward ads",
+          "description": "Stops Ziggo GO TV from playing an ad when you fast-forward in replay TV or recordings. Ads that are part of the broadcast or stream still play, and Ziggo's own limits on skipping are unchanged. Experimental: not yet tested on a TV.",
+          "uses": []
+        },
+        {
+          "id": "blockAnalyticsPatch",
+          "kind": "bytecodePatch",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/ziggo/privacy/BlockAnalyticsPatch.kt",
+          "line": 79,
+          "name": "Block analytics & tracking",
+          "description": "Turns off third-party tracking in Ziggo GO TV: Conviva, Adobe, Firebase Analytics, Performance and Crashlytics, and the advertising ID. Ziggo's own analytics are not blocked. Sign-in, DRM and network checks are left alone. Opt-in / experimental: not yet tested on a TV.",
+          "default": false,
+          "uses": [
+            {
+              "fingerprint": "ConvivaChannelFingerprint",
+              "call": "instructions"
+            },
+            {
+              "fingerprint": "AdobeConfigureFingerprint",
+              "call": "addInstructions",
+              "smali": "\n                const-string v0, "
+            },
+            {
+              "fingerprint": "CrashlyticsToggleFingerprint",
+              "call": "instructions"
+            }
+          ]
+        }
+      ],
+      "runtime": {
+        "tags": [],
+        "messages": []
+      },
+      "packages": [
+        "com.ziggo.tv"
+      ],
+      "targets": [
+        "5.31.15512"
+      ],
+      "summary": {
+        "patches": 3,
+        "fingerprints": 3,
+        "unusedFingerprints": [],
+        "runtimeMessages": 0
+      }
     }
   }
 }

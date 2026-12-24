@@ -52,6 +52,9 @@ jobs:
           node testing/test_killads_scheduler.js
           node testing/test_killads_rearm.js
 
+      - name: Ziggo native edit host test
+        run: python3 testing/ziggo/test_native_edits.py
+
       - name: Setup Java
         uses: actions/setup-java@v5
         with:

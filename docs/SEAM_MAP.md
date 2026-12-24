@@ -15,7 +15,7 @@ How each app delivers ads, where our patches cut in, and what proves it worked. 
 |---|---|---|---|
 | **Google IMA / DAI client SDK** | paramount, tubi, rte, vix | The app's player asks Google's IMA SDK (client-side) or DAI (server-stitched pods) for ad breaks. The ad schedule surfaces in Java/Kotlin as cue points, ad-break lists or an AdsManager. | Empty the cue-point / ad-break accessor; neuter AdsManager.start; null the SSAI AdsLoader getter; redirect live pods to a slate. Seams found in one IMA app usually port to the next (Fox One = Tubi-class). |
 | **Server-side stitching (SSAI) via manifest** | hbomax, pluto, espn, peacock, discoveryplus, tvunplugged | The CDN stitches ads into the stream itself. The only client-visible trace is the manifest (ad periods, DateRanges, ID3/beacon tags) and the host names that serve it. | Force a clean manifest (origin block, CDN fallback, ad-free URL swap); strip ad periods; or, for live passthrough SSAI, detect the break and MASK it (slate + mute). |
-| **Proprietary native / JS ad engine** | primevideo, netflix, disney, twitchatv, mediaset, mediasetspain, joyn | The ad decision lives in the app's own runtime — a native library, a JS VM inside a .so, or a WebView — not in a standard SDK. | Find where the ad schedule crosses into the player (a response buffer, a JS function, an insertion-point accessor) and empty it there; native seams need re-pointing per version. |
+| **Proprietary native / JS ad engine** | primevideo, netflix, disney, twitchatv, mediaset, mediasetspain, joyn, ziggo | The ad decision lives in the app's own runtime — a native library, a JS VM inside a .so, or a WebView — not in a standard SDK. | Find where the ad schedule crosses into the player (a response buffer, a JS function, an insertion-point accessor) and empty it there; native seams need re-pointing per version. |
 
 ## Coverage
 
@@ -44,6 +44,7 @@ How each app delivers ads, where our patches cut in, and what proves it worked. 
 | [vix](#vix) | Google IMA / DAI client SDK | 4.46.0_tv, 4.47.2_tv, 4.50.1_tv, 4.51.0_tv, 4.52.0_tv | 3 | 3 | yes (1 lines) | **no** |
 | [xumo](#xumo) | ? | 4.9.147 | 1 | 2 | **no** | **no** |
 | [youtubetv](#youtubetv) | ? | 7.31.300, 7.05.301 | 4 | 7 | yes (4 lines) | **no** |
+| [ziggo](#ziggo) | Proprietary native / JS ad engine | 5.31.15512 | 3 | 3 | **no** | **no** |
 
 ## bbciplayer
 
@@ -832,5 +833,33 @@ Runtime evidence (tags `MorpheYTTV`; first 12 of 4):
 - W `native pointer field not found` — TvScripts.java:65
 - W `evaluateJavaScript native not found` — TvScripts.java:73
 - W `script injection failed` — TvScripts.java:80
+
+</details>
+
+## ziggo
+
+**Package** `com.ziggo.tv` · **Targets** `5.31.15512` · **Engine** Proprietary native / JS ad engine
+
+| Layer | |
+|---|---|
+| Runtime | Flutter app (Dart 3.8.1, compiled ahead of time into `lib/<abi>/libapp.so`). The DEX holds only plugins: a media3 DASH player on the `horizon_player` channel and a second one, `horizon_ad_player`, for client-side ads. No Google IMA. |
+| Delivery | Client-side: pause ads (VAST, fetched from Dart) and an ad played when fast-forwarding through a break in replay or recordings. Replay and VOD ads can also be stitched server-side as DASH periods, marked with `urn:LGAd:adEvent:2015` or SCTE-35 events. |
+| Code seam | Two async Dart functions that decide whether an ad may show: the pause-ad check (reads `staticAdBreakOnPause`) and the fast-forward-ad check. Found by masked instruction signature in `libapp.so`, on both ABIs. |
+| Patch action | Replace one instruction in each with a branch to the function's own `return false`. The app then takes its normal no-ad path. |
+| Patch evidence | _unknown_ |
+| Device signature | _unknown_ |
+| Drift history | 5.31.15512 is the first target. The code ships inside the APK, so it changes only with an app update; a signature that no longer matches exactly once stops the patch with an error. |
+
+**Gaps:** Not run on any device, on either ABI. The app only works on Ziggo's own network, so it needs an outside tester. · No evidence log line for the two ad patches: the edit is inside compiled Dart. The opt-in analytics patch logs under the `ZiggoPatch` tag. · Stitched ads still play. Unknown whether Ziggo blocks fast-forwarding through a break once the fast-forward ad is gone.
+
+<details><summary>Patches and fingerprints (generated)</summary>
+
+| Patch | Fingerprint | Class / method | Returns | Strings | Action |
+|---|---|---|---|---|---|
+| Remove pause ads | — | — | — |  |  |
+| Remove fast-forward ads | — | — | — |  |  |
+| Block analytics & tracking _(opt-in)_ | `ConvivaChannelFingerprint` | `(custom matcher)`.— | `V` | `getConvivaVersion` `startSession` `trackPlaybackEvent` | instructions |
+| Block analytics & tracking _(opt-in)_ | `AdobeConfigureFingerprint` | `(custom matcher)`.— | `Ljava/lang/Object;` | `config.appId` `Configure with App ID` | addInstructions `                 const-string v0, ` |
+| Block analytics & tracking _(opt-in)_ | `CrashlyticsToggleFingerprint` | `(custom matcher)`.— | `V` | `isCrashlyticsCollectionEnabled` | instructions |
 
 </details>
