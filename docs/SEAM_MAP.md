@@ -13,7 +13,7 @@ How each app delivers ads, where our patches cut in, and what proves it worked. 
 
 | Engine | Apps | How ads arrive | Seams that port within the family |
 |---|---|---|---|
-| **Google IMA / DAI client SDK** | paramount, mlbtv, tubi, foxone, rte, vix | The app's player asks Google's IMA SDK (client-side) or DAI (server-stitched pods) for ad breaks. The ad schedule surfaces in Java/Kotlin as cue points, ad-break lists or an AdsManager. | Empty the cue-point / ad-break accessor; neuter AdsManager.start; null the SSAI AdsLoader getter; redirect live pods to a slate. Seams found in one IMA app usually port to the next (Fox One = Tubi-class). |
+| **Google IMA / DAI client SDK** | paramount, tubi, rte, vix | The app's player asks Google's IMA SDK (client-side) or DAI (server-stitched pods) for ad breaks. The ad schedule surfaces in Java/Kotlin as cue points, ad-break lists or an AdsManager. | Empty the cue-point / ad-break accessor; neuter AdsManager.start; null the SSAI AdsLoader getter; redirect live pods to a slate. Seams found in one IMA app usually port to the next (Fox One = Tubi-class). |
 | **Server-side stitching (SSAI) via manifest** | hbomax, pluto, espn, peacock, discoveryplus, tvunplugged | The CDN stitches ads into the stream itself. The only client-visible trace is the manifest (ad periods, DateRanges, ID3/beacon tags) and the host names that serve it. | Force a clean manifest (origin block, CDN fallback, ad-free URL swap); strip ad periods; or, for live passthrough SSAI, detect the break and MASK it (slate + mute). |
 | **Proprietary native / JS ad engine** | primevideo, netflix, disney, twitchatv, mediaset, mediasetspain, joyn | The ad decision lives in the app's own runtime — a native library, a JS VM inside a .so, or a WebView — not in a standard SDK. | Find where the ad schedule crosses into the player (a response buffer, a JS function, an insertion-point accessor) and empty it there; native seams need re-pointing per version. |
 
@@ -24,23 +24,21 @@ How each app delivers ads, where our patches cut in, and what proves it worked. 
 | [bbciplayer](#bbciplayer) | ? |  | 1 | 2 | **no** | **no** |
 | [discoveryplus](#discoveryplus) | Server-side stitching (SSAI) via manifest | 22.1.0.71 | 4 | 6 | yes (3 lines) | yes |
 | [disney](#disney) | Proprietary native / JS ad engine | 26.20.0+rc3-2026.11.02, 26.16.0+rc2-2026.09.08, 26.12.1+rc1-2026.07.15 | 2 | 6 | **no** | yes |
-| [espn](#espn) | Server-side stitching (SSAI) via manifest | 6.11.1 | 4 | 7 | yes (50 lines) | **no** |
+| [espn](#espn) | Server-side stitching (SSAI) via manifest | 6.14.0, 6.11.1 | 4 | 8 | yes (51 lines) | **no** |
 | [f1tv](#f1tv) | ? | 3.0.49.4-SP166.4.1-release-R54.2-tv | 1 | 5 | **no** | **no** |
-| [foxone](#foxone) | Google IMA / DAI client SDK | 1.9.2 | 1 | 8 | **no** | **no** |
 | [future](#future) | ? | 19.7, 20.1 | 2 | 5 | **no** | **no** |
 | [hbomax](#hbomax) | Server-side stitching (SSAI) via manifest | 7.14.0.69, 7.9.0.61, 7.7.0.78, 7.5.0.73, 7.2.0.41 | 5 | 13 | yes (23 lines) | **no** |
 | [joyn](#joyn) | Proprietary native / JS ad engine | 6.5.2-ATV-605282491 | 1 | 1 | **no** | **no** |
 | [mediaset](#mediaset) | Proprietary native / JS ad engine | 8.1.20, 8.1.13 | 1 | 1 | yes (2 lines) | **no** |
 | [mediasetspain](#mediasetspain) | Proprietary native / JS ad engine | 8.1.20, 8.1.19 | 1 | 1 | **no** | **no** |
-| [mlbtv](#mlbtv) | Google IMA / DAI client SDK | 26.8.1.1 | 1 | 9 | yes (7 lines) | **no** |
-| [netflix](#netflix) | Proprietary native / JS ad engine | 13.0.1 build 25028, 13.2.1 build 27207, 13.2.2 build 27250 | 7 | 2 | **no** | **no** |
+| [netflix](#netflix) | Proprietary native / JS ad engine | 13.0.1 build 25028, 13.2.1 build 27207, 13.2.2 build 27250, 13.2.2, 13.2.3 build 27285 | 8 | 3 | **no** | **no** |
 | [paramount](#paramount) | Google IMA / DAI client SDK | 17.3.0, 16.19.0, 16.17.0, 16.12.0, 16.8.0 | 1 | 3 | **no** | **no** |
-| [peacock](#peacock) | Server-side stitching (SSAI) via manifest | 7.8.100, 7.10.102 | 3 | 10 | yes (6 lines) | **no** |
+| [peacock](#peacock) | Server-side stitching (SSAI) via manifest | 7.8.100, 7.10.102, 7.11.200 | 3 | 10 | yes (6 lines) | **no** |
 | [pluto](#pluto) | Server-side stitching (SSAI) via manifest | 5.66.0-leanback, 17.3.0 | 6 | 11 | yes (31 lines) | yes |
 | [primevideo](#primevideo) | Proprietary native / JS ad engine | 6.23.23+v15.5.0.70-armv7a, 6.24.7+v16.0.0.332-allAbis, 6.24.13+v16.0.1.93-allAbis, 6.24.15+v16.0.1.422-allAbis | 8 | 12 | yes (99 lines) | yes |
 | [raiplay](#raiplay) | ? | 5.0.1, 5.0.0 | 3 | 3 | **no** | **no** |
 | [rte](#rte) | Google IMA / DAI client SDK | 3.160.3 | 1 | 3 | **no** | **no** |
-| [tubi](#tubi) | Google IMA / DAI client SDK | 10.40.5000 | 2 | 13 | yes (2 lines) | **no** |
+| [tubi](#tubi) | Google IMA / DAI client SDK | 10.40.5000 | 2 | 14 | yes (2 lines) | **no** |
 | [tvunplugged](#tvunplugged) | Server-side stitching (SSAI) via manifest | 3.83.01 | 1 | 3 | yes (14 lines) | **no** |
 | [twitchatv](#twitchatv) | Proprietary native / JS ad engine | 13.0.0.2 | 2 | 2 | yes (22 lines) | **no** |
 | [vix](#vix) | Google IMA / DAI client SDK | 4.46.0_tv, 4.47.2_tv, 4.50.1_tv, 4.51.0_tv, 4.52.0_tv | 3 | 3 | yes (1 lines) | **no** |
@@ -136,19 +134,19 @@ Runtime evidence (tags `DplayStreamSelector`; first 12 of 3):
 
 ## espn
 
-**Package** `com.espn.score_center` · **Targets** `6.11.1` · **Engine** Server-side stitching (SSAI) via manifest
+**Package** `com.espn.score_center` · **Targets** `6.14.0`, `6.11.1` · **Engine** Server-side stitching (SSAI) via manifest
 
 | Layer | |
 |---|---|
-| Runtime | ESPN player (MediaPlayerViewModel) with passthrough SSAI on live. |
+| Runtime | ESPN player (MediaPlayerViewModel) with passthrough SSAI on live. 6.14.0 drops the native MediaX libraries (`libjni_mediax_player.so`, `libnve_ffi.so`) and plays through media3 only. |
 | Delivery | Live: passthrough SSAI, breaks marked by DateRanges in the manifest. VOD: client flag. |
 | Code seam | Live: DateRanges × playhead → break detector. VOD: `isAdDisabled`. `ProgramData.eventId` feeds the scoreboard slate. |
 | Patch action | Live: mask (animated slate + mute). VOD: ads disabled. |
 | Patch evidence | Tag MORPHE-ESPN-SLATE (slate on/off, mute, scoreboard). |
 | Device signature | _unknown_ |
-| Drift history | onProgramData needs an R8 -keep or NoSuchMethodError bounces live games. |
+| Drift history | onProgramData needs an R8 -keep or NoSuchMethodError bounces live games. 6.14.0 minifies the `com.disney.dmp` SDK (InterstitialManager is `td6`, SgaiPlaybackSession `ikc`, TimelineInfo `mxd`), while `com.espn.video.dmp` keeps its names. The patch finds the renamed classes by their log and `toString()` text (`MinifiedDmpNames.kt`) and passes the names to the slate helper; mute goes through `MediaPlayerIntent.SetMuted`. |
 
-**Gaps:** Device signature not captured.
+**Gaps:** Device signature not captured. · 6.14.0 (experimental): two live breaks masked and cleared on an onn 4K Plus on 2026-12-22, with mute confirmed at the audio mixer on the first. ESPN's own log prints `isAdDisabled:true`, but no on-demand video has been played and the scoreboard card is untested on this version.
 
 <details><summary>Patches and fingerprints (generated)</summary>
 
@@ -156,28 +154,28 @@ Runtime evidence (tags `DplayStreamSelector`; first 12 of 3):
 |---|---|---|---|---|---|
 | Clone ESPN _(opt-in)_ | — | — | — |  |  |
 | Disable auto-updates | — | — | — |  |  |
-| ESPN Android TV | `InterstitialManagerInitFingerprint` | `(custom matcher)`.— | — |  | instructions `isAdDisabled` |
+| ESPN Android TV | `InterstitialManagerInitFingerprint` | `(custom matcher)`.— | — |  |  `isAdDisabled` |
 | ESPN live commercial-break slate | `PlayerActivityOnResumeFingerprint` | `(custom matcher)`.— | — |  | addInstructions `invoke-static { p0 }, Lajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper;` |
 | ESPN live commercial-break slate | `PlayerActivityOnPauseFingerprint` | `(custom matcher)`.— | — |  | addInstructions `invoke-static { p0 }, Lajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper;` |
 | ESPN live commercial-break slate | `SessionListenerOnEventFingerprint` | `(custom matcher)`.— | — |  | addInstructions `invoke-static { p1 }, Lajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper;` |
 | ESPN live commercial-break slate | `AttachSessionFingerprint` | `(custom matcher)`.— | — |  | addInstructions `invoke-static { p1 }, Lajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper;` |
 | ESPN live commercial-break slate | `ProgramDataAvailableFingerprint` | `(custom matcher)`.— | — |  | addInstructions `invoke-static { p0 }, Lajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper;` |
-| ESPN live commercial-break slate | `PlaylistRetrievedFingerprint` | `(custom matcher)`.— | — |  | addInstructions `invoke-static { p2 }, Lajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper;` |
+| ESPN live commercial-break slate | `PlaylistRetrievedFingerprint` | `(custom matcher)`.`playlistRetrieved` | `V` |  | addInstructions `invoke-static { p2 }, Lajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper;` |
 
-Runtime evidence (tags `MORPHE-ESPN-SLATE`; first 12 of 50):
+Runtime evidence (tags `MORPHE-ESPN-SLATE`; first 12 of 51):
 
-- D `registerActivity() — host container registered` — EspnAdBreakOverlayHelper.kt:208
-- D `setSession(…)` — EspnAdBreakOverlayHelper.kt:223
-- W `dump session failed: …` — EspnAdBreakOverlayHelper.kt:244
-- W `getPlaybackSession failed: …` — EspnAdBreakOverlayHelper.kt:245
-- W `dump playbackSession failed: …` — EspnAdBreakOverlayHelper.kt:247
-- W `getDataSource failed: …` — EspnAdBreakOverlayHelper.kt:248
-- W `dump dataSource failed: …` — EspnAdBreakOverlayHelper.kt:249
-- D `META[…] …() = …` — EspnAdBreakOverlayHelper.kt:262
-- W `getBreaks poll failed: …` — EspnAdBreakOverlayHelper.kt:292
-- W `…() not found on …` — EspnAdBreakOverlayHelper.kt:300
-- W `BreakInfo reflection failed: …` — EspnAdBreakOverlayHelper.kt:319
-- D `getBreaks -> … breaks … playhead=…` — EspnAdBreakOverlayHelper.kt:327
+- D `registerActivity() — host container registered` — EspnAdBreakOverlayHelper.kt:222
+- D `configureMinified(…)` — EspnAdBreakOverlayHelper.kt:245
+- D `setSession(…)` — EspnAdBreakOverlayHelper.kt:286
+- W `dump session failed: …` — EspnAdBreakOverlayHelper.kt:307
+- W `getPlaybackSession failed: …` — EspnAdBreakOverlayHelper.kt:308
+- W `dump playbackSession failed: …` — EspnAdBreakOverlayHelper.kt:310
+- W `getDataSource failed: …` — EspnAdBreakOverlayHelper.kt:311
+- W `dump dataSource failed: …` — EspnAdBreakOverlayHelper.kt:312
+- D `META[…] …() = …` — EspnAdBreakOverlayHelper.kt:325
+- W `getBreaks poll failed: …` — EspnAdBreakOverlayHelper.kt:361
+- W `…() not found on …` — EspnAdBreakOverlayHelper.kt:369
+- W `BreakInfo reflection failed: …` — EspnAdBreakOverlayHelper.kt:396
 
 </details>
 
@@ -203,37 +201,6 @@ Runtime evidence (tags `MORPHE-ESPN-SLATE`; first 12 of 50):
 | Unlock UHD (4K) | `DeviceNeedsNoPostProcessFingerprint` | `(custom matcher)`.— | `Z` |  | addInstructions `                 const/4 v0, 0x0                 return v0             ` |
 | Unlock UHD (4K) | `GetDefaultDisplaySizeFingerprint` | `(custom matcher)`.— | `Landroid/graphics/Point;` |  | addInstructions |
 | Unlock UHD (4K) | `IsVideoQualityEnabledFingerprint` | `(custom matcher)`.— | `Z` |  | addInstructions `                 const/4 v0, 0x1                 return v0             ` |
-
-</details>
-
-## foxone
-
-**Package** `com.fox.foxone` · **Targets** `1.9.2` · **Engine** Google IMA / DAI client SDK
-
-| Layer | |
-|---|---|
-| Runtime | Same Fox IMA-DAI SDK as Tubi. |
-| Delivery | Client-side via the Fox SDK. |
-| Code seam | Tubi hooks 1/2/3/5/6 are near drop-in; auto-skip-by-seek (dispatchAdPodStart + seekTo) explored. |
-| Patch action | Skip ads. |
-| Patch evidence | _unknown_ |
-| Device signature | _unknown_ |
-| Drift history | _unknown_ |
-
-**Gaps:** Auto-skip-by-seek 3-patch WIP uncommitted. · Device signature not captured.
-
-<details><summary>Patches and fingerprints (generated)</summary>
-
-| Patch | Fingerprint | Class / method | Returns | Strings | Action |
-|---|---|---|---|---|---|
-| Skip ads | `FoxImaAdEventListenerFingerprint` | `listeners/FoxImaAdListeners`.`adEventListener_delegate$lambda$0$0` | — |  | addInstructions `return-void` |
-| Skip ads | `FoxImaAdsLoadedListenerFingerprint` | `listeners/FoxImaAdListeners`.`adsLoadedListener_delegate$lambda$0$0` | — |  | addInstructions `return-void` |
-| Skip ads | `FoxPlayerClearVodAdsFingerprint` | `player/FoxPlayer`.`clearVodAds` | — |  | addInstructions `return-void` |
-| Skip ads | `FoxImaVodStreamRequestFingerprint` | `loaders/FoxImaStreamIdLoader`.`requestVODDAIUrl` | `V` |  | addInstructions `                 const-string v0, ` |
-| Skip ads | `FoxImaLiveStreamRequestFingerprint` | `loaders/FoxImaStreamIdLoader`.`requestImaStreamId` | `V` |  | addInstructions `                 const-string v0, ` |
-| Skip ads | `YospaceDispatchAdEventFingerprint` | `listener/YospaceAnalyticEventObserver`.`dispatchAdEvent` | `V` |  | addInstructions `return-void` |
-| Skip ads | `YospaceDispatchSlateEventFingerprint` | `listener/YospaceAnalyticEventObserver`.`dispatchSlateEvent` | `V` |  | addInstructions `return-void` |
-| Skip ads | `YospaceSeekPolicyFingerprint` | `handler/YospaceSeekablePlaybackPolicyHandler`.`setHandleFastForwardSeek` | — |  | addInstructions `return-void` |
 
 </details>
 
@@ -393,51 +360,9 @@ Runtime evidence (tags `MediasetAds`; first 12 of 2):
 
 </details>
 
-## mlbtv
-
-**Package** `com.bamnetworks.mobile.android.gameday.atbat` · **Targets** `26.8.1.1` · **Engine** Google IMA / DAI client SDK
-
-| Layer | |
-|---|---|
-| Runtime | MLB.tv player. |
-| Delivery | Live: Google DAI pod serving (same shape as Paramount live). |
-| Code seam | Pod requests (slate-redirect near drop-in). |
-| Patch action | Redirect live ad pods to a slate. |
-| Patch evidence | Tag MORPHE-MLB-ADBREAK. |
-| Device signature | _unknown_ |
-| Drift history | _unknown_ |
-
-**Gaps:** Early (recon-stage) seam. · Device signature not captured.
-
-<details><summary>Patches and fingerprints (generated)</summary>
-
-| Patch | Fingerprint | Class / method | Returns | Strings | Action |
-|---|---|---|---|---|---|
-| MLB At Bat Android TV | `VodStreamRequest3ArgFingerprint` | `(custom matcher)`.— | `Lcom/google/ads/interactivemedia/v3/api/StreamRequest;` |  | addInstructions |
-| MLB At Bat Android TV | `VodStreamRequest4ArgFingerprint` | `(custom matcher)`.— | `Lcom/google/ads/interactivemedia/v3/api/StreamRequest;` |  | addInstructions |
-| MLB At Bat Android TV | `SsaiMediaSourceStartupFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions `                 return-void             ` |
-| MLB At Bat Android TV | `DaiStreamManagerHandlerFingerprint` | `(custom matcher)`.— | `V` | `IMA DAI Stream Event: ` `GSTREAM:DAI` | addInstructions `                 return-void             ` |
-| MLB At Bat Android TV | `ExoMediaPlayerMetadataFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions `                 return-void             ` |
-| MLB At Bat Android TV | `SsaiDisplayContainerFingerprint` | `(custom matcher)`.— | — |  | apply `getAdViewGroup` |
-| MLB At Bat Android TV | `AdBreakStartedFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions `.trimIndent(),         )          AdBreakEndedFingerprint.method.addInstructions(             0,             ` |
-| MLB At Bat Android TV | `AdBreakEndedFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions |
-| MLB At Bat Android TV | `OkHttpDataSourceOpenFingerprint` | `(custom matcher)`.— | `J` |  | apply `Ljava/io/InputStream;` |
-
-Runtime evidence (tags `MORPHE-MLB-ADBREAK`, `MORPHE-MLB-MANIFEST`; first 12 of 7):
-
-- D `registerAdViewGroup() — ad view group registered` — AdBreakOverlayHelper.kt:56
-- W `ad break signaled but no ad view group registered — overlay cannot be shown` — AdBreakOverlayHelper.kt:99
-- D `overlay shown — commercial break in progress` — AdBreakOverlayHelper.kt:106
-- D `overlay hidden — commercial break ended` — AdBreakOverlayHelper.kt:111
-- W `failed to read DataSpec uri via reflection` — MlbManifestRewriter.kt:139
-- D `manifest census: segments=… adSegments=… ` — MlbManifestRewriter.kt:175
-- D `stripped … ad segment(s) from manifest` — MlbManifestRewriter.kt:227
-
-</details>
-
 ## netflix
 
-**Package** `com.netflix.ninja` · **Targets** `13.0.1 build 25028`, `13.2.1 build 27207`, `13.2.2 build 27250` · **Engine** Proprietary native / JS ad engine
+**Package** `com.netflix.ninja` · **Targets** `13.0.1 build 25028`, `13.2.1 build 27207`, `13.2.2 build 27250`, `13.2.2`, `13.2.3 build 27285` · **Engine** Proprietary native / JS ad engine
 
 | Layer | |
 |---|---|
@@ -449,7 +374,7 @@ Runtime evidence (tags `MORPHE-MLB-ADBREAK`, `MORPHE-MLB-MANIFEST`; first 12 of 
 | Device signature | _unknown_ |
 | Drift history | Anchor drift on 13.0.1 (re-anchored at getAdMetadata); #166 re-minify drift fixed v1.36.0 (wildcard MASTER) and v1.37.1. #370: ads return in a long-lived clone process after the TV wakes (edits verified ~23 h earlier, no restart); #369: same pattern on an onn 4K Plus after ~41 h. REARM re-applies the edits after a wake gap, when the patched bytes vanish, or when a periodic read-only check (5 min; 15 min on Amazon) finds an unpatched copy. #370 (Dec 10): a pre-roll at the first title ~2.4 min after launch, after copy 1 was dropped and its replacement re-patched by REARM; most likely a further copy built after the launch passes stopped. Every copy found is now patched, every patched copy is watched, and a follow-up sweep (15 s; 30 s on Amazon) runs for 10 min after the kill lands and after each REARM window. Household prompt is a TIMING wall for string patches — needs a load-hook. |
 
-**Gaps:** Pause-ad slips past PATCH B. · REARM and the follow-up sweep not yet device-verified; outside the follow-up windows, a rebuild while awake with the old copy intact is caught only at the next periodic check (up to 5 min, 15 on Amazon). · Device signature not captured. · 13.2.5 build 29005 is NOT a plain bump (static check 2026-12-19, docs/analysis/netflix/2026-12_minus14-and-13.2.5-recon.md): the Java DexGuard CertCheck (literal "CertCheck failed, crash!!!") and DexGuard's Java reflection helper are gone, so Disable Netflix CertCheck can't match; the DexGuard native module remains (libc622.so, was liba304.so) and libnetflix.so is now encrypted (2 MB, no section headers, entropy 7.999), hiding RJni_SignatureCheck. Not a target until a re-signed 13.2.5 clone has run on a device. Unchanged: NetflixApplication.onCreate (now .locals 38), 16 relative component names, extractNativeLibs=false, base__abi. libgibbon bootstrap anchor at vaddr 0x3c6bf8b (pinned 0x3c70f31; scan fallback covers it). #385 -14 flag setter: one void (Context) method with nf_service_not_whitelisted_exception in 13.0.1, 13.2.2 27249 and 13.2.5; a patch prototype is held in experimental/netflix-minus14-patch/ until device-tested.
+**Gaps:** Pause-ad slips past PATCH B. · REARM and the follow-up sweep not yet device-verified; outside the follow-up windows, a rebuild while awake with the old copy intact is caught only at the next periodic check (up to 5 min, 15 on Amazon). · Device signature not captured. · 13.2.3 build 27285 already has the 13.2.5 protection layout (docs/analysis/netflix/2026-12_13.2.3-bringup.md): no Java CertCheck, libnetflix.so encrypted, and DexGuard string keys that use getPackageName().length() (50 sites; pinned to the stock length by StockPackageKeyPatch because the clone's name is longer). EXPERIMENTAL: the first clone crashed ~0.6 s after launch with a deliberate divide by zero in BugsnagContentProvider.onCreate. CleanTamperVerdictPatch answers the 42 check wrappers with a clean verdict (version-pinned constants); with it the clone launched on an onn 4K Plus (2026-12-22) and V3-ADV/V3-MASTER verified. Playback with ads and the household patch not yet checked. · 13.2.5 build 29005 is NOT a plain bump (static check 2026-12-19, docs/analysis/netflix/2026-12_minus14-and-13.2.5-recon.md): the Java DexGuard CertCheck (literal "CertCheck failed, crash!!!") and DexGuard's Java reflection helper are gone, so Disable Netflix CertCheck can't match; the DexGuard native module remains (libc622.so, was liba304.so) and libnetflix.so is now encrypted (2 MB, no section headers, entropy 7.999), hiding RJni_SignatureCheck. Not a target until a re-signed 13.2.5 clone has run on a device. Unchanged: NetflixApplication.onCreate (now .locals 38), 16 relative component names, extractNativeLibs=false, base__abi. libgibbon bootstrap anchor at vaddr 0x3c6bf8b (pinned 0x3c70f31; scan fallback covers it). #385 -14 flag setter: one void (Context) method with nf_service_not_whitelisted_exception in 13.0.1, 13.2.2 27249 and 13.2.5; a patch prototype is held in experimental/netflix-minus14-patch/ until device-tested.
 
 <details><summary>Patches and fingerprints (generated)</summary>
 
@@ -459,6 +384,7 @@ Runtime evidence (tags `MORPHE-MLB-ADBREAK`, `MORPHE-MLB-MANIFEST`; first 12 of 
 | Suppress Household Prompt _(opt-in)_ | — | — | — |  |  |
 | Minimize Network Fingerprint _(opt-in)_ | — | — | — |  |  |
 | Disable Netflix CertCheck | `DexGuardCertCheckFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions `return-void` |
+| Suppress Netflix -14 dialog _(opt-in)_ | `NotWhitelistedFlagSetterFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions `return-void` |
 | Remove Netflix ads (bundle engine) | — | — | — |  |  |
 | Remove Netflix ads (legacy engine) _(opt-in)_ | — | — | — |  |  |
 | Remove Netflix ads (loader) | `NetflixApplicationOnCreateFingerprint` | `ninja/NetflixApplication`.`onCreate` | `V` |  | addInstructions `                 const-string v0, ` |
@@ -493,7 +419,7 @@ Runtime evidence (tags `MORPHE-MLB-ADBREAK`, `MORPHE-MLB-MANIFEST`; first 12 of 
 
 ## peacock
 
-**Package** `com.peacocktv.peacockandroid` · **Targets** `7.8.100`, `7.10.102` · **Engine** Server-side stitching (SSAI) via manifest
+**Package** `com.peacocktv.peacockandroid` · **Targets** `7.8.100`, `7.10.102`, `7.11.200` · **Engine** Server-side stitching (SSAI) via manifest
 
 | Layer | |
 |---|---|
@@ -503,7 +429,7 @@ Runtime evidence (tags `MORPHE-MLB-ADBREAK`, `MORPHE-MLB-MANIFEST`; first 12 of 
 | Patch action | Swap to the ad-free manifest path; block ad hosts in OkHttp. |
 | Patch evidence | Extension log lines (see generated section). |
 | Device signature | _unknown_ |
-| Drift history | _unknown_ |
+| Drift history | 7.11.200 drops the FreeWheel DI module; Layer 8 now matches by field name and removes psfSgaiModule (PSF server-guided ad insertion) where there is no freewheelModule (#404). |
 
 **Gaps:** Live not covered. · Device signature not captured.
 
@@ -704,7 +630,7 @@ Runtime evidence (tags `SkipAdsPatch`, `MORPHE-PV-SLATE`, `PVNativeHook`; first 
 |---|---|
 | Runtime | Fox IMA-DAI SDK. |
 | Delivery | Client-side ad decisions through the Fox SDK. |
-| Code seam | SDK ad hooks 1/2/3/5/6 (per-version R8 class renames). |
+| Code seam | SDK ad hooks 1/2/3/5/6 (per-version R8 class renames); Hook 11 empties the cue-point array the AdsPlayDelegate turns into a media3 AdPlaybackState, so mid-roll slots no longer split the content period (#405). |
 | Patch action | Skip ads at the SDK boundary. |
 | Patch evidence | _unknown_ |
 | Device signature | _unknown_ |
@@ -726,6 +652,7 @@ Runtime evidence (tags `SkipAdsPatch`, `MORPHE-PV-SLATE`, `PVNativeHook`; first 
 | Skip ads | `TubiWebClientPageFinishedFingerprint` | `Fp/C$c`.`onPageFinished` | `V` |  | addInstructions `                 const-string v0, ` |
 | Skip ads | `QfcSuspendGetAdBreaksFingerprint` | `Of/c`.`suspendGetAdBreaks` | `Ljava/lang/Object;` |  | addInstructions `                 new-instance v0, Ljava/io/IOException;                 const-string v1, ` |
 | Skip ads | `TubiPauseAdsManagerShowImageFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions `return-void` |
+| Skip ads | `TubiCuePointsAdPlaybackStateFingerprint` | `(custom matcher)`.— | — |  | addInstructions `                 const/4 p3, 0x0                 new-array p3, p3, [J             ` |
 | Block analytics & tracking _(opt-in)_ | `AdjustInitSdkFingerprint` | `sdk/Adjust`.`initSdk` | `V` |  | addInstructions `return-void` |
 | Block analytics & tracking _(opt-in)_ | `AdjustOnCreateFingerprint` | `sdk/Adjust`.`onCreate` | `V` |  | addInstructions `return-void` |
 | Block analytics & tracking _(opt-in)_ | `OkHttpClientInitFingerprint` | `okhttp3/OkHttpClient`.`<init>` | `V` |  | addInstructions `invoke-static { p1 }, $EXTENSION->install(Lokhttp3/OkHttpClient\$Builder;)V` |

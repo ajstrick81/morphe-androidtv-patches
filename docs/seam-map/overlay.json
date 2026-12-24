@@ -45,6 +45,7 @@
         "Pause-ad slips past PATCH B.",
         "REARM and the follow-up sweep not yet device-verified; outside the follow-up windows, a rebuild while awake with the old copy intact is caught only at the next periodic check (up to 5 min, 15 on Amazon).",
         "Device signature not captured.",
+        "13.2.3 build 27285 already has the 13.2.5 protection layout (docs/analysis/netflix/2026-12_13.2.3-bringup.md): no Java CertCheck, libnetflix.so encrypted, and DexGuard string keys that use getPackageName().length() (50 sites; pinned to the stock length by StockPackageKeyPatch because the clone's name is longer). EXPERIMENTAL: the first clone crashed ~0.6 s after launch with a deliberate divide by zero in BugsnagContentProvider.onCreate. CleanTamperVerdictPatch answers the 42 check wrappers with a clean verdict (version-pinned constants); with it the clone launched on an onn 4K Plus (2026-12-22) and V3-ADV/V3-MASTER verified. Playback with ads and the household patch not yet checked.",
         "13.2.5 build 29005 is NOT a plain bump (static check 2026-12-19, docs/analysis/netflix/2026-12_minus14-and-13.2.5-recon.md): the Java DexGuard CertCheck (literal \"CertCheck failed, crash!!!\") and DexGuard's Java reflection helper are gone, so Disable Netflix CertCheck can't match; the DexGuard native module remains (libc622.so, was liba304.so) and libnetflix.so is now encrypted (2 MB, no section headers, entropy 7.999), hiding RJni_SignatureCheck. Not a target until a re-signed 13.2.5 clone has run on a device. Unchanged: NetflixApplication.onCreate (now .locals 38), 16 relative component names, extractNativeLibs=false, base__abi. libgibbon bootstrap anchor at vaddr 0x3c6bf8b (pinned 0x3c70f31; scan fallback covers it). #385 -14 flag setter: one void (Context) method with nf_service_not_whitelisted_exception in 13.0.1, 13.2.2 27249 and 13.2.5; a patch prototype is held in experimental/netflix-minus14-patch/ until device-tested."
       ]
     },
@@ -108,29 +109,16 @@
     },
     "espn": {
       "engine": "ssai-manifest",
-      "runtime": "ESPN player (MediaPlayerViewModel) with passthrough SSAI on live.",
+      "runtime": "ESPN player (MediaPlayerViewModel) with passthrough SSAI on live. 6.14.0 drops the native MediaX libraries (`libjni_mediax_player.so`, `libnve_ffi.so`) and plays through media3 only.",
       "delivery": "Live: passthrough SSAI, breaks marked by DateRanges in the manifest. VOD: client flag.",
       "seam": "Live: DateRanges × playhead → break detector. VOD: `isAdDisabled`. `ProgramData.eventId` feeds the scoreboard slate.",
       "action": "Live: mask (animated slate + mute). VOD: ads disabled.",
       "patch_evidence": "Tag MORPHE-ESPN-SLATE (slate on/off, mute, scoreboard).",
       "device_signature": null,
-      "drift": "onProgramData needs an R8 -keep or NoSuchMethodError bounces live games.",
+      "drift": "onProgramData needs an R8 -keep or NoSuchMethodError bounces live games. 6.14.0 minifies the `com.disney.dmp` SDK (InterstitialManager is `td6`, SgaiPlaybackSession `ikc`, TimelineInfo `mxd`), while `com.espn.video.dmp` keeps its names. The patch finds the renamed classes by their log and `toString()` text (`MinifiedDmpNames.kt`) and passes the names to the slate helper; mute goes through `MediaPlayerIntent.SetMuted`.",
       "gaps": [
-        "Device signature not captured."
-      ]
-    },
-    "mlbtv": {
-      "engine": "ima-dai",
-      "runtime": "MLB.tv player.",
-      "delivery": "Live: Google DAI pod serving (same shape as Paramount live).",
-      "seam": "Pod requests (slate-redirect near drop-in).",
-      "action": "Redirect live ad pods to a slate.",
-      "patch_evidence": "Tag MORPHE-MLB-ADBREAK.",
-      "device_signature": null,
-      "drift": null,
-      "gaps": [
-        "Early (recon-stage) seam.",
-        "Device signature not captured."
+        "Device signature not captured.",
+        "6.14.0 (experimental): two live breaks masked and cleared on an onn 4K Plus on 2026-12-22, with mute confirmed at the audio mixer on the first. ESPN's own log prints `isAdDisabled:true`, but no on-demand video has been played and the scoreboard card is untested on this version."
       ]
     },
     "peacock": {
@@ -141,7 +129,7 @@
       "action": "Swap to the ad-free manifest path; block ad hosts in OkHttp.",
       "patch_evidence": "Extension log lines (see generated section).",
       "device_signature": null,
-      "drift": null,
+      "drift": "7.11.200 drops the FreeWheel DI module; Layer 8 now matches by field name and removes psfSgaiModule (PSF server-guided ad insertion) where there is no freewheelModule (#404).",
       "gaps": [
         "Live not covered.",
         "Device signature not captured."
@@ -151,27 +139,13 @@
       "engine": "ima-dai",
       "runtime": "Fox IMA-DAI SDK.",
       "delivery": "Client-side ad decisions through the Fox SDK.",
-      "seam": "SDK ad hooks 1/2/3/5/6 (per-version R8 class renames).",
+      "seam": "SDK ad hooks 1/2/3/5/6 (per-version R8 class renames); Hook 11 empties the cue-point array the AdsPlayDelegate turns into a media3 AdPlaybackState, so mid-roll slots no longer split the content period (#405).",
       "action": "Skip ads at the SDK boundary.",
       "patch_evidence": null,
       "device_signature": null,
       "drift": "R8 renames classes each version → per-version re-pin map (10.36.5000 shipped 2026-09-29: ImagePauseAds l→m, TvWebFragment client Po→Ap, Rainmaker sf→Sf, NetworkResponse Mm/d→qn/d).",
       "gaps": [
         "No runtime log line.",
-        "Device signature not captured."
-      ]
-    },
-    "foxone": {
-      "engine": "ima-dai",
-      "runtime": "Same Fox IMA-DAI SDK as Tubi.",
-      "delivery": "Client-side via the Fox SDK.",
-      "seam": "Tubi hooks 1/2/3/5/6 are near drop-in; auto-skip-by-seek (dispatchAdPodStart + seekTo) explored.",
-      "action": "Skip ads.",
-      "patch_evidence": null,
-      "device_signature": null,
-      "drift": null,
-      "gaps": [
-        "Auto-skip-by-seek 3-patch WIP uncommitted.",
         "Device signature not captured."
       ]
     },

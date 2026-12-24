@@ -164,3 +164,23 @@ object TubiPauseAdsManagerShowImageFingerprint : Fingerprint(
     filters = listOf(string("show image ad, altText:", StringComparisonType.CONTAINS)),
     accessFlags = listOf(AccessFlags.PRIVATE, AccessFlags.FINAL)
 )
+
+// Hook 11 — AdsPlayDelegate impl that builds the media3 AdPlaybackState from
+// the title's cue points (R8 name in 10.40.5000: LNf/X;->b).
+//
+// It calls new AdPlaybackState(adsId, cuePoints), which makes one ad group per
+// cue point. media3 ends the content period at every ad group still to play,
+// so even with Hook 9 failing the rainmaker fetch, each mid-roll slot became a
+// stream end + decoder flush + restart from the previous keyframe: a visible
+// freeze or jump back (#405, found and device-tested by willster78).
+//
+// Anchored on the parameter-check literal "cuePointsInMicroSecond", which is
+// unique to this method; the class/method names churn per release.
+object TubiCuePointsAdPlaybackStateFingerprint : Fingerprint(
+    parameters = listOf(
+        "Lcom/tubi/android/player/core/player/PlayerHandlerScope;",
+        "Ljava/lang/Object;",
+        "[J"
+    ),
+    filters = listOf(string("cuePointsInMicroSecond"))
+)

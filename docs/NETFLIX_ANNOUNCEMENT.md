@@ -108,7 +108,9 @@ you open the clone instead. Log into the clone once and you're set.
    (publisher *Netflix, Inc.*, package `com.netflix.ninja`) and get version
    **`13.0.1 build 25028`** (stable), **`13.2.2 build 27250`** (stable — see note
    below), or **`13.2.1 build 27207`** (experimental). Check the build number:
-   APKMirror also lists a `13.2.2 build 27249`, which is not supported. This listing has
+   APKMirror also lists a `13.2.2 build 27249`, which is not supported. Some copies of
+   build 27250 show their version as just `13.2.2` in Morphe: that's the same build and is
+   recognised too ([#408](https://github.com/ajstrick81/morphe-androidtv-patches/issues/408)). This listing has
    **no App Bundle** — download the single **`armeabi-v7a`** APK. Morphe Manager
    flags 13.2.1 as experimental. Note that the household suppression
    layers (`Suppress Household Prompt`) are client-side prompt and UI suppression
@@ -119,6 +121,8 @@ you open the clone instead. Log into the clone once and you're set.
      default)
    - **Disable Netflix CertCheck** — required; on by default
    - **Minimize Network Fingerprint** — optional privacy toggle (off by default)
+   - **Suppress Netflix -14 dialog** — optional; hides the one-time "-14" message after
+     a reboot (off by default; see the [FAQ](#faq))
 4. Make sure **"Optimize for Device Architecture"** is toggled **off**.
 5. **Save, don't install.** Export the patched APK.
 6. **Transfer & install** on the TV (e.g. *Send Files to TV*). **Do not uninstall
@@ -171,8 +175,10 @@ the clone carries on normally. The message comes from Android's battery-optimiza
 allow list (the "device-idle whitelist"), not from a device check. At boot, the clone's
 background work tries to start its service, and Android refuses because the clone isn't on
 that list. Netflix then saves a flag that shows the message once on the next launch.
-Stock Netflix is unaffected, and the ad remover isn't involved. To stop it, add the clone
-to the list once (no root; it survives reboots):
+Stock Netflix is unaffected, and the ad remover isn't involved. The simplest fix is the
+opt-in **Suppress Netflix -14 dialog** patch. It removes only the message: the service
+start is still refused, exactly as before, so nothing extra runs in the background and
+there's no memory cost. Or add the clone to the list once (no root; it survives reboots):
 
 ```
 adb shell dumpsys deviceidle whitelist +com.netflix.ninja.clone
@@ -181,9 +187,9 @@ adb shell dumpsys deviceidle whitelist +com.netflix.ninja.clone
 Undo it with `whitelist -com.netflix.ninja.clone`. Trade-off: the clone's boot-time process
 then stays in memory (about 135 MB measured on a Fire TV Cube) instead of being closed
 about 15 seconds after boot. Fire OS still closes it if memory runs low, but that can
-matter more on low-memory sticks. A patch-level fix is being looked at
-([#385](https://github.com/ajstrick81/morphe-androidtv-patches/issues/385), diagnosed by
-[willster78](https://github.com/willster78); research notes in
+matter more on low-memory sticks. ([#385](https://github.com/ajstrick81/morphe-androidtv-patches/issues/385):
+diagnosed by [willster78](https://github.com/willster78), patch device-tested by
+[forumaster](https://github.com/forumaster); research notes in
 [`docs/analysis/netflix/`](analysis/netflix/2026-12_minus14-and-13.2.5-recon.md)).
 
 **Two Netflix icons is annoying — can I hide stock?** You can move it out of the

@@ -402,9 +402,9 @@
         {
           "id": "InterstitialManagerInitFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/espn/Fingerprints.kt",
-          "line": 43,
+          "line": 47,
           "hasCustomMatcher": true,
-          "note": "───────────────────────────────────────────────────────────────────────────── ESPN (com.espn.score_center) — live/VOD SGAI ad kill. ESPN's player is Disney's DMP (\"com.disney.dmp\") SGAI plugin — the same ad platform family as Disney+. Live interstitials, live ad breaks and VOD mid-rolls are all scheduled by com.disney.dmp.sgai.InterstitialManager, and EVERY scheduling site is gated on ONE boolean field: private final isAdDisabled:Z Read at 6 sites, each skipping the ad when true: processInterstitialTag → interstitial never scheduled processBreakTag (2×) → skips scheduleBreak() scheduleVodMidRoll → skips VOD mid-roll parseToInsertionsMap → recipe parser told ads are off toString → log only The field is assigned once, from constructor param p6, in InterstitialManager.<init>(RecipeParser, RemoteAdResolver, Recipe, J, Z, Z, AdSession, SGAIPlugin, NetTypeProvider, Z, String) via `iput-boolean p6, ...->isAdDisabled:Z`. Forcing that written value to 1 (const/4 into the iput's source register, injected immediately before it) makes every instance report ads-disabled → all six gates take the no-ad path. There is a synthetic bridge <init> too; it merely forwards to the real one and does NOT contain the iput. We therefore match the <init> that actually writes isAdDisabled (self-validating — see the custom predicate below), so we can't accidentally patch the bridge. Verified against ESPN Android TV 6.11.1 (versionCode 1109107). The whole com.disney.dmp.sgai.* package kept clean (non-minified) names, so this field- and-class match is stable across minor versions; the patch fails loud if the InterstitialManager constructor no longer writes isAdDisabled. ─────────────────────────────────────────────────────────────────────────────",
+          "note": "───────────────────────────────────────────────────────────────────────────── ESPN (com.espn.score_center) — live/VOD SGAI ad kill. ESPN's player is Disney's DMP (\"com.disney.dmp\") SGAI plugin — the same ad platform family as Disney+. Live interstitials, live ad breaks and VOD mid-rolls are all scheduled by com.disney.dmp.sgai.InterstitialManager, and EVERY scheduling site is gated on ONE boolean field: private final isAdDisabled:Z Read at 6 sites, each skipping the ad when true: processInterstitialTag → interstitial never scheduled processBreakTag (2×) → skips scheduleBreak() scheduleVodMidRoll → skips VOD mid-roll parseToInsertionsMap → recipe parser told ads are off toString → log only The field is assigned once, from constructor param p6, in InterstitialManager.<init>(RecipeParser, RemoteAdResolver, Recipe, J, Z, Z, AdSession, SGAIPlugin, NetTypeProvider, Z, String) via `iput-boolean p6, ...->isAdDisabled:Z`. Forcing that written value to 1 (const/4 into the iput's source register, injected immediately before it) makes every instance report ads-disabled → all six gates take the no-ad path. There is a synthetic bridge <init> too; it merely forwards to the real one and does NOT contain the iput. We therefore match the <init> that actually writes isAdDisabled (self-validating — see the custom predicate below), so we can't accidentally patch the bridge. Verified against ESPN Android TV 6.11.1 (versionCode 1109107). The whole com.disney.dmp.sgai.* package kept clean (non-minified) names, so this field- and-class match is stable across minor versions; the patch fails loud if the InterstitialManager constructor no longer writes isAdDisabled. 6.14.0 (versionCode 1109834) minifies that package, so this fingerprint misses there and EspnAdsPatch finds the same field through its log line instead (see MinifiedDmpNames.kt). The gates are the same six, now inlined into the listener. ─────────────────────────────────────────────────────────────────────────────",
           "usedBy": [
             "ESPN Android TV"
           ]
@@ -412,7 +412,7 @@
         {
           "id": "AttachSessionFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/espn/Fingerprints.kt",
-          "line": 76,
+          "line": 80,
           "hasCustomMatcher": true,
           "note": "MediaPlayerViewModel.attachSession(DisneyMediaPlaybackSession): the single clean point where the DMP session is handed to the ViewModel (p1 = session). We inject setSession(p1) so the helper can poll session.getBreaks() for the break windows.",
           "usedBy": [
@@ -422,17 +422,31 @@
         {
           "id": "PlaylistRetrievedFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/espn/Fingerprints.kt",
-          "line": 87,
+          "line": 95,
+          "name": "playlistRetrieved",
+          "returnType": "V",
+          "parameters": [
+            "Lorg/joda/time/DateTime;",
+            "Ljava/util/List;"
+          ],
           "hasCustomMatcher": true,
-          "note": "SgaiPlaybackSession.playlistRetrieved(DateTime, List<DateRange>): the DMP-internal callback that always fires (~every playlist refresh) with all ad DateRanges, the ONLY source of live passthrough windows (getBreaks() is empty for such streams). p2 = the DateRange list. Feeds onDateRanges().",
+          "note": "SgaiPlaybackSession.playlistRetrieved(DateTime, List<DateRange>): the DMP-internal callback that always fires (~every playlist refresh) with all ad DateRanges, the ONLY source of live passthrough windows (getBreaks() is empty for such streams). p2 = the DateRange list. Feeds onDateRanges(). Matched by shape because 6.14.0 minifies the class name. Several classes implement playlistRetrieved; only this one also holds the media3 Player and the StreamingType, and both of those types keep their names in 6.11.1 and 6.14.0.",
           "usedBy": [
             "ESPN live commercial-break slate"
           ]
         },
         {
+          "id": "BuildAdBreakDataFingerprint",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/espn/Fingerprints.kt",
+          "line": 108,
+          "hasCustomMatcher": true,
+          "note": "ProgressViewModel.buildAdBreakData(session, Continuation): only read, never patched. On minified builds it is where the session's getBreaks coroutine can be identified.",
+          "usedBy": []
+        },
+        {
           "id": "SessionListenerOnEventFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/espn/Fingerprints.kt",
-          "line": 97,
+          "line": 118,
           "hasCustomMatcher": true,
           "note": "sessionListener.onEvent(PlaybackSessionEvent) receives EVERY DMP player event. We feed each one to the helper, which extracts the playhead from TimelineProgressEvent to drive the containment check. p1 is the event.",
           "usedBy": [
@@ -442,7 +456,7 @@
         {
           "id": "ProgramDataAvailableFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/espn/Fingerprints.kt",
-          "line": 129,
+          "line": 150,
           "hasCustomMatcher": true,
           "note": "───────────────────────────────────────────────────────────────────────────── Playing-game IDENTITY seam — the \"match the game\" fix (see docs/SCOREBOARD_SCHEMA_REFERENCE.md). The canonical ESPN scoreboard event id rides all the way from the WatchESPN SDK into the player's program model: com.espn.watchespn.sdk.Airing.eventId : Long → ExtensionsKt.getEventId(GraphResult) (airing.eventId.longValue().toString()) → ProgramDataFactory → ProgramData.eventId : String → MediaPlayerViewModel emits it via programDataFlow. The cleanest place to grab a fully-built ProgramData is the side-effect lambda that fires when the stream title becomes available — it receives ProgramData as its FIRST arg (p0), is static + non-suspend, and runs once per new stream: MediaPlayerViewModel.createAndEmitProgramData$lambda$N( ProgramData, MediaPlayerViewState) : MviSideEffect We match it STRUCTURALLY, not by the R8 lambda index (which drifts): the espn/video/dmp package keeps clean (non-minified) names, so the base name \"createAndEmitProgramData$lambda\" is stable, and we additionally require the (ProgramData, MediaPlayerViewState) params and a reference to the StreamTitleAvailable side-effect it constructs. Fails loud if that shape moves. eventId is constant for the life of a stream, so hooking the create path only (not the update-refresh lambda) is sufficient.",
           "usedBy": [
@@ -452,7 +466,7 @@
         {
           "id": "PlayerActivityOnResumeFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/espn/Fingerprints.kt",
-          "line": 145,
+          "line": 166,
           "hasCustomMatcher": true,
           "note": "PlayerActivity lifecycle — used to (un)register the slate's host container (the Activity's android.R.id.content root) with the overlay helper.",
           "usedBy": [
@@ -462,7 +476,7 @@
         {
           "id": "PlayerActivityOnPauseFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/espn/Fingerprints.kt",
-          "line": 152,
+          "line": 173,
           "hasCustomMatcher": true,
           "usedBy": [
             "ESPN live commercial-break slate"
@@ -493,13 +507,12 @@
           "id": "espnAdsPatch",
           "kind": "bytecodePatch",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/espn/EspnAdsPatch.kt",
-          "line": 41,
+          "line": 42,
           "name": "ESPN Android TV",
           "description": "Suppresses ESPN Android TV VOD/scheduled ads by forcing DMP SGAI isAdDisabled = true (that one boolean gates all six ad-scheduling sites). Live passthrough-SSAI commercial breaks can't be removed — to MASK them with a slate + mute, also select the \\\"ESPN live commercial-break slate\\\" patch. No DNS dependency.",
           "uses": [
             {
               "fingerprint": "InterstitialManagerInitFingerprint",
-              "call": "instructions",
               "smali": "isAdDisabled"
             }
           ]
@@ -554,301 +567,307 @@
             "level": "D",
             "text": "registerActivity() — host container registered",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 208
+            "line": 222
+          },
+          {
+            "level": "D",
+            "text": "configureMinified(…)",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
+            "line": 245
           },
           {
             "level": "D",
             "text": "setSession(…)",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 223
+            "line": 286
           },
           {
             "level": "W",
             "text": "dump session failed: …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 244
+            "line": 307
           },
           {
             "level": "W",
             "text": "getPlaybackSession failed: …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 245
+            "line": 308
           },
           {
             "level": "W",
             "text": "dump playbackSession failed: …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 247
+            "line": 310
           },
           {
             "level": "W",
             "text": "getDataSource failed: …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 248
+            "line": 311
           },
           {
             "level": "W",
             "text": "dump dataSource failed: …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 249
+            "line": 312
           },
           {
             "level": "D",
             "text": "META[…] …() = …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 262
+            "line": 325
           },
           {
             "level": "W",
             "text": "getBreaks poll failed: …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 292
+            "line": 361
           },
           {
             "level": "W",
             "text": "…() not found on …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 300
+            "line": 369
           },
           {
             "level": "W",
             "text": "BreakInfo reflection failed: …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 319
+            "line": 396
           },
           {
             "level": "D",
             "text": "getBreaks -> … breaks … playhead=…",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 327
+            "line": 404
           },
           {
             "level": "W",
             "text": "DateRange parse failed: …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 367
+            "line": 447
           },
           {
             "level": "D",
             "text": "onDateRanges -> updated=… live-windows=… playheadAbs=…",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 371
+            "line": 454
           },
           {
             "level": "D",
             "text": "raw playhead=… zeroPDT=… abs=… live-wins=… …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 405
+            "line": 490
           },
           {
             "level": "W",
             "text": "playhead reflection failed: …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 409
+            "line": 494
           },
           {
             "level": "D",
             "text": "playhead=… abs=… -> ${if (active) ",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 435
+            "line": 535
           },
           {
             "level": "W",
             "text": "no host container — Activity not registered?",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 453
+            "line": 553
           },
           {
             "level": "D",
             "text": "slate mode=…",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 464
+            "line": 564
           },
           {
             "level": "D",
             "text": "slate shown + audio muted",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 477
+            "line": 577
           },
           {
             "level": "D",
             "text": "slate swapped -> mode=ADS",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 514
+            "line": 614
           },
           {
             "level": "D",
             "text": "slate swapped -> mode=…",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 519
+            "line": 619
           },
           {
             "level": "D",
             "text": "ads mode — hint shown (no mask, no mute)",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 550
+            "line": 650
           },
           {
             "level": "D",
             "text": "ads hint faded — ad uncovered",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 561
+            "line": 661
           },
           {
             "level": "D",
             "text": "slate hidden — …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 578
+            "line": 678
           },
           {
             "level": "D",
             "text": "picker opened (current=…)",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 655
+            "line": 755
           },
           {
             "level": "D",
             "text": "slate mode persisted -> …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 697
+            "line": 797
           },
           {
             "level": "W",
             "text": "persistMode failed: …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 699
+            "line": 799
           },
           {
             "level": "W",
             "text": "setPlayerMuted failed: …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 733
+            "line": 846
           },
           {
             "level": "D",
             "text": "onProgramData: eventId=… slug=… live=… title=…",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 770
+            "line": 883
           },
           {
             "level": "W",
             "text": "onProgramData reflect failed: …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 772
+            "line": 885
           },
           {
             "level": "D",
             "text": "score strip attached w=… h=… at(…,…) vis=… leagues=…",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 821
+            "line": 934
           },
           {
             "level": "D",
             "text": "score fetch EXACT … event=… -> …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 859
+            "line": 972
           },
           {
             "level": "W",
             "text": "score fetch (exact) failed (…): …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 863
+            "line": 976
           },
           {
             "level": "D",
             "text": "score fetch EXACT event=… -> not found in …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 866
+            "line": 979
           },
           {
             "level": "D",
             "text": "score fetch … -> …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 880
+            "line": 993
           },
           {
             "level": "D",
             "text": "score fetch … -> no in-progress game (events=…)",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 883
+            "line": 996
           },
           {
             "level": "W",
             "text": "score fetch failed (…): …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 885
+            "line": 998
           },
           {
             "level": "W",
             "text": "httpGet … -> HTTP …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 920
+            "line": 1033
           },
           {
             "level": "D",
             "text": "httpGet … -> 200 (… bytes)",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 924
+            "line": 1037
           },
           {
             "level": "W",
             "text": "httpGet failed (…): …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 928
+            "line": 1041
           },
           {
             "level": "D",
             "text": "slate media (video) …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 976
+            "line": 1089
           },
           {
             "level": "W",
             "text": "video overlay error what=… extra=… (…)",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 985
+            "line": 1098
           },
           {
             "level": "W",
             "text": "overlay mode: …/index.html not found — falling back to card",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 1040
+            "line": 1153
           },
           {
             "level": "D",
             "text": "overlay countdown secs=… (realRemaining=${realRemainingSecs ?: ",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 1055
+            "line": 1168
           },
           {
             "level": "D",
             "text": "overlay webview loading …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 1072
+            "line": 1185
           },
           {
             "level": "W",
             "text": "scorecard fetch failed: …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 1123
+            "line": 1236
           },
           {
             "level": "D",
             "text": "scorecard mode — leagues=… eventId=…",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 1184
+            "line": 1297
           },
           {
             "level": "D",
             "text": "slate media (image) …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 1352
+            "line": 1465
           },
           {
             "level": "W",
             "text": "slate media load failed (…): …",
             "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/espn/ads/EspnAdBreakOverlayHelper.kt",
-            "line": 1364
+            "line": 1477
           }
         ]
       },
@@ -856,13 +875,16 @@
         "com.espn.score_center"
       ],
       "targets": [
+        "6.14.0",
         "6.11.1"
       ],
       "summary": {
         "patches": 4,
-        "fingerprints": 7,
-        "unusedFingerprints": [],
-        "runtimeMessages": 50
+        "fingerprints": 8,
+        "unusedFingerprints": [
+          "BuildAdBreakDataFingerprint"
+        ],
+        "runtimeMessages": 51
       }
     },
     "f1tv": {
@@ -978,226 +1000,6 @@
         "unusedFingerprints": [
           "ForcedHlgAdvertiseFingerprint"
         ],
-        "runtimeMessages": 0
-      }
-    },
-    "foxone": {
-      "app": "foxone",
-      "sourceRoots": [
-        "patches/src/main/kotlin/ajstrick81/morphe/patches/foxone"
-      ],
-      "fingerprints": [
-        {
-          "id": "FoxImaAdEventListenerFingerprint",
-          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/foxone/ads/Fingerprints.kt",
-          "line": 39,
-          "definingClass": "Lcom/fox/android/video/player/api/ima/listeners/FoxImaAdListeners;",
-          "name": "adEventListener_delegate$lambda$0$0",
-          "accessFlags": [
-            "PRIVATE",
-            "STATIC",
-            "FINAL"
-          ],
-          "hasCustomMatcher": false,
-          "note": "Hook 1 — FoxImaAdListeners.adEventListener_delegate$lambda$0$0 Inner nested lambda that receives every Google IMA ad event (AD_BREAK_STARTED, AD_STARTED, AD_PROGRESS, AD_COMPLETED, etc.) before dispatching to FoxPlayer. Confirmed via \"adEvent\" string in body. Lambda numbering changed from lambda$10$lambda$9 in v1.9.2.",
-          "usedBy": [
-            "Skip ads"
-          ]
-        },
-        {
-          "id": "FoxImaAdsLoadedListenerFingerprint",
-          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/foxone/ads/Fingerprints.kt",
-          "line": 52,
-          "definingClass": "Lcom/fox/android/video/player/api/ima/listeners/FoxImaAdListeners;",
-          "name": "adsLoadedListener_delegate$lambda$0$0",
-          "accessFlags": [
-            "PRIVATE",
-            "STATIC",
-            "FINAL"
-          ],
-          "hasCustomMatcher": false,
-          "note": "Hook 2 — FoxImaAdListeners.adsLoadedListener_delegate$lambda$0$0 Inner nested lambda that fires when the IMA AdsManager finishes loading. Only place that calls imaStreamManager.init() to prime the ad timeline. Confirmed via \"onAdsManagerLoaded\" and stream ID strings in body. Lambda numbering changed from lambda$4$lambda$3 in v1.9.2.",
-          "usedBy": [
-            "Skip ads"
-          ]
-        },
-        {
-          "id": "FoxPlayerClearVodAdsFingerprint",
-          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/foxone/ads/Fingerprints.kt",
-          "line": 62,
-          "definingClass": "Lcom/fox/android/video/player/FoxPlayer;",
-          "name": "clearVodAds",
-          "hasCustomMatcher": false,
-          "note": "Hook 3 — FoxPlayer.clearVodAds() Verified present in classes.dex. No access flags constraint (none needed — method name is unique within FoxPlayer).",
-          "usedBy": [
-            "Skip ads"
-          ]
-        },
-        {
-          "id": "FoxImaVodStreamRequestFingerprint",
-          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/foxone/ads/Fingerprints.kt",
-          "line": 69,
-          "definingClass": "Lcom/fox/android/video/player/api/ima/loaders/FoxImaStreamIdLoader;",
-          "name": "requestVODDAIUrl",
-          "returnType": "V",
-          "parameters": [
-            "Ljava/lang/String;",
-            "Ljava/lang/Boolean;",
-            "Lcom/fox/android/video/player/loaders/ImaStreamIdLoader$ImaStreamUrlCallback;"
-          ],
-          "accessFlags": [
-            "PUBLIC"
-          ],
-          "hasCustomMatcher": false,
-          "note": "Hook 4 — FoxImaStreamIdLoader.requestVODDAIUrl Verified in classes6.dex with exact parameter types.",
-          "usedBy": [
-            "Skip ads"
-          ]
-        },
-        {
-          "id": "FoxImaLiveStreamRequestFingerprint",
-          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/foxone/ads/Fingerprints.kt",
-          "line": 84,
-          "definingClass": "Lcom/fox/android/video/player/api/ima/loaders/FoxImaStreamIdLoader;",
-          "name": "requestImaStreamId",
-          "returnType": "V",
-          "parameters": [
-            "Ljava/lang/String;",
-            "Ljava/lang/Boolean;",
-            "Lcom/fox/android/video/player/loaders/ImaStreamIdLoader$ImaStreamIdCallback;"
-          ],
-          "accessFlags": [
-            "PUBLIC"
-          ],
-          "hasCustomMatcher": false,
-          "note": "Hook 5 — FoxImaStreamIdLoader.requestImaStreamId Verified in classes6.dex with exact parameter types.",
-          "usedBy": [
-            "Skip ads"
-          ]
-        },
-        {
-          "id": "YospaceDispatchAdEventFingerprint",
-          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/foxone/ads/Fingerprints.kt",
-          "line": 99,
-          "definingClass": "Lcom/fox/android/video/player/yospace/listener/YospaceAnalyticEventObserver;",
-          "name": "dispatchAdEvent",
-          "returnType": "V",
-          "parameters": [
-            "Lcom/fox/android/video/player/event/FoxAdEvent;"
-          ],
-          "accessFlags": [
-            "PRIVATE",
-            "FINAL"
-          ],
-          "hasCustomMatcher": false,
-          "note": "Hook 6 — YospaceAnalyticEventObserver.dispatchAdEvent(FoxAdEvent) LIVE CONTENT. Verified in classes.dex. Parameters unchanged.",
-          "usedBy": [
-            "Skip ads"
-          ]
-        },
-        {
-          "id": "YospaceDispatchSlateEventFingerprint",
-          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/foxone/ads/Fingerprints.kt",
-          "line": 109,
-          "definingClass": "Lcom/fox/android/video/player/yospace/listener/YospaceAnalyticEventObserver;",
-          "name": "dispatchSlateEvent",
-          "returnType": "V",
-          "parameters": [
-            "Lcom/fox/android/video/player/event/FoxSlateEvent;"
-          ],
-          "accessFlags": [
-            "PRIVATE",
-            "FINAL"
-          ],
-          "hasCustomMatcher": false,
-          "note": "Hook 7 — YospaceAnalyticEventObserver.dispatchSlateEvent(FoxSlateEvent) LIVE CONTENT. Verified in classes.dex. Parameters unchanged.",
-          "usedBy": [
-            "Skip ads"
-          ]
-        },
-        {
-          "id": "YospaceSeekPolicyFingerprint",
-          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/foxone/ads/Fingerprints.kt",
-          "line": 120,
-          "definingClass": "Lcom/fox/android/video/player/yospace/handler/YospaceSeekablePlaybackPolicyHandler;",
-          "name": "setHandleFastForwardSeek",
-          "accessFlags": [
-            "PUBLIC",
-            "FINAL"
-          ],
-          "hasCustomMatcher": false,
-          "note": "Hook 8 — YospaceSeekablePlaybackPolicyHandler.setHandleFastForwardSeek LIVE CONTENT. Verified in classes.dex. Seek policy enforcement is a separate code path from event dispatch — required alongside Hooks 6–7.",
-          "usedBy": [
-            "Skip ads"
-          ]
-        }
-      ],
-      "patches": [
-        {
-          "id": "foxOneSkipAdsPatch",
-          "kind": "bytecodePatch",
-          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/foxone/ads/SkipAdsPatch.kt",
-          "line": 8,
-          "name": "Skip ads",
-          "description": "Suppresses all ad delivery systems in Fox One Android TV: Google IMA/DAI for VOD, Yospace SSAI for live content.",
-          "uses": [
-            {
-              "fingerprint": "FoxImaAdEventListenerFingerprint",
-              "call": "addInstructions",
-              "smali": "return-void"
-            },
-            {
-              "fingerprint": "FoxImaAdsLoadedListenerFingerprint",
-              "call": "addInstructions",
-              "smali": "return-void"
-            },
-            {
-              "fingerprint": "FoxPlayerClearVodAdsFingerprint",
-              "call": "addInstructions",
-              "smali": "return-void"
-            },
-            {
-              "fingerprint": "FoxImaVodStreamRequestFingerprint",
-              "call": "addInstructions",
-              "smali": "\n                const-string v0, "
-            },
-            {
-              "fingerprint": "FoxImaLiveStreamRequestFingerprint",
-              "call": "addInstructions",
-              "smali": "\n                const-string v0, "
-            },
-            {
-              "fingerprint": "YospaceDispatchAdEventFingerprint",
-              "call": "addInstructions",
-              "smali": "return-void"
-            },
-            {
-              "fingerprint": "YospaceDispatchSlateEventFingerprint",
-              "call": "addInstructions",
-              "smali": "return-void"
-            },
-            {
-              "fingerprint": "YospaceSeekPolicyFingerprint",
-              "call": "addInstructions",
-              "smali": "return-void"
-            }
-          ]
-        }
-      ],
-      "runtime": {
-        "tags": [],
-        "messages": []
-      },
-      "packages": [
-        "com.fox.foxone"
-      ],
-      "targets": [
-        "1.9.2"
-      ],
-      "summary": {
-        "patches": 1,
-        "fingerprints": 8,
-        "unusedFingerprints": [],
         "runtimeMessages": 0
       }
     },
@@ -1932,223 +1734,6 @@
         "runtimeMessages": 0
       }
     },
-    "mlbtv": {
-      "app": "mlbtv",
-      "sourceRoots": [
-        "patches/src/main/kotlin/ajstrick81/morphe/patches/mlbtv"
-      ],
-      "fingerprints": [
-        {
-          "id": "VodStreamRequest3ArgFingerprint",
-          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/mlbtv/AtBatFingerprints.kt",
-          "line": 58,
-          "returnType": "Lcom/google/ads/interactivemedia/v3/api/StreamRequest;",
-          "hasCustomMatcher": true,
-          "usedBy": [
-            "MLB At Bat Android TV"
-          ]
-        },
-        {
-          "id": "VodStreamRequest4ArgFingerprint",
-          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/mlbtv/AtBatFingerprints.kt",
-          "line": 73,
-          "returnType": "Lcom/google/ads/interactivemedia/v3/api/StreamRequest;",
-          "hasCustomMatcher": true,
-          "usedBy": [
-            "MLB At Bat Android TV"
-          ]
-        },
-        {
-          "id": "SsaiMediaSourceStartupFingerprint",
-          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/mlbtv/AtBatFingerprints.kt",
-          "line": 101,
-          "returnType": "V",
-          "hasCustomMatcher": true,
-          "usedBy": [
-            "MLB At Bat Android TV"
-          ]
-        },
-        {
-          "id": "DaiStreamManagerHandlerFingerprint",
-          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/mlbtv/AtBatFingerprints.kt",
-          "line": 122,
-          "returnType": "V",
-          "strings": [
-            "IMA DAI Stream Event: ",
-            "GSTREAM:DAI"
-          ],
-          "hasCustomMatcher": true,
-          "usedBy": [
-            "MLB At Bat Android TV"
-          ]
-        },
-        {
-          "id": "ExoMediaPlayerMetadataFingerprint",
-          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/mlbtv/AtBatFingerprints.kt",
-          "line": 146,
-          "returnType": "V",
-          "hasCustomMatcher": true,
-          "usedBy": [
-            "MLB At Bat Android TV"
-          ]
-        },
-        {
-          "id": "SsaiDisplayContainerFingerprint",
-          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/mlbtv/AtBatFingerprints.kt",
-          "line": 186,
-          "hasCustomMatcher": true,
-          "usedBy": [
-            "MLB At Bat Android TV"
-          ]
-        },
-        {
-          "id": "AdBreakStartedFingerprint",
-          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/mlbtv/AtBatFingerprints.kt",
-          "line": 196,
-          "returnType": "V",
-          "hasCustomMatcher": true,
-          "usedBy": [
-            "MLB At Bat Android TV"
-          ]
-        },
-        {
-          "id": "AdBreakEndedFingerprint",
-          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/mlbtv/AtBatFingerprints.kt",
-          "line": 205,
-          "returnType": "V",
-          "hasCustomMatcher": true,
-          "usedBy": [
-            "MLB At Bat Android TV"
-          ]
-        },
-        {
-          "id": "OkHttpDataSourceOpenFingerprint",
-          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/mlbtv/AtBatFingerprints.kt",
-          "line": 238,
-          "returnType": "J",
-          "hasCustomMatcher": true,
-          "usedBy": [
-            "MLB At Bat Android TV"
-          ]
-        }
-      ],
-      "patches": [
-        {
-          "id": "atbatPatch",
-          "kind": "bytecodePatch",
-          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/mlbtv/AtBatPatch.kt",
-          "line": 67,
-          "name": "MLB At Bat Android TV",
-          "description": "Removes VOD ads and shows a commercial-break overlay over live gambling ads while preserving live game playback.",
-          "uses": [
-            {
-              "fingerprint": "VodStreamRequest3ArgFingerprint",
-              "call": "addInstructions"
-            },
-            {
-              "fingerprint": "VodStreamRequest4ArgFingerprint",
-              "call": "addInstructions"
-            },
-            {
-              "fingerprint": "SsaiMediaSourceStartupFingerprint",
-              "call": "addInstructions",
-              "smali": "\n                return-void\n            "
-            },
-            {
-              "fingerprint": "DaiStreamManagerHandlerFingerprint",
-              "call": "addInstructions",
-              "smali": "\n                return-void\n            "
-            },
-            {
-              "fingerprint": "ExoMediaPlayerMetadataFingerprint",
-              "call": "addInstructions",
-              "smali": "\n                return-void\n            "
-            },
-            {
-              "fingerprint": "SsaiDisplayContainerFingerprint",
-              "call": "apply",
-              "smali": "getAdViewGroup"
-            },
-            {
-              "fingerprint": "AdBreakStartedFingerprint",
-              "call": "addInstructions",
-              "smali": ".trimIndent(),\n        )\n\n        AdBreakEndedFingerprint.method.addInstructions(\n            0,\n            "
-            },
-            {
-              "fingerprint": "AdBreakEndedFingerprint",
-              "call": "addInstructions"
-            },
-            {
-              "fingerprint": "OkHttpDataSourceOpenFingerprint",
-              "call": "apply",
-              "smali": "Ljava/io/InputStream;"
-            }
-          ]
-        }
-      ],
-      "runtime": {
-        "tags": [
-          "MORPHE-MLB-ADBREAK",
-          "MORPHE-MLB-MANIFEST"
-        ],
-        "messages": [
-          {
-            "level": "D",
-            "text": "registerAdViewGroup() — ad view group registered",
-            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/mlbtv/ads/AdBreakOverlayHelper.kt",
-            "line": 56
-          },
-          {
-            "level": "W",
-            "text": "ad break signaled but no ad view group registered — overlay cannot be shown",
-            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/mlbtv/ads/AdBreakOverlayHelper.kt",
-            "line": 99
-          },
-          {
-            "level": "D",
-            "text": "overlay shown — commercial break in progress",
-            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/mlbtv/ads/AdBreakOverlayHelper.kt",
-            "line": 106
-          },
-          {
-            "level": "D",
-            "text": "overlay hidden — commercial break ended",
-            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/mlbtv/ads/AdBreakOverlayHelper.kt",
-            "line": 111
-          },
-          {
-            "level": "W",
-            "text": "failed to read DataSpec uri via reflection",
-            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/mlbtv/ads/MlbManifestRewriter.kt",
-            "line": 139
-          },
-          {
-            "level": "D",
-            "text": "manifest census: segments=… adSegments=… ",
-            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/mlbtv/ads/MlbManifestRewriter.kt",
-            "line": 175
-          },
-          {
-            "level": "D",
-            "text": "stripped … ad segment(s) from manifest",
-            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/mlbtv/ads/MlbManifestRewriter.kt",
-            "line": 227
-          }
-        ]
-      },
-      "packages": [
-        "com.bamnetworks.mobile.android.gameday.atbat"
-      ],
-      "targets": [
-        "26.8.1.1"
-      ],
-      "summary": {
-        "patches": 1,
-        "fingerprints": 9,
-        "unusedFingerprints": [],
-        "runtimeMessages": 7
-      }
-    },
     "netflix": {
       "app": "netflix",
       "sourceRoots": [
@@ -2167,6 +1752,20 @@
           "note": "───────────────────────────────────────────────────────────────────────────── DexGuard application CertCheck (anti-tamper). Netflix is protected by Guardsquare DexGuard, which injects a runtime check that reads the APK signing certificate and DELIBERATELY CRASHES the process when it isn't Netflix's official cert — so ANY re-signed build (clone or in place) dies ~2.5s after launch with, in logcat: E Loader: CertCheck failed, crash!!! and a \"DexGuardCertCheckException : DexGuard App CertCheck failed !\" handled exception. Verified on-device (Onn, 13.0.1-25028); see experimental/netflix-native-adstrip/HANDOFF.md. The check lives in an obfuscated Runnable whose run() method: - fetches the expected SHA-256 fingerprint (a hardcoded string literal), - calls an obfuscated verifier returning Z (true = cert matches), - on false: Log.e(\"Loader\", \"CertCheck failed, crash!!!\") then reflectively invokes a killer that tears the process down. Obfuscated names (class Lo/setReturnTransition$5;, verifier MoMD214, etc.) rotate every build, so we anchor on the ONE stable, unique artifact: the literal crash string. Confirmed the only method in the app referencing it. ─────────────────────────────────────────────────────────────────────────────",
           "usedBy": [
             "Disable Netflix CertCheck"
+          ]
+        },
+        {
+          "id": "NotWhitelistedFlagSetterFingerprint",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/netflix/misc/whitelist/Fingerprints.kt",
+          "line": 27,
+          "returnType": "V",
+          "parameters": [
+            "Landroid/content/Context;"
+          ],
+          "hasCustomMatcher": false,
+          "note": "───────────────────────────────────────────────────────────────────────────── The setter for Netflix's \"not on the device-idle whitelist\" flag (#385). Netflix starts NetflixService from background work through a \"safeStartService for whitelisted device\" helper. On Android 8+ that background start is refused for an app that isn't on the device-idle (battery-optimization) allow list, which is the case for the clone. The helper's catch block calls this small static method, which writes the shared pref nf_service_not_whitelisted_exception = true The next MainActivity.onCreate sees it, shows label_whitelisting_error (\"This device is not optimized for Netflix (-14)\") once, and clears it. Obfuscated names rotate per build (25028: o/requireContext$M1cMYXGO.M135Cu0D; 27249: o/setHeadersTransitionOnBackEnabled$N.MoMD214; 29005: o/setDescriptionViewTextColor$cancel.notify), so we anchor on the pref key. Three methods reference the key: this setter (Context)V, the start helper (Context, Intent)V and MainActivity.onCreate. The (Context)V signature picks the setter; it matched exactly one method in 13.0.1 25028, 13.2.2 27249 and 13.2.5 29005 (static check, 2026-12-19). No accessFlags: it is private static final today, and an exact flag match is what broke the v16 Prime Video loader. ─────────────────────────────────────────────────────────────────────────────",
+          "usedBy": [
+            "Suppress Netflix -14 dialog"
           ]
         },
         {
@@ -2232,6 +1831,22 @@
           ]
         },
         {
+          "id": "suppressNotWhitelistedDialogPatch",
+          "kind": "bytecodePatch",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/netflix/misc/whitelist/SuppressNotWhitelistedDialogPatch.kt",
+          "line": 31,
+          "name": "Suppress Netflix -14 dialog",
+          "description": "Stops the \\\"This device is not optimized for Netflix (-14)\\\" message the clone shows once after a reboot. It comes from the clone not being on Android's battery-optimization allow list, not from a device check, and pressing OK already lets Netflix carry on. Only the message is removed; nothing extra runs in the background. Opt-in.",
+          "default": false,
+          "uses": [
+            {
+              "fingerprint": "NotWhitelistedFlagSetterFingerprint",
+              "call": "addInstructions",
+              "smali": "return-void"
+            }
+          ]
+        },
+        {
           "id": "bundleGadgetPatch",
           "kind": "resourcePatch",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/netflix/nativehook/BundleGadgetPatch.kt",
@@ -2276,11 +1891,13 @@
       "targets": [
         "13.0.1 build 25028",
         "13.2.1 build 27207",
-        "13.2.2 build 27250"
+        "13.2.2 build 27250",
+        "13.2.2",
+        "13.2.3 build 27285"
       ],
       "summary": {
-        "patches": 7,
-        "fingerprints": 2,
+        "patches": 8,
+        "fingerprints": 3,
         "unusedFingerprints": [],
         "runtimeMessages": 0
       }
@@ -2504,7 +2121,7 @@
           "id": "skipAdsPatch",
           "kind": "bytecodePatch",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/peacock/ads/SkipAdsPatch.kt",
-          "line": 14,
+          "line": 15,
           "name": "Skip ads",
           "description": "Disables ad delivery via Sky SDK surgical targets (FreeWheel DI module skip, MediaTailor SSAI layers, ad-break-started no-op), AdBlockInterceptor wiring on both the app NetworkingKt OkHttp client and the Sky SDK addon network client, and a WebView shouldInterceptRequest wrapper. Validated v7.5.102, v7.6.100 and v7.8.100.",
           "uses": [
@@ -2630,7 +2247,8 @@
       ],
       "targets": [
         "7.8.100",
-        "7.10.102"
+        "7.10.102",
+        "7.11.200"
       ],
       "summary": {
         "patches": 3,
@@ -4527,6 +4145,21 @@
           ]
         },
         {
+          "id": "TubiCuePointsAdPlaybackStateFingerprint",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/tubi/ads/Fingerprints.kt",
+          "line": 179,
+          "parameters": [
+            "Lcom/tubi/android/player/core/player/PlayerHandlerScope;",
+            "Ljava/lang/Object;",
+            "[J"
+          ],
+          "hasCustomMatcher": false,
+          "note": "Hook 11 — AdsPlayDelegate impl that builds the media3 AdPlaybackState from the title's cue points (R8 name in 10.40.5000: LNf/X;->b). It calls new AdPlaybackState(adsId, cuePoints), which makes one ad group per cue point. media3 ends the content period at every ad group still to play, so even with Hook 9 failing the rainmaker fetch, each mid-roll slot became a stream end + decoder flush + restart from the previous keyframe: a visible freeze or jump back (#405, found and device-tested by willster78). Anchored on the parameter-check literal \"cuePointsInMicroSecond\", which is unique to this method; the class/method names churn per release.",
+          "usedBy": [
+            "Skip ads"
+          ]
+        },
+        {
           "id": "AdjustInitSdkFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/tubi/privacy/Fingerprints.kt",
           "line": 13,
@@ -4644,6 +4277,11 @@
               "fingerprint": "TubiPauseAdsManagerShowImageFingerprint",
               "call": "addInstructions",
               "smali": "return-void"
+            },
+            {
+              "fingerprint": "TubiCuePointsAdPlaybackStateFingerprint",
+              "call": "addInstructions",
+              "smali": "\n                const/4 p3, 0x0\n                new-array p3, p3, [J\n            "
             }
           ]
         },
@@ -4705,7 +4343,7 @@
       ],
       "summary": {
         "patches": 2,
-        "fingerprints": 13,
+        "fingerprints": 14,
         "unusedFingerprints": [],
         "runtimeMessages": 2
       }

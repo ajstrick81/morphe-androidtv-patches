@@ -24,7 +24,7 @@ jobs:
   report:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           # Full commit history (blobs skipped) so `main..branch` can find the
           # merge base. With depth 1, main was a single shallow commit and the

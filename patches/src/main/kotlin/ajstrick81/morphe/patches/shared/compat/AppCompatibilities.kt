@@ -108,16 +108,13 @@ object AppCompatibilities {
         formFactor = FormFactor.TV,
         appIconColor = 0xCC0000,
         targets = listOf(
+            // 6.14.0 (experimental, versionCode 1109834): live slate and mute confirmed on an
+            // onn 4K Plus. On-demand ad removal has not been seen in playback yet.
+            // ESPN dropped the native MediaX player and now minifies the Disney player
+            // SDK, so the VOD flag and the slate's break, playhead and mute feeds are
+            // found by their toString()/log text (espn/MinifiedDmpNames.kt).
+            AppTarget("6.14.0", isExperimental = true),
             AppTarget("6.11.1"),
         ),
     )
-
-    val MLB_TV = Compatibility(
-    name = "MLB.tv Android TV",
-    packageName = "com.bamnetworks.mobile.android.gameday.atbat",
-    formFactor = FormFactor.TV,
-    appIconColor = 0x002D72,
-    targets = listOf(AppTarget("26.8.1.1"),
-        ),
-    )    
 }

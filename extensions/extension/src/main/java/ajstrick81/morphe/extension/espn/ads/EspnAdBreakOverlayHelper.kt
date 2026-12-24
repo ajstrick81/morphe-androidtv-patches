@@ -120,6 +120,20 @@ object EspnAdBreakOverlayHelper {
     private var mGetZeroPdt: Method? = null
     private var dbgTick = 0
 
+    // ── Minified player SDK (ESPN 6.14.0+) ────────────────────────────────────
+    // R8 renames the com.disney.dmp classes on these builds, so getTimeline(),
+    // getMap(), getAudioControl() and so on no longer exist. The patch works out the
+    // current names and passes them in via [configureMinified]; null means the SDK
+    // still has its real names and the original reflection below applies.
+    @Volatile private var minified: Map<String, String>? = null
+    private var viewModelRef: WeakReference<Any> = WeakReference(null)
+    private val minifiedFields = java.util.concurrent.ConcurrentHashMap<String, java.lang.reflect.Field>()
+    private var mProcessIntent: Method? = null
+    private var setMutedCtor: java.lang.reflect.Constructor<*>? = null
+    private var breaksCallCtor: java.lang.reflect.Constructor<*>? = null
+    private val loggedOnce = java.util.Collections.synchronizedSet(HashSet<String>())
+    private const val UNMUTE_REPEAT_MS = 500L
+
     // Optional live-score strip (opt-in) — see startScoreStrip().
     private const val SCOREBOARD_MARKER = "scoreboard_on"   // presence = enable; contents = optional "sport/league[,sport/league]"
     private const val SCORE_REFRESH_MS = 15_000L
@@ -216,6 +230,55 @@ object EspnAdBreakOverlayHelper {
         }
     }
 
+    // ─────────────────────────── minified builds ───────────────────────────
+    /**
+     * Injected at MediaPlayerViewModel.attachSession, before [setSession], only when
+     * the app's player SDK is minified. [spec] is "key=value;..." from the patch.
+     */
+    @JvmStatic
+    fun configureMinified(spec: String, viewModel: Any?) {
+        viewModelRef = WeakReference(viewModel)
+        loggedOnce.clear()
+        if (minified == null) {
+            minified = spec.split(';').associate { it.substringBefore('=') to it.substringAfter('=') }
+        }
+        Log.d(TAG, "configureMinified($spec)")
+    }
+
+    /** Reads the field the patch registered under [key] from [target]. */
+    private fun readMinified(names: Map<String, String>, key: String, target: Any): Any? {
+        val field = minifiedFields[key] ?: target.javaClass.getDeclaredField(names.getValue(key))
+            .also { it.isAccessible = true; minifiedFields[key] = it }
+        return field.get(target)
+    }
+
+    // One line per stream, so a log shows each feed working (or why it is not).
+    private fun logOnce(key: String, message: () -> String) {
+        if (loggedOnce.add(key)) Log.d(TAG, message())
+    }
+
+    private fun minifiedBreaks(names: Map<String, String>, session: Any): Any? {
+        // getBreaks() only exists as a coroutine body: <lambda>(session, Continuation).
+        // It never suspends, so running the body directly returns the list.
+        val ctor = breaksCallCtor ?: session.javaClass.classLoader!!.loadClass(names.getValue("breaksCall"))
+            .declaredConstructors.first { it.parameterTypes.size == 2 }
+            .also { it.isAccessible = true; breaksCallCtor = it }
+        val body = ctor.newInstance(session, null)
+        return body.javaClass.getMethod("invokeSuspend", Any::class.java).invoke(body, null)
+    }
+
+    // ESPN's own MediaPlayerIntent.SetMuted, handled by the ViewModel on the current session.
+    private fun sendMuteIntent(names: Map<String, String>, muted: Boolean) {
+        val vm = viewModelRef.get() ?: return
+        val ctor = setMutedCtor ?: vm.javaClass.classLoader!!.loadClass(names.getValue("setMuted"))
+            .getConstructor(Boolean::class.javaPrimitiveType).also { setMutedCtor = it }
+        val send = mProcessIntent ?: vm.javaClass.methods.first {
+            it.name == "processIntent" && it.parameterTypes.size == 1
+        }.also { mProcessIntent = it }
+        send.invoke(vm, ctor.newInstance(muted))
+        logOnce("mute-$muted") { "SetMuted($muted) sent" }
+    }
+
     // ─────────────────────────── session + polling ─────────────────────────
     @JvmStatic
     fun setSession(session: Any?) {
@@ -274,6 +337,11 @@ object EspnAdBreakOverlayHelper {
     private fun pollBreaks() {
         val s = session ?: return
         try {
+            minified?.let { names ->
+                val breaks = minifiedBreaks(names, s)
+                logOnce("breaks") { "getBreaks feed OK (${(breaks as? List<*>)?.size} breaks)" }
+                return handleBreaks(breaks)
+            }
             // EspnPlaybackSession.getBreaks() is just:
             //   getPlaybackSession().getDataSource().getBreaks()
             // and that chain is fully SYNCHRONOUS (no Continuation) — call it
@@ -289,6 +357,7 @@ object EspnAdBreakOverlayHelper {
                 ?.also { mDsGetBreaks = it } ?: return debugNoMethod("dataSource.getBreaks", ds)
             handleBreaks(gb.invoke(ds))
         } catch (t: Throwable) {
+            if (minified != null) logOnce("breaks-failed") { "getBreaks poll failed: ${t.cause ?: t}" }
             if (DEBUG) Log.w(TAG, "getBreaks poll failed: $t")
         }
     }
@@ -308,10 +377,18 @@ object EspnAdBreakOverlayHelper {
         for (bi in list) {
             if (bi == null) continue
             try {
-                val ms = mBreakStart ?: bi.javaClass.getMethod("getStartPosition").also { mBreakStart = it }
-                val md = mBreakDuration ?: bi.javaClass.getMethod("getDuration").also { mBreakDuration = it }
-                val start = (ms.invoke(bi) as? Long) ?: continue
-                val dur = (md.invoke(bi) as? Long) ?: 60_000L
+                val names = minified
+                val start: Long
+                val dur: Long
+                if (names != null) {
+                    start = readMinified(names, "breakStart", bi) as? Long ?: continue
+                    dur = readMinified(names, "breakDuration", bi) as? Long ?: 60_000L
+                } else {
+                    val ms = mBreakStart ?: bi.javaClass.getMethod("getStartPosition").also { mBreakStart = it }
+                    val md = mBreakDuration ?: bi.javaClass.getMethod("getDuration").also { mBreakDuration = it }
+                    start = (ms.invoke(bi) as? Long) ?: continue
+                    dur = (md.invoke(bi) as? Long) ?: 60_000L
+                }
                 starts[n] = start
                 ends[n] = start + dur
                 n++
@@ -343,7 +420,9 @@ object EspnAdBreakOverlayHelper {
         for (dr in ranges) {
             if (dr == null) continue
             try {
-                val map = (dr.javaClass.getMethod("getMap").invoke(dr)) as? Map<*, *> ?: continue
+                val names = minified
+                val map = (if (names != null) readMinified(names, "dateRangeMap", dr)
+                    else dr.javaClass.getMethod("getMap").invoke(dr)) as? Map<*, *> ?: continue
                 if (map["CLASS"]?.toString() != "com.disney.media.break.v1") continue
                 val id = map["ID"]?.toString() ?: continue
                 val startStr = map["START-DATE"]?.toString()
@@ -364,8 +443,12 @@ object EspnAdBreakOverlayHelper {
                     updated++
                 }
             } catch (t: Throwable) {
+                if (minified != null) logOnce("dateranges-failed") { "DateRange parse failed: $t" }
                 if (DEBUG) Log.w(TAG, "DateRange parse failed: $t")
             }
+        }
+        if (minified != null && updated > 0) {
+            logOnce("dateranges") { "DateRange feed OK ($updated break tags in ${ranges.size} ranges)" }
         }
         pruneWindows()
         if (DEBUG) Log.d(TAG, "onDateRanges -> updated=$updated live-windows=${winStartById.size} playheadAbs=$lastPlayheadAbs")
@@ -388,7 +471,9 @@ object EspnAdBreakOverlayHelper {
     // ─────────────────────────── playhead feed ─────────────────────────────
     @JvmStatic
     fun onPlayerEvent(event: Any?) {
-        if (event == null || event.javaClass.simpleName != "TimelineProgressEvent") return
+        if (event == null) return
+        minified?.let { return onMinifiedPlayerEvent(it, event) }
+        if (event.javaClass.simpleName != "TimelineProgressEvent") return
         try {
             val gt = mGetTimeline ?: event.javaClass.getMethod("getTimeline").also { mGetTimeline = it }
             val timeline = gt.invoke(event) ?: return
@@ -407,6 +492,21 @@ object EspnAdBreakOverlayHelper {
             evaluate(pos, lastPlayheadAbs)
         } catch (t: Throwable) {
             if (DEBUG) Log.w(TAG, "playhead reflection failed: $t")
+        }
+    }
+
+    private fun onMinifiedPlayerEvent(names: Map<String, String>, event: Any) {
+        if (event.javaClass.name != names["timelineEvent"]) return
+        try {
+            val timeline = readMinified(names, "timeline", event) ?: return
+            val pos = readMinified(names, "playhead", timeline) as? Long ?: return
+            val zero = readMinified(names, "zeroPdt", timeline) as? Long ?: 0L
+            lastPlayhead = pos
+            lastPlayheadAbs = if (zero != 0L) zero + pos else Long.MIN_VALUE
+            logOnce("timeline") { "timeline feed OK (playhead=$pos zeroPDT=$zero)" }
+            evaluate(pos, lastPlayheadAbs)
+        } catch (t: Throwable) {
+            logOnce("timeline-failed") { "playhead read failed: $t" }
         }
     }
 
@@ -720,6 +820,19 @@ object EspnAdBreakOverlayHelper {
     // AudioManager.STREAM_MUSIC muting does NOT affect the player's audio track.
     private fun setPlayerMuted(muted: Boolean) {
         val s = session ?: return
+        minified?.let { names ->
+            try {
+                sendMuteIntent(names, muted)
+                // Intents run in separate coroutines, so a mute sent just before this
+                // could land after it. Send the unmute again so audio always comes back.
+                if (!muted) mainHandler.postDelayed({
+                    if (!shown) try { sendMuteIntent(names, false) } catch (_: Throwable) {}
+                }, UNMUTE_REPEAT_MS)
+            } catch (t: Throwable) {
+                logOnce("mute-failed") { "SetMuted failed: $t" }
+            }
+            return
+        }
         try {
             val ps = (mGetPlaybackSession ?: byName(s.javaClass, "getPlaybackSession")
                 ?.also { mGetPlaybackSession = it })?.invoke(s) ?: return

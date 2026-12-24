@@ -39,6 +39,10 @@ import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 // com.disney.dmp.sgai.* package kept clean (non-minified) names, so this field-
 // and-class match is stable across minor versions; the patch fails loud if the
 // InterstitialManager constructor no longer writes isAdDisabled.
+//
+// 6.14.0 (versionCode 1109834) minifies that package, so this fingerprint misses
+// there and EspnAdsPatch finds the same field through its log line instead (see
+// MinifiedDmpNames.kt). The gates are the same six, now inlined into the listener.
 // ─────────────────────────────────────────────────────────────────────────────
 internal object InterstitialManagerInitFingerprint : Fingerprint(
     custom = { method, _ ->
@@ -84,10 +88,27 @@ internal object AttachSessionFingerprint : Fingerprint(
 // callback that always fires (~every playlist refresh) with all ad DateRanges, the
 // ONLY source of live passthrough windows (getBreaks() is empty for such streams).
 // p2 = the DateRange list. Feeds onDateRanges().
+//
+// Matched by shape because 6.14.0 minifies the class name. Several classes implement
+// playlistRetrieved; only this one also holds the media3 Player and the StreamingType,
+// and both of those types keep their names in 6.11.1 and 6.14.0.
 internal object PlaylistRetrievedFingerprint : Fingerprint(
+    name = "playlistRetrieved",
+    returnType = "V",
+    parameters = listOf("Lorg/joda/time/DateTime;", "Ljava/util/List;"),
+    custom = { _, classDef ->
+        val fieldTypes = classDef.fields.map { it.type }
+        "Landroidx/media3/common/Player;" in fieldTypes &&
+            "Lcom/disney/dmp/internal/pbo/StreamingType;" in fieldTypes
+    },
+)
+
+// ProgressViewModel.buildAdBreakData(session, Continuation): only read, never patched.
+// On minified builds it is where the session's getBreaks coroutine can be identified.
+internal object BuildAdBreakDataFingerprint : Fingerprint(
     custom = { method, _ ->
-        method.name == "playlistRetrieved" &&
-            method.definingClass == "Lcom/disney/dmp/media3/ads/mel/SgaiPlaybackSession;"
+        method.name == "buildAdBreakData" &&
+            method.definingClass == "Lcom/espn/video/dmp/model/ProgressViewModel;"
     },
 )
 

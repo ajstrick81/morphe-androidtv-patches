@@ -1,18 +1,16 @@
 {
-  "version": "1.71.0",
+  "version": "1.72.5",
   "appNames": {
     "bbc.iplayer.android": "BBC iPlayer (Android TV)",
     "com.discovery.dplay": "discovery+ Android TV",
     "com.disney.disneyplus": "Disney+ Android TV",
     "com.espn.score_center": "ESPN Android TV",
     "com.formulaone.production": "F1 TV Android TV",
-    "com.fox.foxone": "Fox One Android TV",
     "com.future.moviesByFawesomeAndroidTV": "Fawesome Movies & TV (Android TV)",
     "com.wbd.hbomax": "HBO Max Android TV",
     "de.prosiebensat1digital.seventv": "Joyn Android TV",
     "it.mediaset.infinitytv": "Mediaset Infinity Android TV",
     "tv.accedo.mitele_xdk": "Mediaset Infinity España TV",
-    "com.bamnetworks.mobile.android.gameday.atbat": "MLB.tv Android TV",
     "com.netflix.ninja": "Netflix Android TV",
     "com.cbs.ott": "Paramount+ Android TV",
     "com.peacocktv.peacockandroid": "Peacock TV Android TV",
@@ -194,7 +192,8 @@
         "com.netflix.ninja": [
           "13.0.1 build 25028",
           "13.2.1 build 27207",
-          "13.2.2 build 27250"
+          "13.2.2 build 27250",
+          "13.2.2"
         ]
       },
       "compatibility": [
@@ -216,6 +215,10 @@
             {
               "version": "13.2.2 build 27250",
               "experimental": false
+            },
+            {
+              "version": "13.2.2",
+              "experimental": false
             }
           ]
         }
@@ -230,7 +233,8 @@
       "compatiblePackages": {
         "com.peacocktv.peacockandroid": [
           "7.8.100",
-          "7.10.102"
+          "7.10.102",
+          "7.11.200"
         ]
       },
       "compatibility": [
@@ -248,6 +252,10 @@
             {
               "version": "7.10.102",
               "experimental": false
+            },
+            {
+              "version": "7.11.200",
+              "experimental": true
             }
           ]
         }
@@ -364,7 +372,8 @@
         "com.netflix.ninja": [
           "13.0.1 build 25028",
           "13.2.1 build 27207",
-          "13.2.2 build 27250"
+          "13.2.2 build 27250",
+          "13.2.2"
         ]
       },
       "compatibility": [
@@ -385,6 +394,10 @@
             },
             {
               "version": "13.2.2 build 27250",
+              "experimental": false
+            },
+            {
+              "version": "13.2.2",
               "experimental": false
             }
           ]
@@ -427,7 +440,8 @@
       "compatiblePackages": {
         "com.peacocktv.peacockandroid": [
           "7.8.100",
-          "7.10.102"
+          "7.10.102",
+          "7.11.200"
         ]
       },
       "compatibility": [
@@ -445,6 +459,10 @@
             {
               "version": "7.10.102",
               "experimental": false
+            },
+            {
+              "version": "7.11.200",
+              "experimental": true
             }
           ]
         }
@@ -1143,33 +1161,6 @@
       "options": []
     },
     {
-      "name": "MLB At Bat Android TV",
-      "description": "Removes VOD ads and shows a commercial-break overlay over live gambling ads while preserving live game playback.",
-      "use": true,
-      "dependencies": [],
-      "compatiblePackages": {
-        "com.bamnetworks.mobile.android.gameday.atbat": [
-          "26.8.1.1"
-        ]
-      },
-      "compatibility": [
-        {
-          "name": "MLB.tv Android TV",
-          "packageName": "com.bamnetworks.mobile.android.gameday.atbat",
-          "description": null,
-          "appIconColor": 11634,
-          "formFactor": "TV",
-          "targets": [
-            {
-              "version": "26.8.1.1",
-              "experimental": false
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
       "name": "Make iPlayer work on more TVs",
       "description": "Lets iPlayer start on Android TVs without the BBC TV feature and reports a Google TV model in its web player's user agent, so iPlayer stops saying the TV is unsupported. For use in the UK. BBC sign-in, geographic checks and DRM still apply.",
       "use": false,
@@ -1248,7 +1239,8 @@
         "com.netflix.ninja": [
           "13.0.1 build 25028",
           "13.2.1 build 27207",
-          "13.2.2 build 27250"
+          "13.2.2 build 27250",
+          "13.2.2"
         ]
       },
       "compatibility": [
@@ -1269,6 +1261,10 @@
             },
             {
               "version": "13.2.2 build 27250",
+              "experimental": false
+            },
+            {
+              "version": "13.2.2",
               "experimental": false
             }
           ]
@@ -1549,7 +1545,8 @@
         "com.netflix.ninja": [
           "13.0.1 build 25028",
           "13.2.1 build 27207",
-          "13.2.2 build 27250"
+          "13.2.2 build 27250",
+          "13.2.2"
         ]
       },
       "compatibility": [
@@ -1570,6 +1567,10 @@
             },
             {
               "version": "13.2.2 build 27250",
+              "experimental": false
+            },
+            {
+              "version": "13.2.2",
               "experimental": false
             }
           ]
@@ -1588,7 +1589,8 @@
         "com.netflix.ninja": [
           "13.0.1 build 25028",
           "13.2.1 build 27207",
-          "13.2.2 build 27250"
+          "13.2.2 build 27250",
+          "13.2.2"
         ]
       },
       "compatibility": [
@@ -1609,6 +1611,10 @@
             },
             {
               "version": "13.2.2 build 27250",
+              "experimental": false
+            },
+            {
+              "version": "13.2.2",
               "experimental": false
             }
           ]
@@ -1627,7 +1633,8 @@
         "com.netflix.ninja": [
           "13.0.1 build 25028",
           "13.2.1 build 27207",
-          "13.2.2 build 27250"
+          "13.2.2 build 27250",
+          "13.2.2"
         ]
       },
       "compatibility": [
@@ -1649,32 +1656,9 @@
             {
               "version": "13.2.2 build 27250",
               "experimental": false
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
-      "name": "Skip ads",
-      "description": "Suppresses all ad delivery systems in Fox One Android TV: Google IMA/DAI for VOD, Yospace SSAI for live content.",
-      "use": true,
-      "dependencies": [],
-      "compatiblePackages": {
-        "com.fox.foxone": [
-          "1.9.2"
-        ]
-      },
-      "compatibility": [
-        {
-          "name": "Fox One Android TV",
-          "packageName": "com.fox.foxone",
-          "description": null,
-          "appIconColor": 199450,
-          "formFactor": "TV",
-          "targets": [
+            },
             {
-              "version": "1.9.2",
+              "version": "13.2.2",
               "experimental": false
             }
           ]
@@ -1808,7 +1792,8 @@
       "compatiblePackages": {
         "com.peacocktv.peacockandroid": [
           "7.8.100",
-          "7.10.102"
+          "7.10.102",
+          "7.11.200"
         ]
       },
       "compatibility": [
@@ -1826,6 +1811,10 @@
             {
               "version": "7.10.102",
               "experimental": false
+            },
+            {
+              "version": "7.11.200",
+              "experimental": true
             }
           ]
         }
@@ -2163,7 +2152,8 @@
         "com.netflix.ninja": [
           "13.0.1 build 25028",
           "13.2.1 build 27207",
-          "13.2.2 build 27250"
+          "13.2.2 build 27250",
+          "13.2.2"
         ]
       },
       "compatibility": [
@@ -2184,6 +2174,52 @@
             },
             {
               "version": "13.2.2 build 27250",
+              "experimental": false
+            },
+            {
+              "version": "13.2.2",
+              "experimental": false
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Suppress Netflix -14 dialog",
+      "description": "Stops the \"This device is not optimized for Netflix (-14)\" message the clone shows once after a reboot. It comes from the clone not being on Android's battery-optimization allow list, not from a device check, and pressing OK already lets Netflix carry on. Only the message is removed; nothing extra runs in the background. Opt-in.",
+      "use": false,
+      "dependencies": [],
+      "compatiblePackages": {
+        "com.netflix.ninja": [
+          "13.0.1 build 25028",
+          "13.2.1 build 27207",
+          "13.2.2 build 27250",
+          "13.2.2"
+        ]
+      },
+      "compatibility": [
+        {
+          "name": "Netflix Android TV",
+          "packageName": "com.netflix.ninja",
+          "description": null,
+          "appIconColor": 15010068,
+          "formFactor": "TV",
+          "targets": [
+            {
+              "version": "13.0.1 build 25028",
+              "experimental": false
+            },
+            {
+              "version": "13.2.1 build 27207",
+              "experimental": true
+            },
+            {
+              "version": "13.2.2 build 27250",
+              "experimental": false
+            },
+            {
+              "version": "13.2.2",
               "experimental": false
             }
           ]

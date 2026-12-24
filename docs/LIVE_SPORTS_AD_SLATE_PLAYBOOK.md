@@ -1,5 +1,9 @@
 # Live-Sports Ad-Break Slate — Reusable Playbook
 
+> **2026-12-22:** the MLB.tv and Fox One patches were retired (no subscriptions to test or
+> maintain them). Their notes below are kept as research. See
+> [`docs/archive/RETIRED_APPS.md`](archive/RETIRED_APPS.md).
+
 Cracked on ESPN (`com.espn.score_center`, Disney DMP) 2026-09-04: a **pure-bytecode**
 patch that detects live commercial breaks and covers them with a full-screen slate
 (image or looping video-with-audio) + mutes the player. Verified on Onn 4K through
