@@ -84,3 +84,11 @@ result on 13.0.1 25028 and 13.2.2 27249.
 failures. The output keeps `com.netflix.ninja`, and the helper is the first instruction of the
 constructor.
 
+**A full launch: not achieved.** Two tries on an Android 11 x86 emulator image, which can run ARM
+apps, ended before Netflix was installed. Without hardware acceleration, Android's watchdog kills
+its own system service for being too slow. It says nothing about the patch. Don't repeat it on a
+machine without KVM.
+
+**On a TV: waiting.** The test build is with forumaster on
+[#420](https://github.com/ajstrick81/morphe-androidtv-patches/issues/420#issuecomment-8037912926).
+Sign-in, playback, ad removal and opening titles from Fire TV's home screen are all untested.
