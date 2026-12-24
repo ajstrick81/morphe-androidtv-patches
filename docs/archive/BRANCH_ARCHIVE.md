@@ -307,3 +307,25 @@ Still live: `test/pv-live-slate-diag` (#381) for a tester's CI build. Archive it
 | Tag `archive/…` | Tip SHA | Last commit | Notes |
 |---|---|---|---|
 | `test/netflix-ashmem-scan` | `e715845f` | 2026-12-20 | #376 test builds for forumaster's AFTKA runs. `821fc4d`: the scanner skips ART's ashmem heap, shipped in #409 (v1.72.1). `e715845`: V3 follow-up off on Amazon ARM32, shipped in #415 (v1.72.3) |
+
+## Cleanup of 2026-12-24
+
+**Merged through their PRs.** Nothing on these branches is missing from `main`.
+
+| Tag `archive/…` | Tip SHA | Last commit | Notes |
+|---|---|---|---|
+| `fix/netflix-376-followup-off-amazon` | `4833ef2c` | 2026-12-20 | Merged #415 (v1.72.3) |
+| `fix/netflix-414-pause-ad-foreground` | `058d759f` | 2026-12-22 | Merged #416 (v1.72.5) |
+| `docs/archive-netflix-ashmem-scan` | `7cd2a390` | 2026-12-20 | Merged #417 |
+| `ci/actions-node24` | `bcb11f3c` | 2026-12-22 | Merged #418 |
+| `chore/drop-mlbtv-foxone` | `3dd48db2` | 2026-12-22 | Merged #421 (v1.72.4) |
+| `feat/netflix-13.2.3-27285` | `8149ea7e` | 2026-12-22 | Merged #423 |
+| `experiment/netflix-13.2.3-audit-fixes` | `e956fd64` | 2026-12-22 | Merged #424 |
+
+**Never merged.**
+
+| Tag `archive/…` | Tip SHA | Last commit | Notes |
+|---|---|---|---|
+| `feat/netflix-420-firetv-launch-target` | `de1369dc` | 2026-12-22 | No PR. Opt-in patch that made the Netflix clone report itself to the Fire TV launcher. Fire TV rejected it (#420). What was learned is in [`experimental/netflix-420-firetv-launch-target/`](../../experimental/netflix-420-firetv-launch-target/README.md) |
+
+Still live for testers: `test/netflix-414-evalprobe` (#414) and `test/pv-live-slate-diag` (#381).
