@@ -18,33 +18,110 @@
 
 ## 📊 Patch status
 
-| App | What's removed | Version to patch | Updated |
-|-----|----------------|------------------|---------|
-| 🟢 [Disney+](#disney) | Ads (pre/mid-roll) · pause ads on `≤26.15.2` | [`26.20.0+rc3-2026.11.02`](https://www.apkmirror.com/apk/disney/disney-android-tv/disney-android-tv-26-20-0rc3-2026-11-02-release/) ⚠️ experimental · `26.16.0+rc2-2026.09.08` | 11/7/26 |
-| 🟢 [Prime Video](#prime-video) | Movie + TV-show ads (native strip) · `6.23.23` recommended | [`6.23.23+v15.5.0.70-armv7a`](https://www.apkmirror.com/apk/amazon-mobile-llc/prime-video-android-tv-android-tv/prime-video-android-tv-6-23-23v15-5-0-70-armv7a-release/) · [`6.24.7+v16.0.0.332-allAbis`](https://www.apkmirror.com/apk/amazon-mobile-llc/prime-video-android-tv-android-tv/prime-video-android-tv-6-24-7v16-0-0-332-allabis-release/prime-video-android-tv-6-24-7v16-0-0-332-allabis-android-apk-download/) · ⚠️ experimental: [`6.24.13+v16.0.1.93-allAbis`](https://www.apkmirror.com/apk/amazon-mobile-llc/prime-video-android-tv-android-tv/prime-video-android-tv-6-24-13v16-0-1-93-allabis-release/prime-video-android-tv-6-24-13v16-0-1-93-allabis-android-apk-download/) · [`6.24.15+v16.0.1.422-allAbis`](https://www.apkmirror.com/apk/amazon-mobile-llc/prime-video-android-tv-android-tv/prime-video-android-tv-6-24-15v16-0-1-422-allabis-release/) | 12/11/26 |
-| 🟢 [Netflix](#netflix) | Pre/mid-roll + pause ads · installs as a clone | [`13.0.1 build 25028`](https://www.apkmirror.com/apk/netflix-inc/netflix-android-tv/netflix-android-tv-13-0-1-build-25028-release/) · [`13.2.2 build 27250`](https://www.apkmirror.com/apk/netflix-inc/netflix-android-tv/netflix-android-tv-13-2-2-release/netflix-android-tv-13-2-2-android-apk-download/) · ⚠️ experimental: [`13.2.1 build 27207`](https://www.apkmirror.com/apk/netflix-inc/netflix-android-tv/netflix-android-tv-13-2-1-build-27207-release/netflix-android-tv-13-2-1-build-27207-android-apk-download/) | 12/20/26 |
-| 🟢 [HBO Max](#hbo-max) | All ads, incl. baked-in SSAI (ad-free stream) | [`7.9.0.61`](https://www.apkmirror.com/apk/warnermedia-direct-llc/hbo-max-stream-movies-tv-android-tv/hbo-max-stream-movies-tv-android-tv-7-9-0-61-release/hbo-max-stream-movies-tv-android-tv-7-9-0-61-android-apk-download/) · ⚠️ experimental: [`7.14.0.69`](https://www.apkmirror.com/apk/warnermedia-direct-llc/hbo-max-stream-movies-tv-android-tv/hbo-max-stream-movies-tv-android-tv-7-14-0-69-release/hbo-max-stream-movies-tv-android-tv-7-14-0-69-android-apk-download/) | 11/7/26 |
-| 🟢 [Peacock](#peacock) | VOD ads | `7.10.102` · [`7.8.100`](https://www.apkmirror.com/apk/peacock-tv-llc/peacock-tv-android-tv/peacock-tv-stream-tv-movies-android-tv-7-8-100-apk-release/) · ⚠️ experimental: `7.11.200` | 12/19/26 |
-| 🟢 [Tubi](#tubi) | Ads (+ opt-in analytics block) | [`10.40.5000`](https://www.apkmirror.com/apk/tubi-tv/tubi-free-movies-live-tv-android-tv/) | 12/19/26 |
-| 🟢 [ViX](#vix) | Ads, incl. server-stitched pre-rolls | [`4.52.0_tv`](https://www.apkmirror.com/apk/univision-communications-inc/vix-cine-y-tv-en-espanol-android-tv/vix-tv-deportes-y-noticias-android-tv-4-52-0_tv-release/) | 11/10/26 |
-| 🟢 [Pluto TV](#pluto-tv) | VOD ads · live breaks masked on `5.66` | [`5.66.0-leanback`](https://www.apkmirror.com/apk/pluto-inc/pluto-tv-android-tv/plutotv-stream-free-movies-tv-android-tv-5-66-0-release/plutotv-stream-free-movies-tv-android-tv-5-66-0-leanback-android-apk-download/) · [`17.3.0`](https://www.apkmirror.com/apk/pluto-inc/pluto-tv-android-tv/) | 12/24/26 |
-| 🟢 [Paramount+](#paramount) | VOD + pause ads · live untouched | [`16.17.0`](https://www.apkmirror.com/apk/cbs-interactive-inc/paramount-2/paramount-android-tv-16-17-0-release/paramount-android-tv-16-17-0-2-android-apk-download/) · `16.19.0` · ⚠️ experimental: [`17.3.0`](https://www.apkmirror.com/apk/cbs-interactive-inc/paramount-2/paramount-android-tv-17-3-0-release/paramount-android-tv-17-3-0-3-android-apk-download/) | 11/12/26 |
-| 🟢 [Twitch](#twitch) | Ad overlay + blanked live ads · TV build only | [`13.0.0.2`](https://www.apkmirror.com/apk/twitch-interactive-inc/twitch-android-tv/twitch-live-streaming-android-tv-13-0-0-2-release/) | 10/28/26 |
-| 🟢 [ESPN](#espn) | Live breaks masked (slate + mute) · VOD ads | [`6.11.1`](https://www.apkmirror.com/apk/disney/espn-android-tv/espn-android-tv-6-11-1-release/) | 9/28/26 |
-| 🟢 [RTÉ Player](#rte-player) | VOD ads · 🇮🇪 geo-locked | [`3.160.3`](https://www.apkmirror.com/apk/rte/rte-player-android-tv/rte-player-android-tv-3-160-3-release/) | 9/14/26 |
-| 🟢 [RaiPlay](#raiplay) | VOD ads · live-channel 404 fix | `5.0.1` · `5.0.0` | 9/27/26 |
-| 🟢 [Mediaset Infinity](#mediaset-infinity) | VOD + live ads, pause + welcome ads · 🇮🇹 geo-locked | `8.1.20` · [`8.1.13`](https://apkpure.com/mediaset-infinity-tv/it.mediaset.infinitytv/download) | 11/19/26 |
-| 🟡 [Mediaset Infinity España TV](#mediaset-infinity-espana-tv) | VOD + live ads, launch + pause ads · 🇪🇸 geo-locked · some live pre-rolls remain | ⚠️ experimental: `8.1.19` (Android TV) · `8.1.20` (Fire TV) | 12/16/26 |
-| 🟡 [Xumo Play](#xumo-play) | Client-inserted ads (VOD + live) · one user report so far | `4.9.147` | 12/24/26 |
-| 🟢 [discovery+](#discovery-plus) | Ads via the ad-free stream · Italian free tier (opt-in) | `22.1.0.71` ⚠️ experimental | 11/20/26 |
-| 🟡 [Joyn](#joyn) | Pre/mid-roll ads (Joyn's Ad SDK turned off) · 🇩🇪 geo-locked · not yet device-verified | [`6.5.2-ATV-605282491`](https://www.apkmirror.com/apk/sevenone-entertainment-group-gmbh/joyn-deine-streaming-app-android-tv/joyn-deine-streaming-app-android-tv-6-5-2-atv-605282491-release/) ⚠️ experimental | 11/20/26 |
-| 🟢 [Fawesome](#fawesome) | Pre/mid-roll, banner + pause ads · update prompt | `19.7` | 10/26/26 |
-| 🟢 [F1 TV](#f1-tv) | No ads involved: unlocks 4K (UHD) · needs F1 TV Premium | `3.0.49.4-SP166.4.1-release-R54.2-tv` | 10/16/26 |
-| 🟡 [YouTube TV](#youtube-tv) | Live breaks masked with a slate (manual, hold OK) · ads not removed | `3.83.01` ⚠️ experimental | 12/13/26 |
-| 🟡 [YouTube (Android TV)](#youtube) | Video ads + sponsored feed items · needs MicroG RE | ⚠️ experimental: [`7.31.300`](https://www.apkmirror.com/apk/google-inc/youtube-for-android-tv/youtube-for-android-tv-7-31-300-release/) · `7.05.301` (static only) | 11/16/26 |
-| 🟡 [BBC iPlayer](#bbc-iplayer) | TV compatibility · 🇬🇧 UK only | [`1.0.1` (101)](https://www.apkmirror.com/apk/british-broadcasting-corporation/bbc-iplayer-android-tv-2/bbc-iplayer-android-tv-1-0-1-release/bbc-iplayer-android-tv-1-0-1-android-apk-download/) ⚠️ experimental | 11/27/26 |
+<p align="center">
+  <img src="https://img.shields.io/badge/Working-17-22c55e?style=flat-square" alt="17 Working">
+  <img src="https://img.shields.io/badge/Testing-6-f59e0b?style=flat-square" alt="6 Testing">
+  <img src="https://img.shields.io/badge/Total_Apps-23-3b82f6?style=flat-square" alt="23 Apps">
+</p>
 
-<sub>🟢 Working &nbsp;·&nbsp; 🟡 Partial / testing &nbsp;·&nbsp; 🔴 Under development / broken &nbsp;·&nbsp; Version links go to the exact Android TV release on APKMirror.</sub>
+<p align="center"><sub>🟢 Working &nbsp;·&nbsp; 🟡 Partial / testing &nbsp;·&nbsp; 🔴 Under development / broken &nbsp;·&nbsp; Version buttons link to the exact Android TV release on APKMirror.</sub></p>
+
+### ⭐ Most Popular
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <br>
+      <a href="#prime-video"><b>▶️ Prime Video</b></a><br>
+      <sub>Movie & TV ads · native strip</sub><br><br>
+      <a href="https://www.apkmirror.com/apk/amazon-mobile-llc/prime-video-android-tv-android-tv/prime-video-android-tv-6-23-23v15-5-0-70-armv7a-release/"><kbd>6.23.23</kbd></a>
+      <img src="https://img.shields.io/badge/Working-22c55e?style=flat-square" height="18" align="absmiddle" alt="Working"><br>
+      <sub><a href="#prime-video">6.24.7 & exp builds →</a> · 12/11/26</sub>
+      <br><br>
+    </td>
+    <td align="center" width="33%">
+      <br>
+      <a href="#netflix"><b>🍿 Netflix</b></a><br>
+      <sub>Pre/mid-roll + pause · clone</sub><br><br>
+      <a href="https://www.apkmirror.com/apk/netflix-inc/netflix-android-tv/netflix-android-tv-13-0-1-build-25028-release/"><kbd>13.0.1 (25028)</kbd></a>
+      <img src="https://img.shields.io/badge/Working-22c55e?style=flat-square" height="18" align="absmiddle" alt="Working"><br>
+      <sub><a href="#netflix">13.2.2 & exp 13.2.1 →</a> · 12/20/26</sub>
+      <br><br>
+    </td>
+    <td align="center" width="33%">
+      <br>
+      <a href="#disney"><b>🎬 Disney+</b></a><br>
+      <sub>Pre/mid-roll · pause on ≤26.15.2</sub><br><br>
+      <a href="https://www.apkmirror.com/apk/disney/disney-android-tv/disney-android-tv-26-20-0rc3-2026-11-02-release/"><kbd>26.20.0+rc3</kbd></a>
+      <img src="https://img.shields.io/badge/Working-22c55e?style=flat-square" height="18" align="absmiddle" alt="Working"><br>
+      <sub>⚠️ exp · <a href="#disney">26.16.0+rc2 fallback →</a> · 11/7/26</sub>
+      <br><br>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33%">
+      <br>
+      <a href="#hbo-max"><b>🎭 HBO Max</b></a><br>
+      <sub>All ads incl. SSAI (ad-free stream)</sub><br><br>
+      <a href="https://www.apkmirror.com/apk/warnermedia-direct-llc/hbo-max-stream-movies-tv-android-tv/hbo-max-stream-movies-tv-android-tv-7-9-0-61-release/hbo-max-stream-movies-tv-android-tv-7-9-0-61-android-apk-download/"><kbd>7.9.0.61</kbd></a>
+      <img src="https://img.shields.io/badge/Working-22c55e?style=flat-square" height="18" align="absmiddle" alt="Working"><br>
+      <sub><a href="#hbo-max">7.14.0.69 exp →</a> · 11/7/26</sub>
+      <br><br>
+    </td>
+    <td align="center" width="33%">
+      <br>
+      <a href="#peacock"><b>🦚 Peacock</b></a><br>
+      <sub>VOD ads · optional clone</sub><br><br>
+      <a href="https://www.apkmirror.com/apk/peacock-tv-llc/peacock-tv-android-tv/peacock-tv-stream-tv-movies-android-tv-7-8-100-apk-release/"><kbd>7.8.100</kbd></a>
+      <img src="https://img.shields.io/badge/Working-22c55e?style=flat-square" height="18" align="absmiddle" alt="Working"><br>
+      <sub><a href="#peacock">7.10.102 & 7.11.200 exp →</a> · 12/19/26</sub>
+      <br><br>
+    </td>
+    <td align="center" width="33%">
+      <br>
+      <a href="#paramount"><b>⭐ Paramount+</b></a><br>
+      <sub>VOD + pause · live untouched</sub><br><br>
+      <a href="https://www.apkmirror.com/apk/cbs-interactive-inc/paramount-2/paramount-android-tv-16-17-0-release/paramount-android-tv-16-17-0-2-android-apk-download/"><kbd>16.17.0</kbd></a>
+      <img src="https://img.shields.io/badge/Working-22c55e?style=flat-square" height="18" align="absmiddle" alt="Working"><br>
+      <sub><a href="#paramount">16.19.0 & 17.3.0 exp →</a> · 11/12/26</sub>
+      <br><br>
+    </td>
+  </tr>
+</table>
+
+### 📺 More Streaming Apps
+
+| App | Status | Recommended build | Coverage | Other / notes | Updated |
+|:---|:---:|:---|:---|:---|:---:|
+| **[Tubi](#tubi)** | 🟢 | <a href="https://www.apkmirror.com/apk/tubi-tv/tubi-free-movies-live-tv-android-tv/"><kbd>10.40.5000</kbd></a> | Ads (+ opt-in analytics block) | — | 12/19/26 |
+| **[Pluto TV](#pluto-tv)** | 🟢 | <a href="https://www.apkmirror.com/apk/pluto-inc/pluto-tv-android-tv/plutotv-stream-free-movies-tv-android-tv-5-66-0-release/plutotv-stream-free-movies-tv-android-tv-5-66-0-leanback-android-apk-download/"><kbd>5.66.0-leanback</kbd></a> | VOD ads · live masked on `5.66` | <a href="https://www.apkmirror.com/apk/pluto-inc/pluto-tv-android-tv/"><kbd>17.3.0</kbd></a> | 12/24/26 |
+| **[ViX](#vix)** | 🟢 | <a href="https://www.apkmirror.com/apk/univision-communications-inc/vix-cine-y-tv-en-espanol-android-tv/vix-tv-deportes-y-noticias-android-tv-4-52-0_tv-release/"><kbd>4.52.0_tv</kbd></a> | Ads incl. server-stitched pre-rolls | — | 11/10/26 |
+| **[Fawesome](#fawesome)** | 🟢 | <kbd>19.7</kbd> | Pre/mid-roll, banner + pause ads | Update prompt only on `20.1` | 10/26/26 |
+| **[Xumo Play](#xumo-play)** | 🟡 | <kbd>4.9.147</kbd> | Client-inserted (VOD + live) | One user report so far | 12/24/26 |
+
+### 📡 Live TV, Sports & Specialty
+
+| App | Status | Recommended build | Coverage | Notes | Updated |
+|:---|:---:|:---|:---|:---|:---:|
+| **[Twitch](#twitch)** | 🟢 | <a href="https://www.apkmirror.com/apk/twitch-interactive-inc/twitch-android-tv/twitch-live-streaming-android-tv-13-0-0-2-release/"><kbd>13.0.0.2</kbd></a> | Ad overlay + blanked live ads | TV "Starshot" build only | 10/28/26 |
+| **[ESPN](#espn)** | 🟢 | <a href="https://www.apkmirror.com/apk/disney/espn-android-tv/espn-android-tv-6-11-1-release/"><kbd>6.11.1</kbd></a> | Live breaks masked + VOD ads | Slate + mute | 9/28/26 |
+| **[F1 TV](#f1-tv)** | 🟢 | <kbd>3.0.49.4-SP166.4.1-release-R54.2-tv</kbd> | Unlocks 4K (UHD) | Needs F1 TV Premium | 10/16/26 |
+| **[YouTube TV](#youtube-tv)** | 🟡 | <kbd>3.83.01</kbd> ⚠️ | Live breaks masked (manual) | Hold OK · ads not removed | 12/13/26 |
+| **[YouTube (TV)](#youtube)** | 🟡 | <a href="https://www.apkmirror.com/apk/google-inc/youtube-for-android-tv/youtube-for-android-tv-7-31-300-release/"><kbd>7.31.300</kbd></a> ⚠️ | Video ads + sponsored feeds | Needs MicroG RE · `7.05.301` static | 11/16/26 |
+
+### 🌍 Regional / Geo-Locked
+
+| App | Status | Region | Recommended build | Coverage | Updated |
+|:---|:---:|:---:|:---|:---|:---:|
+| **[RTÉ Player](#rte-player)** | 🟢 | 🇮🇪 IE | <a href="https://www.apkmirror.com/apk/rte/rte-player-android-tv/rte-player-android-tv-3-160-3-release/"><kbd>3.160.3</kbd></a> | VOD ads | 9/14/26 |
+| **[RaiPlay](#raiplay)** | 🟢 | 🇮🇹 IT | <kbd>5.0.1</kbd> · <kbd>5.0.0</kbd> | VOD ads + live-channel 404 fix | 9/27/26 |
+| **[Mediaset Infinity](#mediaset-infinity)** | 🟢 | 🇮🇹 IT | <kbd>8.1.20</kbd> · <a href="https://apkpure.com/mediaset-infinity-tv/it.mediaset.infinitytv/download"><kbd>8.1.13</kbd></a> | VOD + live, pause + welcome ads | 11/19/26 |
+| **[discovery+](#discovery-plus)** | 🟢 | 🇮🇹 IT | <kbd>22.1.0.71</kbd> ⚠️ | Ad-free stream (Italian free tier, opt-in) | 11/20/26 |
+| **[Mediaset España](#mediaset-infinity-espana-tv)** | 🟡 | 🇪🇸 ES | <kbd>8.1.19</kbd> (ATV) · <kbd>8.1.20</kbd> (Fire TV) ⚠️ | VOD + live, launch + pause ads | 12/16/26 |
+| **[Joyn](#joyn)** | 🟡 | 🇩🇪 DE | <a href="https://www.apkmirror.com/apk/sevenone-entertainment-group-gmbh/joyn-deine-streaming-app-android-tv/joyn-deine-streaming-app-android-tv-6-5-2-atv-605282491-release/"><kbd>6.5.2-ATV-605282491</kbd></a> ⚠️ | Pre/mid-roll (unverified on device) | 11/20/26 |
+| **[BBC iPlayer](#bbc-iplayer)** | 🟡 | 🇬🇧 UK | <a href="https://www.apkmirror.com/apk/british-broadcasting-corporation/bbc-iplayer-android-tv-2/bbc-iplayer-android-tv-1-0-1-release/bbc-iplayer-android-tv-1-0-1-android-apk-download/"><kbd>1.0.1 (101)</kbd></a> ⚠️ | TV compatibility | 11/27/26 |
+
+---
 
 <a id="install"></a>
 
@@ -57,7 +134,7 @@ Every patch uses the same workflow in **Morphe Manager** (version **2.5.0 or new
    - in Morphe Manager, tap the folder icon (bottom left), tap **+** next to **Patch Sources**, stay on the **Remote** tab, enter `https://github.com/ajstrick81/morphe-androidtv-patches` and tap **Add**.
 
    Only add patch sources you trust: a source decides what goes into your patched apps.
-2. Open the app's **version link** in the table above and download the **`.apkm`** bundle (for iPlayer, see its [app notes](#bbc-iplayer)). If a release lists more than one, pick the one whose architecture includes **`armeabi-v7a`**.
+2. Open the app's **version link** in the status section above and download the **`.apkm`** bundle (for iPlayer, see its [app notes](#bbc-iplayer)). If a release lists more than one, pick the one whose architecture includes **`armeabi-v7a`**.
 3. In Morphe Manager, check that **Optimize for device architecture** is **off**.
 4. Select the `.apkm` file and apply the patch.
 5. **Patched on a phone or tablet?** Save the patched APK instead of installing it, then copy it to the TV and install it there, for example with the *Send Files to TV* app or `adb install <file>.apk`.
@@ -72,6 +149,8 @@ Then read the app's entry under [App notes](#apps). Most apps have one thing tha
 
 > [!IMPORTANT]
 > **Keep "Optimize for device architecture" off.** It's an Expert-mode setting in Morphe Manager, off by default. When it's on, Manager keeps only the CPU architecture of the device doing the patching. Patch on a phone (arm64), install on a TV box, and the result can be missing the `armeabi-v7a` native libraries that many TV apps and several of these patches (Prime Video, Netflix) depend on. Symptoms: the app won't install, closes on launch, or runs with the ad patch silently doing nothing. Turn the option off and patch again.
+
+---
 
 <a id="apps"></a>
 
@@ -339,6 +418,7 @@ Read more: [system design teardown](docs/PLUTO_TV_ATV_SYSTEM_DESIGN.md)
 - **Ads can come back.** The ad logic is JavaScript served from `youtube.com/tv`, so it can change without an app update. If an ad shows up, update to the newest patch first.
 
 </details>
+
 <a id="youtube-tv"></a>
 <details>
 <summary><b>📡 YouTube TV</b> · live breaks masked with a slate · manual for now</summary>
@@ -366,6 +446,8 @@ Read more: [system design teardown](docs/PLUTO_TV_ATV_SYSTEM_DESIGN.md)
 - **Use in the UK.** BBC sign-in, geographic checks and DRM still apply.
 
 </details>
+
+---
 
 <a id="why"></a>
 
