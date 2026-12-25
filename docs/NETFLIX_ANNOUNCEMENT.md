@@ -1,8 +1,8 @@
 # 🍿 Netflix (Android TV) Ad Patch — Current State
 
-*Last updated: 2026-12-19 · Target APKs
+*Last updated: 2026-12-25 · Target APKs
 `13.0.1 build 25028` (stable), `13.2.2 build 27250` (stable), and
-`13.2.1 build 27207` (**experimental**) — all armeabi-v7a*
+`13.2.3 build 27285` and `13.2.1 build 27207` (**experimental**) — all armeabi-v7a*
 
 > This is the up-to-date write-up for the Netflix Android TV patch. It replaces
 > the details in the original Reddit post where they differ. That earlier Reddit
@@ -107,12 +107,13 @@ you open the clone instead. Log into the clone once and you're set.
 2. **Get the right APK.** On APKMirror, open the **Netflix (Android TV)** listing
    (publisher *Netflix, Inc.*, package `com.netflix.ninja`) and get version
    **`13.0.1 build 25028`** (stable), **`13.2.2 build 27250`** (stable — see note
-   below), or **`13.2.1 build 27207`** (experimental). Check the build number:
+   below), or, as experimental targets, **`13.2.3 build 27285`** or
+   **`13.2.1 build 27207`**. Check the build number:
    APKMirror also lists a `13.2.2 build 27249`, which is not supported. Some copies of
    build 27250 show their version as just `13.2.2` in Morphe: that's the same build and is
    recognised too ([#408](https://github.com/ajstrick81/morphe-androidtv-patches/issues/408)). This listing has
    **no App Bundle** — download the single **`armeabi-v7a`** APK. Morphe Manager
-   flags 13.2.1 as experimental. Note that the household suppression
+   flags 13.2.3 and 13.2.1 as experimental. Note that the household suppression
    layers (`Suppress Household Prompt`) are client-side prompt and UI suppression
    only.
 3. **Patch it.** In Morphe, select **Netflix** and apply the patch set:
@@ -231,6 +232,17 @@ auto-clearing (`nrdp$1.script.clearScriptCache()` + `e.cache(100)` neutralizatio
 `libgibbon.so`). Confirmed clean across cold reboots, profile selections, and title
 playbacks with the V3 ad-kill and pause overlay fully active. Note that household
 suppression is client-side only; server-side misdetection is determined by your public IP.
+
+**13.2.3 build 27285 (experimental, 2026-12-25):** this build crashed at launch when patched until
+the patch learned to answer its new tamper checks. Tested on one device, an Onn 4K Plus, with the
+household patch on. Titles played with no pre-rolls and no ad markers, a check from the middle of a
+title showed no ads, and pausing showed no ad. Still open: earlier test builds closed by themselves about once a
+day and the cause isn't known, and we can't yet say whether `Suppress Household Prompt` works here.
+
+**Pause ads, all versions:** Netflix has a newer way of showing pause ads that the patch used to miss.
+It is now blocked too. This was confirmed on 13.2.3 only. It may also be behind the pause ads
+reported after standby ([#414](https://github.com/ajstrick81/morphe-androidtv-patches/issues/414)),
+which isn't confirmed.
 
 ---
 
