@@ -71,6 +71,17 @@ playing. Confirm everything in the SKILL.md **Done means** list. Specifically:
   `experimental/netflix-native-adstrip/autotest/`; keep its hard rules (no blind navigation,
   foreground guard, verify before acting).
 
+## Testing with Adam at the TV
+
+DRM video blanks screenshots, so Adam's eyes are the oracle and logcat is the clock.
+
+- Find a title that **shows the ad on the old build**, then replay the same one on the new build. A
+  clean title that was never seen with ads proves little, because the server doesn't always send one.
+- Write each report ("ad, 1 of 3") to a timestamped notes file next to the log as it arrives.
+- Any restart or crash resets every in-memory patch. Check the process ID before comparing results.
+- Installing closes the app. Ask first when something is playing.
+- Say which results come from the log and which only from the screen.
+
 ## When something breaks
 
 1. **Stock first.** Install the original APK and reproduce under the reporter's exact conditions.
@@ -81,6 +92,8 @@ playing. Confirm everything in the SKILL.md **Done means** list. Specifically:
    a bystander. One build replaces several.
 4. **Two patches on one method?** Test each alone and both together (index-0 label `VerifyError`).
 5. **Evidence quiet but ads present** → the seam drifted: Path A.
+   **Evidence present and ads present** → compare landing time with first use: too late, or a second
+   route. See "The patch landed and the ad still shows" in `native.md`.
 6. **Ads gone but spinner/black gap/stutter** → cut too far downstream: move to the schedule.
 
 ## Monitor scripts

@@ -56,6 +56,9 @@ object Constants {
             // in a DexGuard check; CleanTamperVerdictPatch fixes it. Launch and ad-kill
             // verify=OK on an onn 4K Plus (2026-12-22); playback with ads not watched yet.
             // See docs/analysis/netflix/2026-12_13.2.3-bringup.md.
+            // 2026-12-25, onn 4K Plus (armeabi-v7a), household patch on: ad-free pre-roll, mid-title and
+            // pause checks (#430). Not verified: arm64, the cause of an occasional abort (signal 6), and
+            // whether the household patch still suppresses the prompt on this build.
             AppTarget("13.2.3 build 27285", isExperimental = true),
         )
     )
