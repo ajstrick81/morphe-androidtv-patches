@@ -27,21 +27,21 @@
 | 🟢 [Peacock](#peacock) | VOD ads | `7.10.102` · [`7.8.100`](https://www.apkmirror.com/apk/peacock-tv-llc/peacock-tv-android-tv/peacock-tv-stream-tv-movies-android-tv-7-8-100-apk-release/) · ⚠️ experimental: `7.11.200` | 12/19/26 |
 | 🟢 [Tubi](#tubi) | Ads (+ opt-in analytics block) | [`10.40.5000`](https://www.apkmirror.com/apk/tubi-tv/tubi-free-movies-live-tv-android-tv/) | 12/19/26 |
 | 🟢 [ViX](#vix) | Ads, incl. server-stitched pre-rolls | [`4.52.0_tv`](https://www.apkmirror.com/apk/univision-communications-inc/vix-cine-y-tv-en-espanol-android-tv/vix-tv-deportes-y-noticias-android-tv-4-52-0_tv-release/) | 11/10/26 |
-| 🟢 [Pluto TV](#pluto-tv) | VOD ads · live breaks masked on `5.66` | [`5.66.0-leanback`](https://www.apkmirror.com/apk/pluto-inc/pluto-tv-android-tv/plutotv-stream-free-movies-tv-android-tv-5-66-0-release/plutotv-stream-free-movies-tv-android-tv-5-66-0-leanback-android-apk-download/) · ⚠️ experimental: [`17.3.0`](https://www.apkmirror.com/apk/pluto-inc/pluto-tv-android-tv/) | 11/25/26 |
+| 🟢 [Pluto TV](#pluto-tv) | VOD ads · live breaks masked on `5.66` | [`5.66.0-leanback`](https://www.apkmirror.com/apk/pluto-inc/pluto-tv-android-tv/plutotv-stream-free-movies-tv-android-tv-5-66-0-release/plutotv-stream-free-movies-tv-android-tv-5-66-0-leanback-android-apk-download/) · [`17.3.0`](https://www.apkmirror.com/apk/pluto-inc/pluto-tv-android-tv/) | 12/24/26 |
 | 🟢 [Paramount+](#paramount) | VOD + pause ads · live untouched | [`16.17.0`](https://www.apkmirror.com/apk/cbs-interactive-inc/paramount-2/paramount-android-tv-16-17-0-release/paramount-android-tv-16-17-0-2-android-apk-download/) · `16.19.0` · ⚠️ experimental: [`17.3.0`](https://www.apkmirror.com/apk/cbs-interactive-inc/paramount-2/paramount-android-tv-17-3-0-release/paramount-android-tv-17-3-0-3-android-apk-download/) | 11/12/26 |
 | 🟢 [Twitch](#twitch) | Ad overlay + blanked live ads · TV build only | [`13.0.0.2`](https://www.apkmirror.com/apk/twitch-interactive-inc/twitch-android-tv/twitch-live-streaming-android-tv-13-0-0-2-release/) | 10/28/26 |
 | 🟢 [ESPN](#espn) | Live breaks masked (slate + mute) · VOD ads | [`6.11.1`](https://www.apkmirror.com/apk/disney/espn-android-tv/espn-android-tv-6-11-1-release/) | 9/28/26 |
 | 🟢 [RTÉ Player](#rte-player) | VOD ads · 🇮🇪 geo-locked | [`3.160.3`](https://www.apkmirror.com/apk/rte/rte-player-android-tv/rte-player-android-tv-3-160-3-release/) | 9/14/26 |
 | 🟢 [RaiPlay](#raiplay) | VOD ads · live-channel 404 fix | `5.0.1` · `5.0.0` | 9/27/26 |
 | 🟢 [Mediaset Infinity](#mediaset-infinity) | VOD + live ads, pause + welcome ads · 🇮🇹 geo-locked | `8.1.20` · [`8.1.13`](https://apkpure.com/mediaset-infinity-tv/it.mediaset.infinitytv/download) | 11/19/26 |
-| 🟡 [Mediaset Infinity España TV](#mediaset-infinity-espana-tv) | VOD + live ads, launch + pause ads · 🇪🇸 geo-locked · some live pre-rolls remain | `8.1.19` (Android TV) · `8.1.20` (Fire TV) ⚠️ experimental | 12/16/26 |
-| 🟡 [Xumo Play](#xumo-play) | Client-inserted ads (VOD + live) · not yet device-verified | `4.9.147` | 10/29/26 |
+| 🟡 [Mediaset Infinity España TV](#mediaset-infinity-espana-tv) | VOD + live ads, launch + pause ads · 🇪🇸 geo-locked · some live pre-rolls remain | ⚠️ experimental: `8.1.19` (Android TV) · `8.1.20` (Fire TV) | 12/16/26 |
+| 🟡 [Xumo Play](#xumo-play) | Client-inserted ads (VOD + live) · one user report so far | `4.9.147` | 12/24/26 |
 | 🟢 [discovery+](#discovery-plus) | Ads via the ad-free stream · Italian free tier (opt-in) | `22.1.0.71` ⚠️ experimental | 11/20/26 |
 | 🟡 [Joyn](#joyn) | Pre/mid-roll ads (Joyn's Ad SDK turned off) · 🇩🇪 geo-locked · not yet device-verified | [`6.5.2-ATV-605282491`](https://www.apkmirror.com/apk/sevenone-entertainment-group-gmbh/joyn-deine-streaming-app-android-tv/joyn-deine-streaming-app-android-tv-6-5-2-atv-605282491-release/) ⚠️ experimental | 11/20/26 |
 | 🟢 [Fawesome](#fawesome) | Pre/mid-roll, banner + pause ads · update prompt | `19.7` | 10/26/26 |
 | 🟢 [F1 TV](#f1-tv) | No ads involved: unlocks 4K (UHD) · needs F1 TV Premium | `3.0.49.4-SP166.4.1-release-R54.2-tv` | 10/16/26 |
 | 🟡 [YouTube TV](#youtube-tv) | Live breaks masked with a slate (manual, hold OK) · ads not removed | `3.83.01` ⚠️ experimental | 12/13/26 |
-| 🟡 [YouTube (Android TV)](#youtube) | Video ads + sponsored feed items · needs MicroG RE | [`7.31.300`](https://www.apkmirror.com/apk/google-inc/youtube-for-android-tv/youtube-for-android-tv-7-31-300-release/) ⚠️ experimental · `7.05.301` static only | 11/16/26 |
+| 🟡 [YouTube (Android TV)](#youtube) | Video ads + sponsored feed items · needs MicroG RE | ⚠️ experimental: [`7.31.300`](https://www.apkmirror.com/apk/google-inc/youtube-for-android-tv/youtube-for-android-tv-7-31-300-release/) · `7.05.301` (static only) | 11/16/26 |
 | 🟡 [BBC iPlayer](#bbc-iplayer) | TV compatibility · 🇬🇧 UK only | [`1.0.1` (101)](https://www.apkmirror.com/apk/british-broadcasting-corporation/bbc-iplayer-android-tv-2/bbc-iplayer-android-tv-1-0-1-release/bbc-iplayer-android-tv-1-0-1-android-apk-download/) ⚠️ experimental | 11/27/26 |
 
 <sub>🟢 Working &nbsp;·&nbsp; 🟡 Partial / testing &nbsp;·&nbsp; 🔴 Under development / broken &nbsp;·&nbsp; Version links go to the exact Android TV release on APKMirror.</sub>
@@ -175,7 +175,7 @@ Open the [Tubi (Android TV) listing](https://www.apkmirror.com/apk/tubi-tv/tubi-
 <summary><b>📡 Pluto TV</b> · VOD ads removed · live breaks can be masked</summary>
 
 - **Version:** [`5.66.0-leanback`](https://www.apkmirror.com/apk/pluto-inc/pluto-tv-android-tv/plutotv-stream-free-movies-tv-android-tv-5-66-0-release/plutotv-stream-free-movies-tv-android-tv-5-66-0-leanback-android-apk-download/). Pick a **`-leanback`** build, not the phone or Fire TV build.
-- **Experimental `17.3.0`:** v17 is a ground-up rebuild of the app, so it has its own patch, **Skip ads (v17)**. Morphe applies whichever generation matches the APK you picked. Pick the **Android TV** build (version code starting `52`), not the phone build (`42`). Removes on-demand ads, ad markers and pause ads. The live-break mask below does nothing on v17. `17.2.0` is no longer supported.
+- **Version `17.3.0`:** v17 is a ground-up rebuild of the app, so it has its own patch, **Skip ads (v17)**. Morphe applies whichever generation matches the APK you picked. Pick the **Android TV** build (version code starting `52`), not the phone build (`42`). Removes on-demand ads, ad markers and pause ads. The live-break mask below does nothing on v17. `17.2.0` is no longer supported.
 - **Continue Watching on v17 (#300):** earlier v17 builds stopped Pluto from saving your place, so watched titles never appeared in Continue Watching. Skip ads (v17) now uses the smaller hook set from [semicoloncolonel's tv-morphe-patches](https://github.com/semicoloncolonel/tv-morphe-patches), which keeps it working. Thanks to [mat-88](https://github.com/mat-88) for reporting and testing.
 - **Continue Watching on Fire TV (#300):** on a Fire TV, the Google Play Android TV build may not save your place, even with Skip ads (v17) left out. Amazon's Appstore build (`17.6.0`) does, but Skip ads (v17) doesn't support `17.6.0` yet; we're working on it. Thanks to [willster78](https://github.com/willster78) for the testing.
 - **Continue Watching and DNS blockers:** if you use a DNS or VPN blocker (Pi-hole, AdGuard, NextDNS, Windscribe R.O.B.E.R.T.), allow `tm.pluto.tv` and `sparrow.pluto.tv`. Pluto saves your watch position through them.
@@ -275,12 +275,12 @@ Read more: [system design teardown](docs/PLUTO_TV_ATV_SYSTEM_DESIGN.md)
 
 <a id="xumo-play"></a>
 <details>
-<summary><b>📼 Xumo Play</b> · client-inserted ads · not yet verified on a device</summary>
+<summary><b>📼 Xumo Play</b> · client-inserted ads · confirmed by one user</summary>
 
 - **Version:** `4.9.147`.
 - **Skip ads:** removes Xumo's client-inserted ads in both the VOD and Live TV players, so content continues where an ad would play.
 - **Limits:** ads that are server-stitched into the stream (FreeWheel SSAI) can't be removed client-side and may remain. Xumo is moving toward SSAI, so coverage can vary by title and region.
-- **Status:** not yet device-verified on `4.9.147`. Please report results in an issue.
+- **Status:** tested by the requester in October 2026, with no ads on demand or on live TV ([#247](https://github.com/ajstrick81/morphe-androidtv-patches/issues/247)). That is the only report so far, and it didn't name a device or app version, so more results are welcome in an issue. Thanks to [Tbo29](https://github.com/Tbo29) for the request and the testing.
 
 </details>
 

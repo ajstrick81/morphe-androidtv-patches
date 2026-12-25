@@ -178,5 +178,9 @@ Learned during the 2026-09 cleanup (PR #191); keep the repo this way.
 - Before pushing docs, run `python3 scripts/check_docs.py` (relative links,
   anchors, Mermaid structure). CI's `Repo checks` job runs it, the hook tests,
   and a secret scan of the branch.
+- After changing an `AppTarget` or the README status table, run
+  `python3 scripts/check_targets.py`. It fails when a listed version isn't a
+  target or its experimental flag differs. A new app needs a line in its
+  `PACKAGES` map. CI runs it too.
 - Test fixtures that look like credentials are assembled from fragments at
   runtime, never written literally.

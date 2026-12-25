@@ -37,6 +37,13 @@ Spinner + no picture + a clean crash scan is more often the onn's graphics memor
 Check before and after every playback test:
 
 ```bash
+ADB=$ADB testing/scripts/devicehealth.sh check   # 0 = pass, 10 = starved
+```
+
+Any other exit code is not a verdict; `docs/ONN_PLAYBACK_HEALTH_CMA.md` lists them. To check by
+hand:
+
+```bash
 $ADB shell cat /proc/meminfo | grep -E "CmaFree|MemAvailable"
 $ADB logcat -d | grep -E "aml_cma_alloc.*alloc failed|libdmabufheap allocation failed|api_disconnect failed"
 ```
@@ -44,8 +51,6 @@ $ADB logcat -d | grep -E "aml_cma_alloc.*alloc failed|libdmabufheap allocation f
 Starved: `CmaFree` ~35 MB of 536 MB, `MemAvailable` ~425 MB, plus those log lines. Healthy after
 reboot: ~121 MB and ~746 MB. **The fix is `$ADB reboot`, not a rebuild.** Install → force-stop →
 relaunch churn causes it, so any result after repeated installs without a reboot is not evidence.
-(`docs/AGENT_PATCH_WORKFLOW.md` names a `testing/scripts/devicehealth.sh` that isn't in the repo;
-the two commands above are the check.)
 
 Healthy playback looks like `VDA ServiceDeviceTask INs=`/`OUTs=` climbing in lockstep and a clean
 mid-stream `res chg`.

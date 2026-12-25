@@ -37,6 +37,12 @@ jobs:
       - name: Docs links and Mermaid
         run: python3 scripts/check_docs.py
 
+      # README "Patch status" versions vs the AppTarget entries in the code.
+      - name: README versions match patch targets
+        run: |
+          python3 scripts/test_check_targets.py
+          python3 scripts/check_targets.py
+
   build:
     name: Build
     runs-on: ubuntu-latest
