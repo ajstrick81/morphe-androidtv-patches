@@ -53,6 +53,7 @@ PACKAGES = {
     "youtube-tv": "com.google.android.youtube.tvunplugged",
     "youtube": "com.google.android.youtube.tv",
     "bbc-iplayer": "bbc.iplayer.android",
+    "xbox-fire-tv": "gamepass.fire.tv",
 }
 
 # A string literal, or a comment. Strings come first so "https://" survives.

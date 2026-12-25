@@ -258,3 +258,18 @@
     public static void setBreakActive(boolean);
     public static boolean isShowing();
 }
+
+# Xbox for Fire TV: "Xbox pre-game ad slate". XboxAdSlateHelper.attach is called only
+# from smali injected into Cordova's SystemWebViewClient.onPageFinished (see
+# xbox/ads/AdSlatePatch.kt), so R8 would strip it.
+-keep class ajstrick81.morphe.extension.xbox.ads.XboxAdSlateHelper {
+    public static void attach(android.webkit.WebView);
+}
+
+# Xbox for Fire TV: "Xbox ad delivery logger" (opt-in, debug). XboxAdTrace.attach and
+# onRequest are called only from smali injected into Cordova's SystemWebViewClient (see
+# xbox/debug/AdDeliveryLoggerPatch.kt), so R8 would strip them.
+-keep class ajstrick81.morphe.extension.xbox.debug.XboxAdTrace {
+    public static void attach(android.webkit.WebView);
+    public static void onRequest(android.webkit.WebResourceRequest);
+}

@@ -4823,6 +4823,191 @@
         "runtimeMessages": 1
       }
     },
+    "xbox": {
+      "app": "xbox",
+      "sourceRoots": [
+        "patches/src/main/kotlin/ajstrick81/morphe/patches/xbox"
+      ],
+      "fingerprints": [
+        {
+          "id": "CordovaPageFinishedFingerprint",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/xbox/ads/Fingerprints.kt",
+          "line": 18,
+          "definingClass": "Lorg/apache/cordova/engine/SystemWebViewClient;",
+          "name": "onPageFinished",
+          "returnType": "V",
+          "parameters": [
+            "Landroid/webkit/WebView;",
+            "Ljava/lang/String;"
+          ],
+          "hasCustomMatcher": false,
+          "note": "───────────────────────────────────────────────────────────────────────────── Xbox for Fire TV (gamepass.fire.tv): Apache Cordova shell around the remote web app at https://play.xbox.com/. There is no ad SDK in the dex. The ad pod and the check that unlocks a session both live in Microsoft's web app and servers. Hook 1: SystemWebViewClient.onPageFinished(WebView, String) 3.3.1: .registers 5, so p0..p2 = v2..v4, all valid at index 0. Unique: one class, one method of that name; Cordova is not obfuscated here. MainActivity$1 (the client the app actually installs) extends this class and overrides only shouldOverrideUrlLoading, so every page load reaches this method. Content-safe: the hook only hands the WebView to the slate helper. The original body, including Cordova's own bridge injection, runs unchanged after it. ─────────────────────────────────────────────────────────────────────────────",
+          "usedBy": [
+            "Xbox pre-game ad slate",
+            "Xbox ad delivery logger"
+          ]
+        },
+        {
+          "id": "CordovaInterceptRequestFingerprint",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/xbox/debug/Fingerprints.kt",
+          "line": 13,
+          "definingClass": "Lorg/apache/cordova/engine/SystemWebViewClient;",
+          "name": "shouldInterceptRequest",
+          "returnType": "Landroid/webkit/WebResourceResponse;",
+          "parameters": [
+            "Landroid/webkit/WebView;",
+            "Landroid/webkit/WebResourceRequest;"
+          ],
+          "hasCustomMatcher": false,
+          "note": "───────────────────────────────────────────────────────────────────────────── Hook 2: SystemWebViewClient.shouldInterceptRequest(WebView, WebResourceRequest) 3.3.1: .registers 3, so p2 = v2 (the request), valid at index 0. Unique: the class has a second overload taking (WebView, String); the parameter list tells them apart. MainActivity$1, the installed client, overrides neither. Content-safe: the hook only reads the request. The original body still decides the response, so nothing is blocked or changed. ─────────────────────────────────────────────────────────────────────────────",
+          "usedBy": [
+            "Xbox ad delivery logger"
+          ]
+        }
+      ],
+      "patches": [
+        {
+          "id": "adSlatePatch",
+          "kind": "bytecodePatch",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/xbox/ads/AdSlatePatch.kt",
+          "line": 10,
+          "name": "Xbox pre-game ad slate",
+          "description": "Covers and mutes the video ads that play before a free Xbox cloud gaming session. The ads still run underneath for their full length, because watching them is what unlocks the session: this does not skip them or shorten the wait. Game Pass and Cloud Playtime sessions have no ads and are not changed.",
+          "uses": [
+            {
+              "fingerprint": "CordovaPageFinishedFingerprint",
+              "call": "addInstructions",
+              "smali": "invoke-static { p1 }, $HELPER->attach(Landroid/webkit/WebView;)V"
+            }
+          ]
+        },
+        {
+          "id": "adDeliveryLoggerPatch",
+          "kind": "bytecodePatch",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/xbox/debug/AdDeliveryLoggerPatch.kt",
+          "line": 11,
+          "name": "Xbox ad delivery logger",
+          "description": "Debug only: records how the ads before a free Xbox cloud gaming session are delivered (ad servers, video players, timing) to logcat and to a text file on the device. Nothing is sent anywhere, and nothing is blocked or changed. IDs and query values are removed, and Microsoft's own servers are logged by host name only.",
+          "default": false,
+          "uses": [
+            {
+              "fingerprint": "CordovaPageFinishedFingerprint",
+              "call": "addInstructions",
+              "smali": "invoke-static { p1 }, $TRACE->attach(Landroid/webkit/WebView;)V"
+            },
+            {
+              "fingerprint": "CordovaInterceptRequestFingerprint",
+              "call": "addInstructions",
+              "smali": "invoke-static { p2 }, $TRACE->onRequest(Landroid/webkit/WebResourceRequest;)V"
+            }
+          ]
+        }
+      ],
+      "runtime": {
+        "tags": [
+          "XboxAdSlate",
+          "XboxAdTrace"
+        ],
+        "messages": [
+          {
+            "level": "I",
+            "text": "watching the WebView for pre-game ads",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/xbox/ads/XboxAdSlateHelper.java",
+            "line": 65
+          },
+          {
+            "level": "E",
+            "text": "attach failed; ads will not be covered",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/xbox/ads/XboxAdSlateHelper.java",
+            "line": 67
+          },
+          {
+            "level": "E",
+            "text": "poll failed",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/xbox/ads/XboxAdSlateHelper.java",
+            "line": 133
+          },
+          {
+            "level": "I",
+            "text": "video left uncovered: ",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/xbox/ads/XboxAdSlateHelper.java",
+            "line": 169
+          },
+          {
+            "level": "E",
+            "text": "bad reply from the page",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/xbox/ads/XboxAdSlateHelper.java",
+            "line": 173
+          },
+          {
+            "level": "I",
+            "text": "slate up: why=",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/xbox/ads/XboxAdSlateHelper.java",
+            "line": 192
+          },
+          {
+            "level": "I",
+            "text": "slate down after ",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/xbox/ads/XboxAdSlateHelper.java",
+            "line": 203
+          },
+          {
+            "level": "I",
+            "text": "logger on, writing to ",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/xbox/debug/XboxAdTrace.java",
+            "line": 109
+          },
+          {
+            "level": "E",
+            "text": "attach failed; nothing will be logged",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/xbox/debug/XboxAdTrace.java",
+            "line": 111
+          },
+          {
+            "level": "E",
+            "text": "request not logged",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/xbox/debug/XboxAdTrace.java",
+            "line": 126
+          },
+          {
+            "level": "E",
+            "text": "log entry failed",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/xbox/debug/XboxAdTrace.java",
+            "line": 135
+          },
+          {
+            "level": "E",
+            "text": "file logging off: ",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/xbox/debug/XboxAdTrace.java",
+            "line": 211
+          },
+          {
+            "level": "E",
+            "text": "poll failed",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/xbox/debug/XboxAdTrace.java",
+            "line": 310
+          },
+          {
+            "level": "E",
+            "text": "bad reply from the page",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/xbox/debug/XboxAdTrace.java",
+            "line": 326
+          }
+        ]
+      },
+      "packages": [
+        "gamepass.fire.tv"
+      ],
+      "targets": [
+        "3.3.1"
+      ],
+      "summary": {
+        "patches": 2,
+        "fingerprints": 2,
+        "unusedFingerprints": [],
+        "runtimeMessages": 14
+      }
+    },
     "xumo": {
       "app": "xumo",
       "sourceRoots": [

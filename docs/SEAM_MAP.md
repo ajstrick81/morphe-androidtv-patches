@@ -15,7 +15,7 @@ How each app delivers ads, where our patches cut in, and what proves it worked. 
 |---|---|---|---|
 | **Google IMA / DAI client SDK** | paramount, tubi, rte, vix | The app's player asks Google's IMA SDK (client-side) or DAI (server-stitched pods) for ad breaks. The ad schedule surfaces in Java/Kotlin as cue points, ad-break lists or an AdsManager. | Empty the cue-point / ad-break accessor; neuter AdsManager.start; null the SSAI AdsLoader getter; redirect live pods to a slate. Seams found in one IMA app usually port to the next (Fox One = Tubi-class). |
 | **Server-side stitching (SSAI) via manifest** | hbomax, pluto, espn, peacock, discoveryplus, tvunplugged | The CDN stitches ads into the stream itself. The only client-visible trace is the manifest (ad periods, DateRanges, ID3/beacon tags) and the host names that serve it. | Force a clean manifest (origin block, CDN fallback, ad-free URL swap); strip ad periods; or, for live passthrough SSAI, detect the break and MASK it (slate + mute). |
-| **Proprietary native / JS ad engine** | primevideo, netflix, disney, twitchatv, mediaset, mediasetspain, joyn | The ad decision lives in the app's own runtime — a native library, a JS VM inside a .so, or a WebView — not in a standard SDK. | Find where the ad schedule crosses into the player (a response buffer, a JS function, an insertion-point accessor) and empty it there; native seams need re-pointing per version. |
+| **Proprietary native / JS ad engine** | primevideo, netflix, disney, twitchatv, xbox, mediaset, mediasetspain, joyn | The ad decision lives in the app's own runtime — a native library, a JS VM inside a .so, or a WebView — not in a standard SDK. | Find where the ad schedule crosses into the player (a response buffer, a JS function, an insertion-point accessor) and empty it there; native seams need re-pointing per version. |
 
 ## Coverage
 
@@ -42,6 +42,7 @@ How each app delivers ads, where our patches cut in, and what proves it worked. 
 | [tvunplugged](#tvunplugged) | Server-side stitching (SSAI) via manifest | 3.83.01 | 1 | 3 | yes (14 lines) | **no** |
 | [twitchatv](#twitchatv) | Proprietary native / JS ad engine | 13.0.0.2 | 2 | 2 | yes (22 lines) | **no** |
 | [vix](#vix) | Google IMA / DAI client SDK | 4.46.0_tv, 4.47.2_tv, 4.50.1_tv, 4.51.0_tv, 4.52.0_tv | 3 | 3 | yes (1 lines) | **no** |
+| [xbox](#xbox) | Proprietary native / JS ad engine | 3.3.1 | 2 | 2 | yes (14 lines) | **no** |
 | [xumo](#xumo) | ? | 4.9.147 | 1 | 2 | **no** | **no** |
 | [youtubetv](#youtubetv) | ? | 7.31.300, 7.05.301 | 4 | 7 | yes (4 lines) | **no** |
 
@@ -774,6 +775,47 @@ Runtime evidence (tags `MORPHE-TW-ATV-WV`; first 12 of 22):
 Runtime evidence (tags `VixAdFilter`; first 12 of 1):
 
 - W `manifest left unchanged: ` — AdPeriodFilter.java:76
+
+</details>
+
+## xbox
+
+**Package** `gamepass.fire.tv` · **Targets** `3.3.1` · **Engine** Proprietary native / JS ad engine
+
+| Layer | |
+|---|---|
+| Runtime | Fire TV cloud gaming app (gamepass.fire.tv): Apache Cordova shell, WebView on https://play.xbox.com/. Cordova bridge injected into the remote page by cordova-plugin-remote-injection. No ad SDK in Java; the game itself is a WebRTC stream in the page. |
+| Delivery | Web app only, free tier only: per Microsoft Advertising (Nov 2026) a ~3 min non-skippable pod before the session unlocks 30 min of play, with no ads during play. Ad server and player not captured yet. |
+| Code seam | Cordova `SystemWebViewClient.onPageFinished` (hands the WebView to the slate helper, which polls the page with evaluateJavascript). |
+| Patch action | Mask, not remove: opaque native view over the WebView and the ad's video element muted while it plays. The pod runs in full because completing it is what unlocks the session; the patch never blocks, skips or reports it. |
+| Patch evidence | logcat tag XboxAdSlate: `slate up: why=<title\|host\|route\|label> ...`, `slate down after <n>s: <reason>`. Opt-in logger: tag XboxAdTrace and `xbox_ad_trace.txt` in the app's external files folder (hosts, redacted path shapes, players, linked sites; Microsoft hosts by name only). |
+| Device signature | _unknown_ |
+| Drift history | Seam is unobfuscated Cordova. The page is remote and can change without an APK update; watch for `video left uncovered:` in logcat while an ad is on screen. |
+
+**Gaps:** Never run on a device; detector checked only against mock pages in desktop Chromium. · The /launch/ route is inferred from js/index.js (it maps /play/... links to the same path without /play), not seen live. · An ad player in a cross-origin iframe would not be seen by the detector. The logger lists such iframes as `iframe[<host> <size>]`. · Requests made by a service worker bypass both hooks; the logger prints `service-worker` when the page has one.
+
+<details><summary>Patches and fingerprints (generated)</summary>
+
+| Patch | Fingerprint | Class / method | Returns | Strings | Action |
+|---|---|---|---|---|---|
+| Xbox pre-game ad slate | `CordovaPageFinishedFingerprint` | `engine/SystemWebViewClient`.`onPageFinished` | `V` |  | addInstructions `invoke-static { p1 }, $HELPER->attach(Landroid/webkit/WebView;)V` |
+| Xbox ad delivery logger _(opt-in)_ | `CordovaPageFinishedFingerprint` | `engine/SystemWebViewClient`.`onPageFinished` | `V` |  | addInstructions `invoke-static { p1 }, $TRACE->attach(Landroid/webkit/WebView;)V` |
+| Xbox ad delivery logger _(opt-in)_ | `CordovaInterceptRequestFingerprint` | `engine/SystemWebViewClient`.`shouldInterceptRequest` | `Landroid/webkit/WebResourceResponse;` |  | addInstructions `invoke-static { p2 }, $TRACE->onRequest(Landroid/webkit/WebResourceRequest;)V` |
+
+Runtime evidence (tags `XboxAdSlate`, `XboxAdTrace`; first 12 of 14):
+
+- I `watching the WebView for pre-game ads` — XboxAdSlateHelper.java:65
+- E `attach failed; ads will not be covered` — XboxAdSlateHelper.java:67
+- E `poll failed` — XboxAdSlateHelper.java:133
+- I `video left uncovered: ` — XboxAdSlateHelper.java:169
+- E `bad reply from the page` — XboxAdSlateHelper.java:173
+- I `slate up: why=` — XboxAdSlateHelper.java:192
+- I `slate down after ` — XboxAdSlateHelper.java:203
+- I `logger on, writing to ` — XboxAdTrace.java:109
+- E `attach failed; nothing will be logged` — XboxAdTrace.java:111
+- E `request not logged` — XboxAdTrace.java:126
+- E `log entry failed` — XboxAdTrace.java:135
+- E `file logging off: ` — XboxAdTrace.java:211
 
 </details>
 

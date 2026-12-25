@@ -190,6 +190,22 @@
         "Device signature not captured."
       ]
     },
+    "xbox": {
+      "engine": "proprietary",
+      "runtime": "Fire TV cloud gaming app (gamepass.fire.tv): Apache Cordova shell, WebView on https://play.xbox.com/. Cordova bridge injected into the remote page by cordova-plugin-remote-injection. No ad SDK in Java; the game itself is a WebRTC stream in the page.",
+      "delivery": "Web app only, free tier only: per Microsoft Advertising (Nov 2026) a ~3 min non-skippable pod before the session unlocks 30 min of play, with no ads during play. Ad server and player not captured yet.",
+      "seam": "Cordova `SystemWebViewClient.onPageFinished` (hands the WebView to the slate helper, which polls the page with evaluateJavascript).",
+      "action": "Mask, not remove: opaque native view over the WebView and the ad's video element muted while it plays. The pod runs in full because completing it is what unlocks the session; the patch never blocks, skips or reports it.",
+      "patch_evidence": "logcat tag XboxAdSlate: `slate up: why=<title|host|route|label> ...`, `slate down after <n>s: <reason>`. Opt-in logger: tag XboxAdTrace and `xbox_ad_trace.txt` in the app's external files folder (hosts, redacted path shapes, players, linked sites; Microsoft hosts by name only).",
+      "device_signature": null,
+      "drift": "Seam is unobfuscated Cordova. The page is remote and can change without an APK update; watch for `video left uncovered:` in logcat while an ad is on screen.",
+      "gaps": [
+        "Never run on a device; detector checked only against mock pages in desktop Chromium.",
+        "The /launch/ route is inferred from js/index.js (it maps /play/... links to the same path without /play), not seen live.",
+        "An ad player in a cross-origin iframe would not be seen by the detector. The logger lists such iframes as `iframe[<host> <size>]`.",
+        "Requests made by a service worker bypass both hooks; the logger prints `service-worker` when the page has one."
+      ]
+    },
     "mediaset": {
       "engine": "proprietary",
       "runtime": "Thin native shell: WebView runs Mediaset's remote React TV app (static1.mediasetplay.mediaset.it/app/ctv-lng/androidtv/), media3 ExoPlayer driven over Media3JavascriptBridge. No ad SDK in Java.",

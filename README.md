@@ -107,6 +107,7 @@
 | **[ESPN](#espn)** | 🟢 | <a href="https://www.apkmirror.com/apk/disney/espn-android-tv/espn-android-tv-6-11-1-release/"><kbd>6.11.1</kbd></a> | Live breaks masked + VOD ads | Slate + mute | 9/28/26 |
 | **[F1 TV](#f1-tv)** | 🟢 | <kbd>3.0.49.4-SP166.4.1-release-R54.2-tv</kbd> | Unlocks 4K (UHD) | Needs F1 TV Premium | 10/16/26 |
 | **[YouTube TV](#youtube-tv)** | 🟡 | <kbd>3.83.01</kbd> ⚠️ | Live breaks masked (manual) | Hold OK · ads not removed | 12/13/26 |
+| **[Xbox (Fire TV)](#xbox-fire-tv)** | 🟡 | <kbd>3.3.1</kbd> ⚠️ | Pre-game ads masked, not skipped | Free tier only · not yet tested on a device | 12/25/26 |
 | **[YouTube (TV)](#youtube)** | 🟡 | <a href="https://www.apkmirror.com/apk/google-inc/youtube-for-android-tv/youtube-for-android-tv-7-31-300-release/"><kbd>7.31.300</kbd></a> ⚠️ | Video ads + sponsored feeds | Needs MicroG RE · `7.05.301` static | 11/16/26 |
 
 ### 🌍 Regional / Geo-Locked
@@ -404,6 +405,18 @@ Read more: [system design teardown](docs/PLUTO_TV_ATV_SYSTEM_DESIGN.md)
 - **Version:** `3.0.49.4-SP166.4.1-release-R54.2-tv`.
 - **Unlock UHD (4K):** removes the client-side device-capability gates so the 2160p tier is offered on all Android TV hardware.
 - **Not an entitlement bypass.** It requires a paid F1 TV Premium subscription and only changes which video tier the app's own checks allow.
+
+</details>
+
+<a id="xbox-fire-tv"></a>
+<details>
+<summary><b>🎮 Xbox (Fire TV)</b> · pre-game ads covered and muted · not yet tested on a device</summary>
+
+- **Version:** `3.3.1` (package `gamepass.fire.tv`), a single `.apk` for Fire TV.
+- **Xbox pre-game ad slate:** Xbox's free cloud gaming tier plays about three minutes of video ads before each session. This covers them with a black "Ad break" screen and mutes them.
+- **It does not skip the ads or shorten the wait.** Watching them is what unlocks the free session, so they still play in full underneath. Game Pass and Cloud Playtime sessions have no ads.
+- **Experimental, made for a user request.** If an ad shows through, a logcat filtered on `XboxAdSlate` is the most useful thing to send.
+- **Xbox ad delivery logger (opt-in, off by default):** records which ad servers and players are used, when, and which sites the ads link to. It writes to logcat (`XboxAdTrace`) and to `xbox_ad_trace.txt` in the app's folder on the device; nothing is uploaded. IDs and query values are removed and Microsoft's own servers are logged by host name only, but read the file before posting it.
 
 </details>
 
