@@ -156,7 +156,9 @@ Don't call a patch done, or say "works", until every line holds:
 - [ ] Gradle exit 0; newest `.mpp`; `Applied: <name>` for every patch in the CLI log.
 - [ ] Launches; crash scan clean (`FATAL|AndroidRuntime|VerifyError|NoClassDefFound|UnsatisfiedLink`).
 - [ ] Device health checked before and after playback (CMA not starved).
-- [ ] **Patch-evidence line seen in logcat**, not just "Applied".
+- [ ] **Patch-evidence line seen in logcat**, not just "Applied", and for native kills it landed
+      before the first title or pause, from a cold start, with opt-in patches on and off.
+- [ ] A title that showed the ad on the old build is clean on the new one.
 - [ ] Played **past the first mid-roll**; seeking across a former break works; pause/resume OK.
 - [ ] Test matrix covered: DRM movie, DRM episode, two non-DRM titles from different shows, live
       if the app has it. For an issue: the reporter's exact title.

@@ -157,7 +157,7 @@ The result is the server's own empty-break shape, so the client runs its designe
 | **A** | legacy `metadata.ads[]` pod model | covers pre-refactor appboots (no-ops when absent) |
 | **A2** | `_syncAdsLength` (`metadata.ads` → `metadata.axs`) | zero `AseAd` objects built, whatever populated the break |
 | **DAI** | `applyDaiPrefetch` (`0!==e.size` → `0===e.size`) | returns content unchanged when DAI ads are present |
-| **B** | pause overlay (`<x>.displayAd` → `void 0`, any one-letter local, every copy, large regions included; #414) | no pause-screen ad opportunity |
+| **B** | pause overlay (`<x>.displayAd` → `void 0`, any one-letter local, every copy, large regions included; #414), plus **B-PAGE** (fetched pause page → `null`) for the newer route (§6) | no pause-screen ad opportunity |
 
 Opt-in, default-off: **FP/GAID** (blank the reported local IP/MAC/SSID and advertising-ID) and **HH/MHU/CLCS** (suppress the household / "you're traveling" prompt — client-side only; the real detection is server-side and public-IP-driven, so a home-region VPN clears it too). The household seam was identified with reference to **Nikflix** (YidirK, GPL-3.0), credited in `NOTICE`; no code shared.
 
@@ -170,6 +170,8 @@ The strip ships as a **frida-gadget in SCRIPT mode**, bundled into the clone's `
 ## 6. Pause ads — a separate subsystem
 
 The pause-screen ad (shown when you pause on the ad tier) is **not** a manifest ad break, so the `getAdMetadata` kill doesn't cover it. It is a client-rendered overlay driven by a GraphQL Pinot page (`PinotPlaymodePauseAdPage` vs `PinotPlaymodePauseNoAdPage`, the server's own no-ad variant). Hook **B** forces the display selector's `e.displayAd` to `void 0` so no ad opportunity is presented. This is a genuinely separate seam; a field report (#166) showed a server-pushed pause ad still slipping through on some builds, which is the drift class covered next.
+
+**Second route (2026-12-25, 13.2.3 build 27285, onn 4K Plus).** With hook B in place 19 s after launch, before any pause, a pause ad still showed. The same script holds a newer controller (its screen is `PauseAdDEPPContainer`) that never reads `displayAd`. It fetches `pinotPlaymodePausePageV2` and shows the page when its type is `PinotPlaymodePauseAdPage`. Hook **B-PAGE** makes the fetcher return `page: null`, which takes Netflix's own "invalid page" exit: the ad is cancelled, the normal pause screen stays, and later pauses in that playback skip the request. Netflix's code also logs its own ad-error event on that path. In the next session on the same device and title, three pauses showed no ad and playback resumed after the two that had ended when the log was checked. Parts of this route were already in the August 2026 notes, so it may also explain [#414](https://github.com/ajstrick81/morphe-androidtv-patches/issues/414), which is not confirmed.
 
 ---
 

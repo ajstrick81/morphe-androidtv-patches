@@ -6,7 +6,7 @@ release. The Kotlin drift checker can't see any of it.
 
 | App | Engine | Source | Host test (CI) |
 |---|---|---|---|
-| Netflix | Frida gadget (`libgadget.so` 17.x default; `libgadget-16.2.1.so` for the opt-in "legacy engine", TVs whose 32-bit linker crashes under 17.x, #241/#317) running `patches/src/main/resources/netflix/native/killads.js` | `killads.js` | `node testing/test_killads_scheduler.js`, `node testing/test_killads_rearm.js`, `node --test testing/test_snapshot_scanner.cjs` |
+| Netflix | Frida gadget (`libgadget.so` 17.x default; `libgadget-16.2.1.so` for the opt-in "legacy engine", TVs whose 32-bit linker crashes under 17.x, #241/#317) running `patches/src/main/resources/netflix/native/killads.js` | `killads.js` | `node testing/test_killads_scheduler.js`, `node testing/test_killads_rearm.js`, `node testing/test_killads_household_order.js`, `node --test testing/test_snapshot_scanner.cjs` |
 | Prime Video | `libpvhook.so` (GOT hook + inline patch of `libignite`), built by CI with the NDK | `experimental/primevideo-libignite-native/jni/` (**production source** despite the path) | `g++ -std=c++17 test_remote_strip.cpp remote_strip.cpp -o t && ./t`, plus `test_adbreak_locate.cpp` |
 
 Both `libgadget*.so` files must stay committed: they ship in the bundle.
@@ -43,6 +43,10 @@ Design references: `docs/NETFLIX_ATV_SYSTEM_DESIGN.md`, `docs/NETFLIX_FIRE_OS_SC
    per-scan `findRangeByAddress` guard moved Netflix MASTER from +8.6 s to +59 s, and users saw
    pre-rolls. Measure landing time against the released baseline on every scan change; a fix that
    slows the kill brings pre-rolls back for everyone.
+   **Optional work must never hold the kill back without a hard time limit.** Netflix 13.2.3 with the
+   household patch on: the kill waited until the household scans were idle, they never were, and it
+   landed 359 s after launch (#430). Wait for a fixed time, never for "until the other job is done",
+   and measure landing time with the opt-in patches on as well as off.
 7. **Read ELFs by program headers, not flat offsets.** Load the `.so` by phdrs in r2/Ghidra.
    Compute virtual address from file offset per segment (on Netflix 13.x the exec segment is
    `vaddr = fileoff + 0x1000`). Flat-disassembling carved bytes gave wrong worker addresses for
@@ -52,6 +56,32 @@ Design references: `docs/NETFLIX_ATV_SYSTEM_DESIGN.md`, `docs/NETFLIX_FIRE_OS_SC
 9. **Log decisions under a stable tag** (Netflix: `KILL`; markers like `PATCH MASTERw`, `<<<DRIFT`,
    `REARM`). Netflix and other DRM players render a **secure surface: `screencap` is blank**, so
    Adam has to watch the screen while you read logcat.
+
+## The patch landed and the ad still shows
+
+Compare the time the edit landed with the time that code was first used (first title, first pause):
+
+| Landed | Likely cause | Next step |
+|---|---|---|
+| Never | Anchor drift | Re-anchor (below) |
+| After first use | Ordering, or the engine had already compiled the old code | Land it earlier (rule 6) |
+| Before first use | **A second route to the same ad** | Capture the code while the ad is on screen |
+
+Example (#430): Netflix's pause-ad edit landed 19 s after launch, before any pause, and the ad still
+showed. A newer controller in the same script fetched a whole pause page and never read the field we
+blank. More anchors on the old route would never have found it.
+
+- **Capture with the ad showing.** Search memory for the ad's *type and screen names*, not just the
+  field already patched, and log the code around each hit. Code that loads on first use is missing
+  from an earlier capture. `experimental/netflix-ad-trace/` is a read-only template: it reports when
+  each edit landed, what is still unpatched, and the code around each marker. Its README covers
+  saving whole scripts so adb can read them.
+- **Cut where the route receives its data, and use the app's own "no ad" exit.** Read what the code
+  does with an empty or null answer before choosing it, and check the normal screen comes back.
+- **Keep the old edit.** The server can choose the route per account, so both may be in use.
+- **Prime Video:** the diagnosis carries over, the script edits don't (`libpvhook` patches native
+  code). If its evidence line shows the kill was active and ads still played, look for another
+  delivery route before widening the existing match. Live events are the known open case (#381).
 
 ## Re-pointing after an app update
 

@@ -65,6 +65,10 @@ callback: RTÉ v2 and Paramount+ hung on an infinite spinner when `onAdsManagerL
 neutered. If ads are gone but you see a spinner, black gap, stutter or a caught SDK NPE, you cut
 too far downstream: move upstream to the schedule.
 
+**Look for a second route before you stop.** Apps replace ad screens gradually and keep the old code,
+so one ad type can have two controllers (Netflix pause ads, #430). List everything that opens the ad
+screen or names the ad's type, and check your cut covers each one.
+
 ## B6. Ad vs content: find a marker the ad carries
 
 - **Never use DRM (or its absence) as the only discriminator.** ViX 4.52.0 (#316): "clear period

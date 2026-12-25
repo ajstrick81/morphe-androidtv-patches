@@ -289,6 +289,19 @@ function runTest() {
   MEM.write('h=z?void 0:n.displayAd;', bBuf.o + 12000, 'latin1');
   ok(/^B@/.test(String(sandbox.freshCopy({ B: true }))), 'periodic check spots a new copy with another local');
 
+  // Newer pause route (13.2.3): the fetched pause page reads as null, in every copy, and a fresh copy is spotted.
+  MEM.fill(0, bBuf.o, bBuf.o + 65536);
+  MEM.write('return o.abrupt("return",{page:r.pinotPlaymodePausePageV2,requestTs:i});', bBuf.o + 100, 'latin1');
+  MEM.write('x={page:n.pinotPlaymodePausePageV2.id,a:1};y=null==r?void 0:r.pinotPlaymodePausePageV2;', bBuf.o + 4000, 'latin1');
+  sandbox.bDone = false; sandbox.bSite = null;
+  sandbox.patchB([]);
+  const pAfter = MEM.toString('latin1', bBuf.o, bBuf.o + 9000);
+  ok(pAfter.includes('return o.abrupt("return",{page:null                      ,requestTs:i});'), 'pause page reads as null, same length');
+  ok(pAfter.includes('{page:n.pinotPlaymodePausePageV2.id,a:1};y=null==r?void 0:r.pinotPlaymodePausePageV2;'), 'other uses of the page are left alone');
+  ok(sandbox.bDone === true && sandbox.bSite !== null && sandbox.freshCopy({ B: true }) === null, 'B lands on the newer route alone');
+  MEM.write('{page:t.pinotPlaymodePausePageV2,requestTs:i}', bBuf.o + 12000, 'latin1');
+  ok(/^B-PAGE@/.test(String(sandbox.freshCopy({ B: true }))), 'periodic check spots a new copy of the newer route');
+
   // #414: foreground trigger. Simulated /proc reads.
   let fgCpuset = '/top-app', fgOom = '0';
   sandbox.readProc = path => (path === '/proc/self/cpuset' ? fgCpuset : path === '/proc/self/oom_score_adj' ? fgOom : null);
