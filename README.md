@@ -118,7 +118,7 @@
 | **[RaiPlay](#raiplay)** | 🟢 | 🇮🇹 IT | <kbd>5.0.1</kbd> · <kbd>5.0.0</kbd> | VOD ads + live-channel 404 fix | 9/27/26 |
 | **[Mediaset Infinity](#mediaset-infinity)** | 🟢 | 🇮🇹 IT | <kbd>8.1.20</kbd> · <a href="https://apkpure.com/mediaset-infinity-tv/it.mediaset.infinitytv/download"><kbd>8.1.13</kbd></a> | VOD + live, pause + welcome ads | 11/19/26 |
 | **[discovery+](#discovery-plus)** | 🟢 | 🇮🇹 IT | <kbd>22.1.0.71</kbd> ⚠️ | Ad-free stream (Italian free tier, opt-in) | 11/20/26 |
-| **[Mediaset España](#mediaset-infinity-espana-tv)** | 🟡 | 🇪🇸 ES | <kbd>8.1.19</kbd> (ATV) · <kbd>8.1.20</kbd> (Fire TV) ⚠️ | VOD + live, launch + pause ads | 12/16/26 |
+| **[Mediaset España](#mediaset-infinity-espana-tv)** | 🟡 | 🇪🇸 ES | <kbd>8.1.19</kbd> (ATV) ⚠️ · <kbd>8.1.20</kbd> (Fire TV) ⚠️ | VOD + live, launch + pause ads | 12/16/26 |
 | **[Joyn](#joyn)** | 🟡 | 🇩🇪 DE | <a href="https://www.apkmirror.com/apk/sevenone-entertainment-group-gmbh/joyn-deine-streaming-app-android-tv/joyn-deine-streaming-app-android-tv-6-5-2-atv-605282491-release/"><kbd>6.5.2-ATV-605282491</kbd></a> ⚠️ | Pre/mid-roll (unverified on device) | 11/20/26 |
 | **[BBC iPlayer](#bbc-iplayer)** | 🟡 | 🇬🇧 UK | <a href="https://www.apkmirror.com/apk/british-broadcasting-corporation/bbc-iplayer-android-tv-2/bbc-iplayer-android-tv-1-0-1-release/bbc-iplayer-android-tv-1-0-1-android-apk-download/"><kbd>1.0.1 (101)</kbd></a> ⚠️ | TV compatibility | 11/27/26 |
 
