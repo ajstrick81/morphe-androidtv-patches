@@ -20,8 +20,8 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Working-17-22c55e?style=flat-square" alt="17 Working">
-  <img src="https://img.shields.io/badge/Testing-6-f59e0b?style=flat-square" alt="6 Testing">
-  <img src="https://img.shields.io/badge/Total_Apps-23-3b82f6?style=flat-square" alt="23 Apps">
+  <img src="https://img.shields.io/badge/Testing-7-f59e0b?style=flat-square" alt="7 Testing">
+  <img src="https://img.shields.io/badge/Total_Apps-24-3b82f6?style=flat-square" alt="24 Apps">
 </p>
 
 <p align="center"><sub>🟢 Working &nbsp;·&nbsp; 🟡 Partial / testing &nbsp;·&nbsp; 🔴 Under development / broken &nbsp;·&nbsp; Version buttons link to the exact Android TV release on APKMirror.</sub></p>
