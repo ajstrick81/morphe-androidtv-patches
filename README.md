@@ -45,7 +45,7 @@
       <sub>Pre/mid-roll + pause · clone</sub><br><br>
       <a href="https://www.apkmirror.com/apk/netflix-inc/netflix-android-tv/netflix-android-tv-13-0-1-build-25028-release/"><kbd>13.0.1 (25028)</kbd></a>
       <img src="https://img.shields.io/badge/Working-22c55e?style=flat-square" height="18" align="absmiddle" alt="Working"><br>
-      <sub><a href="#netflix">13.2.2 & exp 13.2.1 →</a> · 12/20/26</sub>
+      <sub><a href="#netflix">13.2.2 & exp 13.2.3 →</a> · 12/25/26</sub>
       <br><br>
     </td>
     <td align="center" width="33%">
@@ -189,7 +189,7 @@ Read more: [current write-up and install recommendations](docs/PRIME_VIDEO_ANNOU
 
 Pre-rolls, mid-rolls and the full-screen pause ad are removed in-app by a script the app runs itself at launch. No DNS, PC, root or frida server.
 
-1. Open the [`13.0.1 build 25028`](https://www.apkmirror.com/apk/netflix-inc/netflix-android-tv/netflix-android-tv-13-0-1-build-25028-release/) release (publisher **Netflix, Inc.**, package `com.netflix.ninja`). This is the recommended build. `13.2.2 build 27250` is also supported (check the build number is **27250**: APKMirror also lists a `13.2.2 build 27249`, which is not supported). Some copies of build 27250 show their version as just `13.2.2` in Morphe; that's the same build and is recognised too ([#408](https://github.com/ajstrick81/morphe-androidtv-patches/issues/408)). `13.2.1 build 27207` is supported as an **experimental** target. Other versions, including `13.1.x` and `13.2.5`, are not.
+1. Open the [`13.0.1 build 25028`](https://www.apkmirror.com/apk/netflix-inc/netflix-android-tv/netflix-android-tv-13-0-1-build-25028-release/) release (publisher **Netflix, Inc.**, package `com.netflix.ninja`). This is the recommended build. `13.2.2 build 27250` is also supported (check the build number is **27250**: APKMirror also lists a `13.2.2 build 27249`, which is not supported). Some copies of build 27250 show their version as just `13.2.2` in Morphe; that's the same build and is recognised too ([#408](https://github.com/ajstrick81/morphe-androidtv-patches/issues/408)). `13.2.3 build 27285` and `13.2.1 build 27207` are supported as **experimental** targets. 13.2.3 has only been tested on an onn 4K Plus, for a short time: ads and pause ads stayed away, but an earlier test build of it closed by itself about once a day, and the cause isn't known yet. Other versions, including `13.1.x` and `13.2.5`, are not.
 2. Download the `.apkm` bundle. It is the only variant and is `armeabi-v7a` only, so **Optimize for device architecture must be off**. Morphe Manager shows it as **Recommended**.
 3. Apply the patch with **Clone Netflix** and **Remove Netflix ads** enabled (both on by default). Optionally enable **Minimize Network Fingerprint**, which blanks local IP/MAC/SSID and the advertising ID.
 4. Install the result **without uninstalling stock Netflix**, then open the new **Netflix clone** and sign in.
