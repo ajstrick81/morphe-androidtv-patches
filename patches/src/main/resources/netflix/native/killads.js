@@ -9,7 +9,8 @@
 //  (ADV) dynamic ad-insertion master kill: empty adverts.adBreaks at its single manifest source
 //  (DAI) dynamic ad-insertion belt: applyDaiPrefetch returns content unchanged when ads present
 //  (MASTER) 13.0.1+ re-anchor: getAdMetadata -> empty ad-break list (if(0)+else b=[]); crash-free
-//  (B)   pause overlay: z() saga -> force f=e.displayAd to void 0 -> no ad opportunity
+//  (B)   pause overlay: z() saga -> force f=e.displayAd to void 0 -> no ad opportunity; and the newer DEPP
+//        saga -> the pause page it fetched reads as null -> Netflix's own no-page exit
 //  (FP/GAID) privacy opt-ins (default OFF); (HH/MHU) household-prompt opt-in (default OFF)
 //  MONITOR (read-only): KILLMARK(__adkill)/rawRealPods = legacy manifest ad kills; rawDisplayAd =
 //  server pause ad delivered; BOOKMARK = distinct resume positions seen (resume/bookmark intact).
@@ -186,18 +187,20 @@ function safeScanSync(base,size,patStr){
 // HH_ENABLED. The ad-kill stays on its verified sync anchors (apply/fastMASTER) and is merely *deferred*
 // (adkDefer) while a household scan is pending, so default ad-only builds are behaviour-identical.
 //  - aScanAll(): async scan of every (big enough) range, at most AS_MAX scans in flight.
-//  - adkDefer(): the sync ad-kill steps aside for the first 60s and whenever a household scan is pending,
-//    so in household builds the household flip is never starved by the multi-second ad-kill scans.
+//  - adkDefer(): the full ad-kill passes step aside until the household edits land, for at most 60 s, so the
+//    household flip is not starved by their multi-second scans. adkFirst() lands the ad kill itself meanwhile.
 var _fcT0 = Date.now();
 var AS_MAX=2, AS_MIN_RANGE=32768, _asRun=0, _asRunP=[0,0,0,0], _asQ=[[],[],[],[]];
 function hhBusy(){ return _asRun+_asQ[0].length+_asQ[1].length+_asQ[2].length+_asQ[3].length>0; }
 // Household has LANDED once the operative gates are flipped (dispatcher + route-2 + the render 'w' gate).
 // After that the household loop only keeps a light async watch for fresh (re-evaluated) module copies, so
 // the ad-kill no longer needs to defer — otherwise the persistent re-sweep would starve it for the whole
-// session (phly95's "ad-kill barely ran" in household builds). Before landing, the ad-kill steps aside
-// for the first 60s or whenever a household scan is pending, so the household flip wins its race.
+// session (phly95's "ad-kill barely ran" in household builds).
+// The 60 s limit is absolute (2026-12-25, 13.2.3-27285, onn 4K Plus). It used to continue while hhBusy(), but
+// route 2 and the 'w' gate only load at playback and the household loops scan all the time, so it never ended:
+// the ad kill landed 359 s after launch, 6 s after the first ad had started.
 function hhLanded(){ return clcsDone && frDone && hhDone; }
-function adkDefer(){ return HH_ENABLED && !hhLanded() && ((Date.now()-_fcT0)<60000 || hhBusy()); }
+function adkDefer(){ return HH_ENABLED && !hhLanded() && (Date.now()-_fcT0)<60000; }
 function aScanPick(){
   if(_asQ[1].length) return 1;
   if(_asQ[3].length) return 3;
@@ -401,6 +404,19 @@ function fastMASTER(){ if(masterDone)return; if(hhYield()||adkDefer()){ setTimeo
   if(masterDone){ L('fastMASTER: applied by pass '+_fastMn+(v3MasterDone?' (V3)':(mwDone?' (wildcard fallback)':''))); return; }
   if(_fastMn<500&&(Date.now()-T0)<60000) setTimeout(fastMASTER, HH_ENABLED?2000:120);   // ~60s of tight scanning (wall-clock bound: a pass takes seconds on a TV)
 }
+// adkFirst (household builds only): land the V3 ad kill as soon as the gate dispatcher is patched (hhYield, max
+// 30 s) instead of after the whole household sweep. V3 is one or two selective scans (~2 s), not the ~20 of a
+// full pass, so the household loops keep running. The pause patch (B, one scan) follows in its own turn: it has to
+// be in place before the first pause, and its code may only load with playback, so it is retried every 5 s.
+// After 60 s fastMASTER/apply take over whatever is left.
+var _afB=0;
+function adkFirst(){ if(!HH_ENABLED||(masterDone&&bDone)||!adkDefer()) return;
+  if(!hhYield()){
+    if(!masterDone){ try{ patchV3(jsRanges()); }catch(e){}
+      if(masterDone) L('adkFirst: ad kill landed ahead of the household sweep'+since()); }
+    else { _afB++; try{ patchB(rwRanges()); }catch(e){}
+      if(bDone){ L('adkFirst: pause patch landed on try '+_afB+since()); return; } } }
+  setTimeout(adkFirst, !masterDone?1500:(_afB?5000:300)); }
 // ---------- (MASTERw) wildcard-tolerant MASTER fallback (2026-09-13, experimental — issue #166) --
 // Most Netflix "server-side" ad drift is just a re-minify that RENAMES single-char locals, which
 // makes the exact-string MASTER anchors scan-miss and the kill silently no-op (#166: KILLMARK=0
@@ -621,21 +637,33 @@ function dumpMASTER(){ if(masterDone||mdumpDone)return; _mdumpN++;
 // before, wildcards the local, and edits every unpatched copy it finds, not just the first region's.
 // Confirmed on the Cube (willster78, 2026-12-20): `PATCH B ... in 2 copies (local m+e)` and no pause ad;
 // the live copy used `m`.
+// Second route (2026-12-25, 13.2.3-27285, onn 4K Plus): with the edit above in place 19 s after launch, before any
+// pause, the ad still showed. The same script holds a newer saga that never reads displayAd. It fetches
+// pinotPlaymodePausePageV2 and shows the page when __typename is PinotPlaymodePauseAdPage. Its fetcher returns
+// `{page:<x>.pinotPlaymodePausePageV2,requestTs:..}`, and a null page takes Netflix's own exit: cancel, no overlay.
+// So <x>.pinotPlaymodePausePageV2 -> null there (length-preserving), in the same pass as the edit above.
+var BP_NEW='null'+'                      ';   // replaces '<x>.pinotPlaymodePausePageV2' (26 bytes)
+var BP_TOKEN=pat('{page:')+' ?? '+pat('.pinotPlaymodePausePageV2,'), BP_LOCAL=/^\{page:[A-Za-z_$]\.pinotPlaymodePausePageV2,$/;
+function bpUnpatched(hit, read){ var c=read(hit,33); return (c&&BP_LOCAL.test(c))?c.charAt(6):null; }
 var B_NEW='void 0     ';   // replaces '<x>.displayAd' (11 bytes)
 var B_TOKEN=pat('void 0:')+' ?? '+pat('.displayAd'), B_LOCAL=/^void 0:[A-Za-z_$]\.displayAd$/;
 var bDone=false, bSite=null, bLocals='';   // bSite: last written site, a REARM sentinel
 function bRanges(rs){ var out=jsRanges(); for(var i=0;i<rs.length;i++) if(rs[i].file) out.push(rs[i]); return out; }
 function bUnpatched(hit, read){ var c=read(hit,18); return (c&&B_LOCAL.test(c))?c.charAt(7):null; }
-function patchB(rs){ if(bDone)return; var found=bFindAll(bRanges(rs)), n=0, loc={};
+function patchB(rs){ if(bDone)return; var br=bRanges(rs), found=bFindAll(br,B_TOKEN,bUnpatched), n=0, loc={}, np=0;
   for(var i=0;i<found.length;i++){ var t=found[i].a.add(7);
     try{ Memory.protect(t,B_NEW.length,'rw-'); t.writeByteArray(bytesOf(B_NEW)); n++; loc[found[i].v]=1; bSite=t; }catch(e){} }
+  var pages=bFindAll(br,BP_TOKEN,bpUnpatched);
+  for(var k=0;k<pages.length;k++){ var q=pages[k].a.add(6);
+    try{ Memory.protect(q,BP_NEW.length,'rw-'); q.writeByteArray(bytesOf(BP_NEW)); np++; if(!n) bSite=q; }catch(e){} }
+  if(np){ bDone=true; L('PATCH B-PAGE: pause page->null in '+np+' cop'+(np>1?'ies':'y')+' last @'+pages[pages.length-1].a+since()); }
   if(n){ bDone=true; bLocals=Object.keys(loc).join('+');
     L('PATCH B: pause displayAd->void0 in '+n+' cop'+(n>1?'ies':'y')+' (local '+bLocals+') last @'+bSite+since()); }
 }
-function bFindAll(rs){ var out=[], seen={};
+function bFindAll(rs,token,test){ var out=[], seen={};
   for(var i=0;i<rs.length;i++){ if(rs[i].file&&rs[i].size>128*1024*1024) continue; var h;
-    try{ h=safeScanSync(rs[i].base,rs[i].size,B_TOKEN); }catch(e){ continue; }
-    for(var j=0;j<h.length;j++){ var a=h[j].address, v=bUnpatched(a,rd); if(v&&!seen[String(a)]){ seen[String(a)]=1; out.push({a:a,v:v}); } } }
+    try{ h=safeScanSync(rs[i].base,rs[i].size,token); }catch(e){ continue; }
+    for(var j=0;j<h.length;j++){ var a=h[j].address, v=test(a,rd); if(v&&!seen[String(a)]){ seen[String(a)]=1; out.push({a:a,v:v}); } } }
   return out; }
 // ---------- (FP) local network fingerprint minimization (OPT-IN; default OFF) ----------
 // Blanks ip/ipv6/mac/ssid in the c() interface map that feeds the nrdp device signal
@@ -1198,6 +1226,7 @@ function freshCopy(p){ var js=jsRanges(), a;
   if(p['MASTER']&&(a=v3Find(js,pat(M1_ANCHOR),at(M1_OFF,M1_EXP)))) return 'M1@'+a;
   if(p['A2']&&(a=v3Find(js,pat(A2_ANCHOR),at(A2_OFF,A2_EXP)))) return 'A2@'+a;
   if(p['B']&&(a=v3Find(js,B_TOKEN,function(x){ return bUnpatched(x,readSite)?x:null; }))) return 'B@'+a;
+  if(p['B']&&(a=v3Find(js,BP_TOKEN,function(x){ return bpUnpatched(x,readSite)?x:null; }))) return 'B-PAGE@'+a;
   return null; }
 function periodicCheck(now){
   if(_scanOff) return;
@@ -1360,3 +1389,4 @@ if(HH_ENABLED){ L('fastHH armed (household prompt suppression, early race-win sc
 if(CLCS_PROBE_ENABLED){ L('clcsProbe armed (DEV recon: locate runtime CLCS interstitial consumer — Nikflix seam)'); setTimeout(clcsProbe,200); }
 if(HH_ENABLED){ L('patchGibbonBootstrap armed (V8ScriptCache auto-clear & neuter)'); setTimeout(patchGibbonBootstrap, 10); }
 if(HH_ENABLED){ L('fastCLCS armed (gate dispatcher race-win)'); setTimeout(fastCLCS,100); }
+if(HH_ENABLED){ L('adkFirst armed (ad kill right after the gate dispatcher)'); setTimeout(adkFirst,300); }
