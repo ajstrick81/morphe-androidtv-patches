@@ -6,7 +6,7 @@ const fs = require('fs');
 const vm = require('vm');
 const path = require('path');
 
-const SRC = path.join(__dirname, '../patches/src/main/resources/netflix/native/killads.js');
+const SRC = process.argv[2] || path.join(__dirname, '../patches/src/main/resources/netflix/native/killads.js');
 
 const MEM = Buffer.alloc(8 * 1024 * 1024);
 let brk = 0x1000;
@@ -111,6 +111,8 @@ const logged = re => logs.some(m => re.test(m));
 const since = () => logs.length;
 const loggedSince = (i, re) => logs.slice(i).some(m => re.test(m));
 
+const BASE = new Set(Object.keys(sandbox));   // what a fresh process starts from
+const PAGE_HEX = [...Buffer.from('{page:')].map(b => b.toString(16)).join(' ');
 vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync(SRC, 'latin1')
   + '\n;this.__t={wakeWatch,patchV3,patchB,jsRanges,rwRanges,apply,noteSentinels,readSite,sentinelSummary};', sandbox);
@@ -408,6 +410,67 @@ sandbox.FOLLOW_MS = followMs;
   drain();
   ok(patched(cf), 'FG: the window patches the copy built while away');
   sandbox.readProc = () => null; sandbox._scanOff = scanOff;
+}
+
+// #414: Netflix's second pause-ad route (the fetched pause page) can load after PATCH B landed. The two routes have a
+// flag each; the missing one is looked for at a few fixed times and patched in place, without a REARM window.
+{
+  const PAGE = 'return o.abrupt("return",{page:r.pinotPlaymodePausePageV2,requestTs:i});';
+  const PAGE_OK = 'return o.abrupt("return",{page:null                      ,requestTs:i});';
+  // A fresh process on the same script. Every scan is counted by what it searches for.
+  const start = amazon => {
+    const mem = ranges; ranges = []; timers = [];
+    const scans = { page: 0 };
+    const sb = Object.assign({}, sandbox, { Memory: Object.assign({}, Memory, { scanSync(b, n, p) { if (b.o === ranges[0].base.o && p.startsWith(PAGE_HEX)) scans.page++; return Memory.scanSync(b, n, p); } }) });
+    for (const k of Object.keys(sb)) if (!BASE.has(k)) delete sb[k];
+    vm.createContext(sb);
+    vm.runInContext(fs.readFileSync(SRC, 'latin1') + '\n;this.__t={wakeWatch,patchV3,patchB,jsRanges,rwRanges};', sb);
+    timers = [];
+    const c = newCopy();
+    sb.__t.patchV3(sb.__t.jsRanges()); sb.__t.patchB(sb.__t.rwRanges());
+    // The log-once line and the scanner choice come from the first scan; set Amazon mode after it.
+    if (amazon) { sb.scanMode = 'snapshot'; sb.kernelRead = (d, a, n) => { MEM.copy(MEM, d.o, a.o, a.o + n); return n; }; sb.safeScanSync = (b, n, p) => sb.Memory.scanSync(b, n, p); }
+    sb.readProc = () => sb.top || '/top-app';
+    scans.page = 0;
+    const page = { load() { const a = alloc(REGION); MEM.write(PAGE, a + AT, 'latin1'); ranges.push({ base: new P(a), size: REGION, file: null });
+      this.text = () => MEM.toString('latin1', a + AT, a + AT + PAGE.length); this.addr = a; } };
+    const run = s => { for (let i = 0; i < s; i += 5) { clock += 5000; sb.__t.wakeWatch(); while (sb.rearmBusy) { const t = take('rearmPass'); if (!t) break; clock += t.ms; sb._wdLast = clock; t.fn(); } } };
+    return { sb, c, page, scans, run, done() { ranges = mem; } };
+  };
+  // a. Loads 25 s after the kill: the 40 s look patches it, in place.
+  let m = since(), x = start(false);
+  ok(x.sb.bDone && !x.sb.bpDone, 'late pause page: only the displayAd route lands at launch');
+  x.run(25); x.page.load(); x.run(25);
+  ok(x.page.text() === PAGE_OK && x.sb.bpDone, 'late pause page: patched within 25 s of loading');
+  ok(!loggedSince(m, /^REARM #/) && x.sb.masterDone && x.sb.bDone && patched(x.c), 'late pause page: no REARM window, the other edits untouched');
+  ok(x.sb.sentinels.some(y => y.lbl === 'B-PAGE') && x.sb.sentinels.some(y => y.lbl === 'B'), 'late pause page: both routes are watched');
+  const after = x.scans.page; x.run(200);
+  ok(x.scans.page === after, 'late pause page: the retry stops once both routes are in');
+  // b. The patched page copy is dropped and rebuilt with everything else: the window covers both routes.
+  m = since(); const c2b = newCopy(); x.page.load(); new P(x.sb.bpSite.o).writeByteArray([...Buffer.from('X'.repeat(26))]);
+  x.run(20);
+  ok(loggedSince(m, /^REARM #1: patched B-PAGE no longer in memory.*re-checking V3-ADV\+V3-MASTER\+B\+B-PAGE/) && x.page.text() === PAGE_OK && patched(c2b), 'a dropped page copy opens a window that patches both routes again');
+  x.done();
+  // c. Never loads: a fixed number of looks, then one line saying so.
+  m = since(); x = start(false); x.run(290);
+  ok(x.scans.page === 8 && loggedSince(m, /^pause retry: no B-PAGE code found/), 'no page code: 8 looks in 4 min, then it stops (' + x.scans.page + ')');
+  x.done();
+  // d. Amazon ARM32 (#376): two looks before the first periodic check.
+  m = since(); x = start(true); x.run(290);
+  ok(x.scans.page === 2 && loggedSince(m, /^pause retry: B-PAGE not found yet, looking again 30, 90 s from now/), 'Amazon: only 2 looks in the first 5 min (' + x.scans.page + ')');
+  // e. ...and code that loads after those is patched by the periodic check, still without a window.
+  x.page.load(); x.run(900);
+  ok(x.page.text() === PAGE_OK && loggedSince(m, /^REARM check: B-PAGE code showed up/) && !loggedSince(m, /^REARM #/), 'Amazon: later page code is patched by the periodic check, no REARM window');
+  x.done();
+  // f. First seen when Netflix returns to the top after a standby.
+  m = since(); x = start(true); x.run(300); x.sb.top = '/background'; x.run(700); x.page.load(); x.sb.top = '/top-app'; x.run(5);
+  ok(x.page.text() === PAGE_OK && loggedSince(m, /^FG check: B-PAGE code showed up/) && !loggedSince(m, /^REARM #/), 'page code first seen on return to the top is patched there');
+  x.done();
+  // g. A window for the other edits leaves a never-seen route to one look when it ends, and remembers the result.
+  m = since(); x = start(true); x.run(100); x.page.load(); clock += 3600e3; x.run(5);
+  ok(loggedSince(m, /^REARM #1: wake:.*re-checking V3-ADV\+V3-MASTER\+B for/) && loggedSince(m, /^after REARM #1: B-PAGE code showed up/)
+    && x.page.text() === PAGE_OK && x.sb.bpDone && x.sb.bDone && x.sb.masterDone, 'page code first seen during a window is patched when it closes, and the state is kept');
+  x.done();
 }
 
 console.log(fail ? ('\n' + fail + ' FAILED') : '\nALL PASS');

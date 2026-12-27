@@ -278,7 +278,8 @@ function runTest() {
   MEM.write(bNew, bBuf.o + 4000, 'latin1');
   MEM.write('q=void 0:ab.displayAd;', bBuf.o + 8000, 'latin1');   // two-char local: not ours, left alone
   sandboxRanges = () => [{ base: bBuf, size: 65536 }];
-  sandbox.bDone = false; sandbox.bSite = null;
+  const clearPause = () => { sandbox.bDone = sandbox.bpDone = false; sandbox.bSite = sandbox.bpSite = null; };
+  clearPause();
   sandbox.patchB([]);
   const bAfter = MEM.toString('latin1', bBuf.o, bBuf.o + 9000);
   ok(bAfter.includes('f=x?void 0:void 0     ;') && bAfter.includes('g=y?void 0:void 0     ;'), 'patchB edits both copies (locals e and t)');
@@ -293,14 +294,23 @@ function runTest() {
   MEM.fill(0, bBuf.o, bBuf.o + 65536);
   MEM.write('return o.abrupt("return",{page:r.pinotPlaymodePausePageV2,requestTs:i});', bBuf.o + 100, 'latin1');
   MEM.write('x={page:n.pinotPlaymodePausePageV2.id,a:1};y=null==r?void 0:r.pinotPlaymodePausePageV2;', bBuf.o + 4000, 'latin1');
-  sandbox.bDone = false; sandbox.bSite = null;
+  clearPause();
   sandbox.patchB([]);
   const pAfter = MEM.toString('latin1', bBuf.o, bBuf.o + 9000);
   ok(pAfter.includes('return o.abrupt("return",{page:null                      ,requestTs:i});'), 'pause page reads as null, same length');
   ok(pAfter.includes('{page:n.pinotPlaymodePausePageV2.id,a:1};y=null==r?void 0:r.pinotPlaymodePausePageV2;'), 'other uses of the page are left alone');
-  ok(sandbox.bDone === true && sandbox.bSite !== null && sandbox.freshCopy({ B: true }) === null, 'B lands on the newer route alone');
+  ok(sandbox.bpDone === true && sandbox.bpSite !== null && sandbox.bDone === false, 'the newer route lands alone, on its own flag');
+  ok(sandbox.freshCopy({ B: true, 'B-PAGE': true }) === null, 'periodic check sees nothing unpatched after it');
   MEM.write('{page:t.pinotPlaymodePausePageV2,requestTs:i}', bBuf.o + 12000, 'latin1');
-  ok(/^B-PAGE@/.test(String(sandbox.freshCopy({ B: true }))), 'periodic check spots a new copy of the newer route');
+  ok(/^B-PAGE@/.test(String(sandbox.freshCopy({ 'B-PAGE': true }))), 'periodic check spots a new copy of the newer route');
+  // #414: the page code loads after PATCH B. The two routes used to share a flag, so it was never looked for again.
+  MEM.fill(0, bBuf.o, bBuf.o + 65536);
+  MEM.write(bOld, bBuf.o + 100, 'latin1');
+  clearPause(); sandbox.patchB([]);
+  ok(sandbox.bDone === true && sandbox.bpDone === false, 'displayAd route lands alone: the page route stays open');
+  MEM.write('{page:t.pinotPlaymodePausePageV2,requestTs:i}', bBuf.o + 12000, 'latin1');
+  sandbox.patchB([]);
+  ok(sandbox.bpDone === true && MEM.toString('latin1', bBuf.o + 12000, bBuf.o + 12045).includes('{page:null  '), 'page code that loads later is patched');
 
   // #414: foreground trigger. Simulated /proc reads.
   let fgCpuset = '/top-app', fgOom = '0';

@@ -241,7 +241,8 @@ day and the cause isn't known, and we can't yet say whether `Suppress Household 
 
 **Pause ads, all versions:** Netflix has a newer way of showing pause ads that the patch used to miss.
 It is now blocked too. This was confirmed on 13.2.3 only. It may also be behind the pause ads
-reported after standby ([#414](https://github.com/ajstrick81/morphe-androidtv-patches/issues/414)),
+one Fire TV Cube owner sees on 13.0.1, after standby and once after a fresh start
+([#414](https://github.com/ajstrick81/morphe-androidtv-patches/issues/414)),
 which isn't confirmed.
 
 ---
