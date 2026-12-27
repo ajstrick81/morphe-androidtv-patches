@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-25T16:50:10",
-  "description": "# [1.73.0](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.72.5...v1.73.0) (2026-12-25)\n\n\n### Features\n\n* **netflix:** add 13.2.3 as an experimental target and block a second pause-ad route ([#431](https://github.com/ajstrick81/morphe-androidtv-patches/issues/431)) ([aaa1d63](https://github.com/ajstrick81/morphe-androidtv-patches/commit/aaa1d63072cefffad2bec106d91f6fa885da1661)), closes [#423](https://github.com/ajstrick81/morphe-androidtv-patches/issues/423) [#424](https://github.com/ajstrick81/morphe-androidtv-patches/issues/424)",
-  "download_url": "https://github.com/ajstrick81/morphe-androidtv-patches/releases/download/v1.73.0/patches-1.73.0.mpp",
+  "created_at": "2026-12-27T22:31:25",
+  "description": "## [1.73.1](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.73.0...v1.73.1) (2026-12-27)\n\n\n### Bug Fixes\n\n* **netflix:** keep looking for the second pause-ad route after the first one lands ([#414](https://github.com/ajstrick81/morphe-androidtv-patches/issues/414)) ([#432](https://github.com/ajstrick81/morphe-androidtv-patches/issues/432)) ([74e2832](https://github.com/ajstrick81/morphe-androidtv-patches/commit/74e2832e1cbfbf0d6e2472c1d48ba4d5c9c90389)), closes [#376](https://github.com/ajstrick81/morphe-androidtv-patches/issues/376)",
+  "download_url": "https://github.com/ajstrick81/morphe-androidtv-patches/releases/download/v1.73.1/patches-1.73.1.mpp",
   "signature_download_url": "",
-  "version": "1.73.0"
+  "version": "1.73.1"
 }
