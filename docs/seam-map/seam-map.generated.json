@@ -5042,9 +5042,9 @@
           "id": "gmsCoreSupportPatch",
           "kind": "bytecodePatch",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/youtubetv/misc/gms/GmsCoreSupportPatch.kt",
-          "line": 209,
+          "line": 222,
           "name": "GmsCore support",
-          "description": "Signs in to Google through MicroG-RE (GmsCore) instead of Google Play services. Points every Play services package name, permission, intent action and content provider at $GMS_CORE_PACKAGE_NAME, telling MicroG-RE to present the stock package name and signing certificate. Required for resigned builds: Google Play services rejects them with \\\"PackageVerificationRslt: not allowed\\\". MicroG-RE must be installed; without it the app cannot sign in.",
+          "description": "Signs in to Google through MicroG-RE (GmsCore) instead of Google Play services. Points every Play services package name, permission, intent action and content provider at $GMS_CORE_PACKAGE_NAME, telling MicroG-RE to present the stock package name and signing certificate. Required for resigned builds: Google Play services rejects them with \\\"PackageVerificationRslt: not allowed\\\". MicroG-RE 8.0 or newer must be installed; without it the app cannot sign in.",
           "uses": [
             {
               "fingerprint": "GooglePlayUtilityFingerprint",

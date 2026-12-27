@@ -17,8 +17,8 @@ import java.lang.reflect.Method;
  * WHY: a re-signed YouTube TV build dies with
  *   java.lang.SecurityException: PackageVerificationRslt: not allowed: pkg=..., sha256=...
  * because Google Play services refuses a package name/signature it does not recognise.
- * "GmsCore support" redirects every Play services string to app.revanced.android.gms, so
- * the app needs MicroG-RE instead. Without it the app's GMS-backed calls have no provider;
+ * "GmsCore support" redirects every Play services string to app.morphe.android.gms, so
+ * the app needs MicroG-RE 8.0 or newer instead. Without it the app's GMS-backed calls have no provider;
  * this class reports that with a Toast at start-up.
  *
  * TV-SPECIFIC ADAPTATIONS:
@@ -34,9 +34,10 @@ import java.lang.reflect.Method;
  *   launch, intents and Assistant). The check now looks at the signing certificate the
  *   PackageManager reports for this package: a mounted APK still reports Google's stock
  *   certificate, a patched install never does.
- * - PackageManager check KEPT: verifies app.revanced.android.gms is installed.
+ * - PackageManager check KEPT: verifies app.morphe.android.gms is installed. MicroG-RE 7.x
+ *   (app.revanced.android.gms) gets its own message, because 8.0 installs next to it (#433).
  * - Content provider check KEPT: verifies MicroG's GSF content provider is running. The
- *   URI is app.revanced.android.gsf.gservices/prefix, which is also where the patch
+ *   URI is app.morphe.android.gsf.gservices/prefix, which is also where the patch
  *   redirects the app's own content://com.google.android.gsf.gservices strings.
  *
  * REFLECTION-ONLY:
@@ -50,8 +51,12 @@ import java.lang.reflect.Method;
 @SuppressWarnings({"unused", "unchecked", "rawtypes"})
 public class GmsCoreSupportPatch {
 
-    // Matches mobile: app.revanced.android.gms
-    private static final String GMS_CORE_PACKAGE_NAME = "app.revanced.android.gms";
+    // MicroG-RE 8.0 and newer. Keep in sync with GMS_CORE_PACKAGE_NAME in
+    // patches/.../youtubetv/misc/gms/GmsCoreSupportPatch.kt.
+    private static final String GMS_CORE_PACKAGE_NAME = "app.morphe.android.gms";
+
+    // MicroG-RE 7.x and older, which this build can't use.
+    private static final String OLD_GMS_CORE_PACKAGE_NAME = "app.revanced.android.gms";
 
     // SHA-1 of the stock YouTube Android TV signing certificate (CN=ytandroidtv,
     // O=Google Inc.). Same value as SPOOFED_PACKAGE_SIGNATURE in
@@ -63,7 +68,7 @@ public class GmsCoreSupportPatch {
     private static final int GET_SIGNATURES = 0x40;
 
     // MicroG's GSF services content provider authority
-    private static final String GMS_CORE_PROVIDER = "content://app.revanced.android.gsf.gservices/prefix";
+    private static final String GMS_CORE_PROVIDER = "content://app.morphe.android.gsf.gservices/prefix";
 
     // Where to get MicroG-RE. Only shown in a Toast; the patch never downloads anything.
     private static final String MICROG_DOWNLOAD_URL = "https://github.com/MorpheApp/MicroG-RE/releases/latest";
@@ -73,7 +78,7 @@ public class GmsCoreSupportPatch {
      *
      * Checks:
      * 1. Root/mounted install detection (warns if GmsCore support was used with root install)
-     * 2. MicroG-RE installation (shows the download URL if it is not installed)
+     * 2. MicroG-RE 8.0+ installation (shows the download URL if it is missing or only 7.x is there)
      * 3. MicroG background service health (via its GSF content provider)
      *
      * TV-specific: the battery optimization check is SKIPPED.
@@ -97,11 +102,13 @@ public class GmsCoreSupportPatch {
             return;
         }
 
-        // Check 2: Verify MicroG-RE is installed
-        if (!isGmsCoreInstalled(activity)) {
+        // Check 2: Verify MicroG-RE 8.0 or newer is installed
+        if (!isInstalled(activity, GMS_CORE_PACKAGE_NAME)) {
             showToast(activity,
-                "MicroG RE is not installed. " +
-                "Download it from: " + MICROG_DOWNLOAD_URL);
+                (isInstalled(activity, OLD_GMS_CORE_PACKAGE_NAME)
+                    ? "Your MicroG is too old. Install MicroG 8.0 or newer next to it: "
+                    : "MicroG 8.0 or newer is not installed. Download it from: ")
+                + MICROG_DOWNLOAD_URL);
             return;
         }
 
@@ -173,11 +180,12 @@ public class GmsCoreSupportPatch {
     // ── MicroG installation check ───────────────────────────────────────────
 
     /**
-     * Verifies that MicroG-RE (app.revanced.android.gms) is installed.
+     * True when the package is installed and visible to this app (the patch adds both
+     * MicroG packages to the manifest's queries element).
      *
-     * Uses reflection to obtain the PackageManager and query for the GmsCore package.
+     * Uses reflection to obtain the PackageManager and query for the package.
      */
-    private static boolean isGmsCoreInstalled(Object activity) {
+    private static boolean isInstalled(Object activity, String packageName) {
         try {
             // Activity.getPackageManager() → PackageManager
             Method getPackageManager = activity.getClass().getMethod("getPackageManager");
@@ -188,7 +196,7 @@ public class GmsCoreSupportPatch {
             Method getPackageInfo = pm.getClass().getMethod(
                 "getPackageInfo", String.class, int.class
             );
-            Object info = getPackageInfo.invoke(pm, GMS_CORE_PACKAGE_NAME, 0);
+            Object info = getPackageInfo.invoke(pm, packageName, 0);
             return info != null;
         } catch (Exception e) {
             // NameNotFoundException or any reflection failure → not installed
@@ -216,7 +224,7 @@ public class GmsCoreSupportPatch {
             if (resolver == null) return false;
 
             // acquireContentProviderClient(Uri), not the String overload: the String form
-            // takes an authority ("app.revanced.android.gsf.gservices"), while this constant
+            // takes an authority ("app.morphe.android.gsf.gservices"), while this constant
             // is a full URI. Passing the URI to the String overload returns null on every
             // launch, which would report "MicroG not running" even when it is.
             Class<?> uriClass = Class.forName("android.net.Uri");
