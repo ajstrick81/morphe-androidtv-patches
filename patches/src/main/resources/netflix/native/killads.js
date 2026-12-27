@@ -1475,3 +1475,46 @@ if(CLCS_PROBE_ENABLED){ L('clcsProbe armed (DEV recon: locate runtime CLCS inter
 if(HH_ENABLED){ L('patchGibbonBootstrap armed (V8ScriptCache auto-clear & neuter)'); setTimeout(patchGibbonBootstrap, 10); }
 if(HH_ENABLED){ L('fastCLCS armed (gate dispatcher race-win)'); setTimeout(fastCLCS,100); }
 if(HH_ENABLED){ L('adkFirst armed (ad kill right after the gate dispatcher)'); setTimeout(adkFirst,300); }
+
+// ---------- #376 abort logger (TEST BUILD ONLY, not for main) ----------
+// The clone sometimes dies with SIGABRT about 5 s after a DRM session opens, with no abort message, backtrace or
+// tombstone. This logs who asked for it: entry hooks on abort() and the libc calls around it, so they run on the
+// calling thread's normal stack before any signal is raised. (Process.setExceptionHandler would run on the 16 KiB
+// signal stack that #317 overflowed.) The cheap facts are logged first, in case the backtrace doesn't survive.
+// Also logs the process's address space and memory every 30 s: this is a 32-bit process, so it can run out of
+// addresses while the TV still has free RAM. Read-only; it changes nothing about the ad kill.
+var D376_MEM_MS=30000, _d376N=0, _d376Fd=null, _d376Hooks=[];
+function d376Status(){   // VmPeak/VmSize/VmRSS/VmSwap (MB) + Threads, from /proc/self/status
+  try{
+    if(!_d376Fd){ readProc('/proc/self/cpuset'); if(!_proc) return 'mem=?';   // reuse its open/read/close
+      _d376Fd={buf:Memory.alloc(4096), path:Memory.allocUtf8String('/proc/self/status')}; }
+    var fd=_proc.open(_d376Fd.path,0); if(fd<0) return 'mem=?';
+    var n=Number(_proc.read(fd,_d376Fd.buf,4095)); _proc.close(fd); if(n<=0) return 'mem=?';
+    var s=_d376Fd.buf.readCString(n), out=[];
+    ['VmPeak','VmSize','VmRSS','VmSwap'].forEach(function(k){ var m=new RegExp(k+':\\s+([0-9]+) kB').exec(s); out.push(k+'='+(m?Math.round(m[1]/1024):'?')); });
+    var t=/Threads:\s+([0-9]+)/.exec(s); return out.join(' ')+' MB Threads='+(t?t[1]:'?');
+  }catch(e){ return 'mem ERR '+e; } }
+function d376Where(p){ try{ var m=Process.findModuleByAddress(p); return m?m.name+'+'+p.sub(m.base):String(p); }catch(e){ return String(p); } }
+function d376Log(what,ctx,ret){
+  if(++_d376N>12) return;
+  var tid=Process.getCurrentThreadId();
+  L('#376 '+what+' tid='+tid+since());
+  L('#376   called from '+d376Where(ret));
+  var c=readProc('/proc/self/task/'+tid+'/comm'); L('#376   thread="'+(c?c.trim():'?')+'" '+d376Status());
+  [['exact',Backtracer.ACCURATE],['fuzzy',Backtracer.FUZZY]].forEach(function(b){
+    try{ L('#376   '+b[0]+' stack: '+Thread.backtrace(ctx,b[1]).slice(0,20).map(d376Where).join(' < ')); }
+    catch(e){ L('#376   '+b[0]+' stack ERR '+e); } });
+}
+// name, and which argument has to be SIGABRT (6) for the call to be worth logging (-1 = always)
+[['android_set_abort_message',-1],['abort',-1],['raise',0],['kill',1],['tgkill',2]].forEach(function(h){
+  try{ var p=Module.findGlobalExportByName(h[0]); if(!p) return;
+    Interceptor.attach(p,{ onEnter:function(a){ try{
+      if(h[1]>=0&&a[h[1]].toInt32()!==6) return;
+      var msg=''; if(h[0]==='android_set_abort_message'){ try{ msg=': '+a[0].readCString(400); }catch(e){} }
+      d376Log(h[0].toUpperCase()+msg,this.context,this.returnAddress);
+    }catch(e){ L('#376 '+h[0]+' ERR '+e); } } });
+    _d376Hooks.push(h[0]);
+  }catch(e){ L('#376 '+h[0]+' hook ERR '+e); } });
+L('#376 TEST BUILD: abort logger armed on '+(_d376Hooks.join(', ')||'nothing')+'; memory every '+(D376_MEM_MS/1000)+' s');
+function d376Mem(){ L('#376 MEM '+d376Status()+since()); setTimeout(d376Mem,D376_MEM_MS); }
+setTimeout(d376Mem,D376_MEM_MS);
