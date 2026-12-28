@@ -655,8 +655,8 @@ var bpDone=false, bpSite=null;             // pause-page route, same roles
 function pauseLanded(){ return bDone||bpDone; }
 function bRanges(rs){ var out=jsRanges(); for(var i=0;i<rs.length;i++) if(rs[i].file) out.push(rs[i]); return out; }
 function bUnpatched(hit, read){ var c=read(hit,18); return (c&&B_LOCAL.test(c))?c.charAt(7):null; }
-// Edits every unpatched copy of each route that has not landed yet. A REARM window passes its plan as `only`, so it
-// re-checks the routes that had landed before; a route never seen is left to pauseLate().
+// Edits every unpatched copy of each route that has not landed yet. A REARM window passes its plan as `only`, so its
+// passes re-check the routes that had landed before; a route never seen is pauseLate()'s job, during a window too.
 function patchB(rs,only){ if(bDone&&bpDone)return; var br=bRanges(rs), i;
   if(!bDone&&(!only||only['B'])){ var found=bFindAll(br,B_TOKEN,bUnpatched), n=0, loc={};
     for(i=0;i<found.length;i++){ var t=found[i].a.add(7);
@@ -1102,6 +1102,7 @@ var WAKE_TICK_MS=5000, WAKE_GAP_MS=60000, SENTINEL_MS=15000;
 var REARM_WINDOW_MS=3*60*1000;          // nothing unpatched by then: the patched copy is still the live one
 var REARM_CONFIRMED_MAX_MS=30*60*1000;  // unpatched code was found: keep hunting the families still missing
 var rearmBusy=false, rearmN=0, rearmT=0, rearmPlan=null, rearmSaved=null, rearmFound=false, rearmChecked=false, _rearmPass=0;
+var rearmPause=false;   // this window has looked for the pause route that never landed
 var sentinels=[], _sentKey='', _sentLast=0, _wdLast=0, _sentBuf=null;
 function secs(ms){ return (ms/1000).toFixed(1)+' s'; }
 // Bytes at addr as a latin1 string, or null if unreadable. On Amazon ARM32 only the kernel reader is used: a
@@ -1174,7 +1175,7 @@ function rearm(reason){ if(!REARM_ENABLED) return;
   var p=landedPlan();   // a family once landed stays in the plan
   rearmPlan=p; rearmSaved=adState();
   var st=sentinelSummary();
-  setAdState(AD_CLEAR); rearmBusy=true; rearmT=now; rearmFound=false; rearmChecked=false; _rearmPass=0;
+  setAdState(AD_CLEAR); rearmBusy=true; rearmT=now; rearmFound=false; rearmChecked=false; rearmPause=false; _rearmPass=0;
   L('REARM #'+rearmN+': '+reason+'; '+st+'; re-checking '+famList(p,false).join('+')+' for up to '+secs(REARM_WINDOW_MS)+since());
   setTimeout(rearmPass,0);
 }
@@ -1207,6 +1208,8 @@ function rearmPass(){ if(!rearmBusy) return;
     if((p['MASTER']||p['MASTERw'])&&!masterDone){ if(p['MASTER']) patchMASTER(R()); if(!masterDone&&p['MASTERw']) patchMASTERw(R()); }
     if(p['A']) patchA(R()); if(p['A2']) patchA2(R()); if(p['ADV']) patchADV(R()); if(p['ADVw']) patchADVw(R());
     if(p['DAI']) patchDAI(R()); if((p['B']&&!bDone)||(p['B-PAGE']&&!bpDone)) patchB(R(),p);
+    // Both pause routes sit in one script, so a rebuilt copy of one usually brings the other: look once, right now.
+    if(!rearmPause&&pauseLanded()){ rearmPause=true; pauseLate('REARM #'+rearmN); }
   }catch(e){ L('REARM pass ERR '+e); }
   var got=famList(p,true), miss=famList(p,false), now=Date.now();
   if(got.length&&!rearmFound){ rearmFound=true; L('REARM #'+rearmN+': unpatched ad code found and patched after '+secs(now-rearmT)+' ('+got.join('+')+')'); }
@@ -1302,20 +1305,27 @@ function followCheck(now){
 // in, one read-only scan looks for the missing route, and a hit is patched in place: no flags are cleared and no
 // REARM window opens. Two scans on Amazon ARM32, where scanning around playback start is what preceded the #376
 // aborts. After that the foreground and periodic checks keep looking, one scan each, as they did before.
+// A REARM window can stay open for 30 min, so the looks go on during it, and the window itself looks once when it
+// patches a rebuilt copy of the other route. 1.73.1 did neither: on a Cube, `B` sat unpatched next to a patched B-PAGE
+// until the window closed at t+1876 s (willster78, #414). A route found during a window is written to the state that
+// window restores, not to its plan: in the plan it would count as a find and stretch a 3 min window to 30.
 var PAUSE_RETRY_S=[10,20,40,60,90,120,180,240], PAUSE_RETRY_AMAZON_S=[30,90];
 var _prT=0, _prN=0, _prOff=false;
 // The route that has never landed in this process, or null (both have, or neither: then apply() is still looking).
 function pauseMissing(){ var p=landedPlan(); return p['B']===p['B-PAGE']?null:(p['B']?'B-PAGE':'B'); }
-function pauseLate(tag){ var miss=pauseMissing(); if(!miss||rearmBusy||(scanMode==='snapshot'&&!kernelRead)) return false;
+function pauseLate(tag){ var miss=pauseMissing(), only={}; if(!miss||(scanMode==='snapshot'&&!kernelRead)) return false;
   var page=miss==='B-PAGE', un=page?bpUnpatched:bUnpatched;
   try{ var at=v3Find(jsRanges(), page?BP_TOKEN:B_TOKEN, function(x){ return un(x,readSite)?x:null; });
     if(!at) return false;
     L(tag+': '+miss+' code showed up after the other pause route had landed, patching it now');
-    patchB(rwRanges()); }catch(e){ L(tag+': pause route ERR '+e); }
+    only[miss]=true; patchB(rwRanges(),only); }catch(e){ L(tag+': pause route ERR '+e); }
   if(!famDone(miss)) return false;
-  noteSentinels(); return true; }
+  if(rearmBusy){ if(page){ rearmSaved.bpDone=true; rearmSaved.bpSite=bpSite; } else { rearmSaved.bDone=true; rearmSaved.bSite=bSite; } }
+  else noteSentinels();   // a window records them when it ends
+  return true; }
 function pauseRetry(now){
-  if(_prOff||hhYield()||!pauseLanded()) return false;
+  if(_prOff||hhYield()) return false;
+  var p=landedPlan(); if(!p['B']&&!p['B-PAGE']) return false;   // the plan, not the flags: a window clears those
   var miss=pauseMissing(); if(!miss){ _prOff=true; return false; }
   var at=scanMode==='snapshot'?PAUSE_RETRY_AMAZON_S:PAUSE_RETRY_S;
   if(!_prT){ _prT=now; L('pause retry: '+miss+' not found yet, looking again '+at.join(', ')+' s from now'+since()); return false; }
@@ -1377,7 +1387,7 @@ function wakeWatch(){ var now=Date.now(), gap=_wdLast?now-_wdLast:0; _wdLast=now
     var t1=Date.now(); _wdLast=t1;   // the check's own run time is not a wake gap
     if(hit){ rearm('foreground: unpatched '+hit+' after '+secs(back)+' away (#414)'); return; }
     L('FG check ok: no unpatched ad code after '+secs(back)+' away ('+(t1-now)+' ms)'+since()); return; }
-  if(rearmBusy) return;
+  if(rearmBusy){ pauseRetry(now); return; }
   if(!_followUntil&&v3AdvDone&&v3MasterDone) followStart('ad kill landed');
   if(sentinelKey()!==_sentKey){ noteSentinels(); _sentLast=now; return; }
   if(sentinels.length&&now-_sentLast>=SENTINEL_MS){ _sentLast=now;
