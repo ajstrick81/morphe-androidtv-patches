@@ -95,7 +95,7 @@ function newCopy() {
 const text = r => MEM.toString('latin1', r.base.o + AT, r.base.o + AT + AD_CODE.length);
 function patched(r) {
   const t = text(r);
-  return t.includes(')?[]:[]   .map(') && t.includes('getAds(a);if(0){') && t.includes('else{if(1)b=[];else ')
+  return t.includes(')?[]:[]   .map(') && t.includes('getAds(a);if(b){') && t.includes('else{if(a)b=[];else ')
     && t.includes('void 0:void 0     ;');
 }
 const untouched = r => text(r) === AD_CODE;
@@ -299,7 +299,7 @@ sandbox.FOLLOW_MS = followMs;
   // The incomplete copy finishes loading: the next launch sweep patches it.
   const pDone = pb + AT + AD_ONLY.length; MEM.write(AD_CODE.slice(AD_ONLY.length), pDone, 'latin1');
   clock += 20000; m = logs.length; sb2._v3SweepT = 0; U.apply();
-  const v3patched = r => { const t = text(r); return t.includes(')?[]:[]   .map(') && t.includes('getAds(a);if(0){') && t.includes('else{if(1)b=[];else '); };
+  const v3patched = r => { const t = text(r); return t.includes(')?[]:[]   .map(') && t.includes('getAds(a);if(b){') && t.includes('else{if(a)b=[];else '); };
   ok(v3patched(pr) && lg(/^V3: copy 3 patched/), 'launch: the copy is patched once it is complete');
   // Netflix drops copy 1 (the race in the Dec 10 logs): its earlier sentinels change, a REARM window opens,
   // finds nothing unpatched (both other copies are patched) and copy 1 is no longer watched.
@@ -355,7 +355,7 @@ sandbox.FOLLOW_MS = followMs;
   wd(30000);
   const d3 = newCopy(); const born = clock;
   m = logs.length;
-  const v3ok = r => { const t = text(r); return t.includes(')?[]:[]   .map(') && t.includes('getAds(a);if(0){') && t.includes('else{if(1)b=[];else '); };
+  const v3ok = r => { const t = text(r); return t.includes(')?[]:[]   .map(') && t.includes('getAds(a);if(b){') && t.includes('else{if(a)b=[];else '); };
   for (let i = 0; i < 4 && !v3ok(d3); i++) wd(5000);
   ok(v3ok(d3) && clock - born <= 20000, 'Dec 10 replay: the further copy is patched within ' + (clock - born) / 1000 + ' s, not at the 5 min check');
   ok(lg(/^V3 follow-up: another unpatched copy of the ad code @0x[0-9a-f]+, patching it as well/) && !lg(/^REARM #2/), 'patched in place: logged, no REARM window');
