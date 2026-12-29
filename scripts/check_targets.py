@@ -49,6 +49,7 @@ PACKAGES = {
     "twitch": "tv.twitch.android.app",
     "espn": "com.espn.score_center",
     "rte-player": "com.twentyfouri.tvbridge.rte",
+    "channel-4": "com.channel4.ondemand",
     "raiplay": "it.rainet.androidtv",
     "mediaset-infinity": "it.mediaset.infinitytv",
     "mediaset-infinity-espana-tv": "tv.accedo.mitele_xdk",

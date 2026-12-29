@@ -82,6 +82,90 @@
         "runtimeMessages": 0
       }
     },
+    "channel4": {
+      "app": "channel4",
+      "sourceRoots": [
+        "patches/src/main/kotlin/ajstrick81/morphe/patches/channel4"
+      ],
+      "fingerprints": [
+        {
+          "id": "WebViewClientFingerprint",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/channel4/ads/Fingerprints.kt",
+          "line": 30,
+          "name": "onPageStarted",
+          "returnType": "V",
+          "parameters": [
+            "Landroid/webkit/WebView;",
+            "Ljava/lang/String;",
+            "Landroid/graphics/Bitmap;"
+          ],
+          "hasCustomMatcher": true,
+          "note": "Hook 1: the class of the shell's WebViewClient (PSBWrapperWebViewClient on 1.0.3). The app's client does NOT override shouldInterceptRequest, so there is no method to hook. This fingerprint only finds the class (through its onPageStarted override) and the patch adds the override to it. It is the only WebViewClient subclass in the APK, so the superclass is enough to pin it without relying on the class name.",
+          "usedBy": [
+            "Skip ads"
+          ]
+        }
+      ],
+      "patches": [
+        {
+          "id": "channel4SkipAdsPatch",
+          "kind": "bytecodePatch",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/channel4/ads/SkipAdsPatch.kt",
+          "line": 19,
+          "name": "Skip ads",
+          "description": "Tells Channel 4's web player there are no ads to show, so on-demand programmes play without pre-roll, mid-roll or pause ads, and sponsor badges in the menus stay blank. Live channels are not affected: their ad breaks are part of the stream.",
+          "uses": [
+            {
+              "fingerprint": "WebViewClientFingerprint",
+              "call": "passed to helper/list"
+            }
+          ]
+        }
+      ],
+      "runtime": {
+        "tags": [
+          "MORPHE-C4"
+        ],
+        "messages": [
+          {
+            "level": "I",
+            "text": "active: watching the web player's requests",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/channel4/ads/Channel4AdBlocker.java",
+            "line": 66
+          },
+          {
+            "level": "D",
+            "text": "passed: ",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/channel4/ads/Channel4AdBlocker.java",
+            "line": 75
+          },
+          {
+            "level": "I",
+            "text": "no-ads reply (",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/channel4/ads/Channel4AdBlocker.java",
+            "line": 87
+          },
+          {
+            "level": "E",
+            "text": "intercept failed; letting the request through",
+            "file": "extensions/extension/src/main/java/ajstrick81/morphe/extension/channel4/ads/Channel4AdBlocker.java",
+            "line": 93
+          }
+        ]
+      },
+      "packages": [
+        "com.channel4.ondemand"
+      ],
+      "targets": [
+        "1.0.3"
+      ],
+      "summary": {
+        "patches": 1,
+        "fingerprints": 1,
+        "unusedFingerprints": [],
+        "runtimeMessages": 4
+      }
+    },
     "discoveryplus": {
       "app": "discoveryplus",
       "sourceRoots": [

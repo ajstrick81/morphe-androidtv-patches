@@ -245,6 +245,13 @@
     public static android.webkit.WebResourceResponse intercept(android.webkit.WebResourceRequest);
 }
 
+# Channel 4 Android TV — "Skip ads". Channel4AdBlocker.intercept is called only from
+# the shouldInterceptRequest override the patch adds to the app's WebViewClient (see
+# channel4/ads/SkipAdsPatch.kt), so R8 would strip it.
+-keep class ajstrick81.morphe.extension.channel4.ads.Channel4AdBlocker {
+    public static android.webkit.WebResourceResponse intercept(android.webkit.WebResourceRequest);
+}
+
 # YouTube TV (com.google.android.youtube.tvunplugged) — "Live ad-break slate".
 # SlateController's hooks are called only from smali injected into
 # CobaltActivity.onCreate, AudioTrackBridge.write and the activity base class's
