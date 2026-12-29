@@ -1538,6 +1538,6 @@ function d376Log(what,ctx,ret){
     }catch(e){ L('#376 '+h[0]+' ERR '+e); } } });
     _d376Hooks.push(h[0]);
   }catch(e){ L('#376 '+h[0]+' hook ERR '+e); } });
-L('#376 TEST BUILD 2: abort logger armed on '+(_d376Hooks.join(', ')||'nothing')+'; memory every '+(D376_MEM_MS/1000)+' s');
+L('#376 TEST BUILD 3 (abort fix included): abort logger armed on '+(_d376Hooks.join(', ')||'nothing')+'; memory every '+(D376_MEM_MS/1000)+' s');
 function d376Mem(){ L('#376 MEM '+d376Status()+since()); setTimeout(d376Mem,D376_MEM_MS); }
 setTimeout(d376Mem,D376_MEM_MS);
