@@ -1392,6 +1392,29 @@ if(HH_ENABLED){ L('fastCLCS armed (gate dispatcher race-win)'); setTimeout(fastC
 if(HH_ENABLED){ L('adkFirst armed (ad kill right after the gate dispatcher)'); setTimeout(adkFirst,300); }
 
 // ---------- #376 abort logger (TEST BUILD ONLY, not for main) ----------
+// Build 2 (2026-12-29). A process on forumaster's 4K Max died 20 min 1.6 s after launch, right when the second periodic
+// check was due, but the log buffer had lost its last lines and the script never logged when a check STARTS. So:
+//  - every memory check and REARM pass logs its start and its end;
+//  - every KILL line is also appended to a file on the TV (nf376.log in the clone's own external folder), which
+//    outlives a crash, a reboot and a small logcat buffer. Local only; it's read with `adb pull`.
+var D376_FILE_MAX=2*1024*1024, _d376File=null, _d376Bytes=0, _d376Path='';
+function d376Open(){
+  var cl=readProc('/proc/self/cmdline'), pkg=/^[A-Za-z0-9_.]+/.exec(cl||''); pkg=pkg?pkg[0]:'com.netflix.ninja.clone';
+  var dir='/sdcard/Android/data/'+pkg;
+  try{ var mk=Module.findGlobalExportByName('mkdir'); if(mk){ var mkdir=new NativeFunction(mk,'int',['pointer','int']);
+    [dir,dir+'/files'].forEach(function(d){ mkdir(Memory.allocUtf8String(d),504); }); } }catch(e){}   // 0770; already there is fine
+  try{ _d376Path=dir+'/files/nf376.log'; _d376File=new File(_d376Path,'a'); return ''; }catch(e){ _d376File=null; return String(e); } }
+function d376Write(m){ if(!_d376File||_d376Bytes>D376_FILE_MAX) return;
+  try{ var line=new Date(Date.now()).toISOString()+' pid='+Process.id+' '+m+'\n'; _d376Bytes+=line.length; _d376File.write(line); _d376File.flush(); }
+  catch(e){ _d376File=null; } }
+var d376OpenErr=d376Open(), _d376L=L;
+L=function(m){ _d376L(m); d376Write(m); };
+L(_d376File?'#376 file log: '+_d376Path:'#376 file log not available ('+d376OpenErr+'); logcat only');
+function d376Span(name,fn){ return function(){ var t=Date.now(); L('#376 '+name+' start'+since());
+  try{ return fn.apply(null,arguments); } finally{ L('#376 '+name+' end ('+(Date.now()-t)+' ms)'+since()); } }; }
+freshCopy=d376Span('check',freshCopy);
+var _d376Pass=rearmPass, _d376Spanned=d376Span('REARM pass',_d376Pass);
+rearmPass=function(){ return rearmBusy?_d376Spanned():_d376Pass(); };
 // The clone sometimes dies with SIGABRT about 5 s after a DRM session opens, with no abort message, backtrace or
 // tombstone. This logs who asked for it: entry hooks on abort() and the libc calls around it, so they run on the
 // calling thread's normal stack before any signal is raised. (Process.setExceptionHandler would run on the 16 KiB
@@ -1430,6 +1453,6 @@ function d376Log(what,ctx,ret){
     }catch(e){ L('#376 '+h[0]+' ERR '+e); } } });
     _d376Hooks.push(h[0]);
   }catch(e){ L('#376 '+h[0]+' hook ERR '+e); } });
-L('#376 TEST BUILD: abort logger armed on '+(_d376Hooks.join(', ')||'nothing')+'; memory every '+(D376_MEM_MS/1000)+' s');
+L('#376 TEST BUILD 2: abort logger armed on '+(_d376Hooks.join(', ')||'nothing')+'; memory every '+(D376_MEM_MS/1000)+' s');
 function d376Mem(){ L('#376 MEM '+d376Status()+since()); setTimeout(d376Mem,D376_MEM_MS); }
 setTimeout(d376Mem,D376_MEM_MS);
