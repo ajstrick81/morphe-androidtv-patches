@@ -199,6 +199,11 @@ If you try an untested combination and it works (or doesn't), please open an iss
 
 ## Known edge cases
 
+- **Pause-screen ads** aren't covered yet on v16 (`6.24.x`)
+  ([#352](https://github.com/ajstrick81/morphe-androidtv-patches/issues/352)).
+- **Ad markers on the progress bar are normal.** Each ad break is emptied but its slot
+  stays, because deleting the slots made shows restart from the beginning
+  ([#14](https://github.com/ajstrick81/morphe-androidtv-patches/issues/14)).
 - **Rare mid-roll freeze in high-ad regions** (India/EU): a very large mid-roll
   break can briefly freeze; **Back → Resume** continues ad-free (see above).
 - **Fast-forward + resume nudge:** very aggressive fast-forward + resume can
@@ -215,8 +220,8 @@ Anything else, please file an issue.
 - ✅ **Do** enable **Disable auto-updates** so the store doesn't replace your
   patched build with an unpatched one.
 - ✅ **Do** use **Clone Prime Video** only if you can't uninstall a system build.
-- ✅ **Do** use `6.23.23` (v15.5) or `6.24.7` (v16). `6.24.13` is still
-  experimental; see [v16 (`6.24.x`)](#v16-624x).
+- ✅ **Do** use `6.23.23` (v15.5) or `6.24.7` (v16). `6.24.13` and `6.24.15` are
+  still experimental; see [v16 (`6.24.x`)](#v16-624x).
 - 🚫 **Don't** add DNS filter lists, a VPN, or AdGuard alongside it — the native
   hook doesn't need them, and added DNS latency / a local VPN can interfere with
   Ignite session init.
