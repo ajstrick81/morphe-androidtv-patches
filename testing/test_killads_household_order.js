@@ -58,7 +58,7 @@ function run({ household, gate, seconds, pauseAt, pageAt }) {
   const at = re => { const l = logs.find(x => re.test(x.m)); return l ? l.t : null; };
   return { pause: at(/^PATCH B: pause/), page: at(/^PATCH B-PAGE/), pagePatched: !!page && page().includes('{page:null                      ,requestTs:'), pausePatched: pause().includes('void 0:void 0     ;') && pause().includes('{page:null                      ,requestTs:'),
     landed: at(/^PATCH V3-MASTER/), gate: at(/^PATCH CLCS\(fast\)/), first: at(/^adkFirst: ad kill landed/), armed: at(/^adkFirst armed/),
-    patched: ad().includes(')?[]:[]   .map(') && ad().includes('if(0){') && ad().includes('{if(1)b=[];else'), hhLanded: vm.runInContext('hhLanded()', sb) };
+    patched: ad().includes(')?[]:[]   .map(') && ad().includes('if(b){') && ad().includes('{if(a)b=[];else'), hhLanded: vm.runInContext('hhLanded()', sb) };
 }
 
 const a = run({ household: true, gate: true, seconds: 90 });
