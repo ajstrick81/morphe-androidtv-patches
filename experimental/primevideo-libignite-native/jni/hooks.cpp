@@ -35,6 +35,7 @@
 #include "got_hook.h"
 #include "remote_strip.h"
 #include "rego_filter.h"
+#include "pause_ads.h"
 #include "ignite_inline_patch.h"
 
 #define TAG "PVNativeHook"
@@ -90,6 +91,7 @@ std::atomic<uint64_t> g_max_n{0};
 // docs/AUTONOMOUS_APP_TESTING.md). Autotest ORACLE_RE matches "PVKILL"/"PVOBS".
 std::atomic<uint64_t> g_pvkill_movie{0};  // Remote ad items blanked (movies, PATH 1)
 std::atomic<uint64_t> g_pvkill_tv{0};     // ad entries emptied (TV regolith, PATH 2)
+std::atomic<uint64_t> g_pvkill_pause{0};  // pause-ad links hidden from the player (#352)
 std::atomic<uint64_t> g_rego_trunc_salvaged{0};  // truncated-preroll buffers whose media.urls we blanked
 std::atomic<uint64_t> g_rego_reassembled{0};     // #260 playlists emptied across contiguous chunks
 std::atomic<uint64_t> g_rego_split{0};           // #260 playlists closed in front of the truncated tail (location-independent)
@@ -429,6 +431,25 @@ void log_manifest_url(const char* s, size_t n) {
 }
 #endif
 
+// Pause-screen ads (#352): hide the link the player would fetch them from. Runs on
+// partial copies too, unlike the movie strip: it changes one letter of a key, so a
+// copy that was cut elsewhere stays exactly as valid as it was.
+void maybe_hide_pause_ads(void* vbuf, size_t n) {
+    char* buf = static_cast<char*>(vbuf);
+    static std::atomic<int> logged{0};
+    char names[320];
+    if (logged.load(std::memory_order_relaxed) < 40 &&
+        pvfilter::pause_field_names(buf, n, names, sizeof(names)) > 0) {
+        logged.fetch_add(1, std::memory_order_relaxed);
+        LOGI("PVPAUSE fields=%s n=%zu", names, n);   // field names only, never values
+    }
+    int hidden = pvfilter::hide_pause_ads_link(buf, n, /*apply=*/kApplyWrites);
+    if (hidden > 0) {
+        g_pvkill_pause.fetch_add(static_cast<uint64_t>(hidden), std::memory_order_relaxed);
+        LOGI("PVKILL path=pause hidden=%d n=%zu", hidden, n);
+    }
+}
+
 void maybe_strip(const void* buf, size_t n, const void* caller) {
     g_calls_total.fetch_add(1, std::memory_order_relaxed);
     if (buf == nullptr) return;
@@ -442,6 +463,7 @@ void maybe_strip(const void* buf, size_t n, const void* caller) {
     if (n < kMinScanLen || n > kMaxScanLen) return;
     if (is_decompress_chunk(n)) { g_skipped_chunk.fetch_add(1, std::memory_order_relaxed); return; }
     maybe_empty_regolith(const_cast<void*>(buf), n);   // TV: empty regolith ad-decision response (dst-side)
+    maybe_hide_pause_ads(const_cast<void*>(buf), n);   // pause-screen ads (dst-side)
     g_calls_in_gate.fetch_add(1, std::memory_order_relaxed);
 #if defined(PV_LOG_MANIFEST) && PV_LOG_MANIFEST
     log_manifest_url(static_cast<const char*>(buf), n);
@@ -620,13 +642,14 @@ void* worker_thread(void*) {
              (unsigned long long)g_rego_split.load(std::memory_order_relaxed),
              (unsigned long long)g_rego_split_first.load(std::memory_order_relaxed));
         // Self-stamp summary (oracle): total ads removed since load, both paths.
-        LOGI("PVOBS movieBlanked=%llu tvEmptied=%llu tvTruncSalvaged=%llu tvReassembled=%llu tvSplit=%llu tvSplitFirst=%llu",
+        LOGI("PVOBS movieBlanked=%llu tvEmptied=%llu tvTruncSalvaged=%llu tvReassembled=%llu tvSplit=%llu tvSplitFirst=%llu pauseHidden=%llu",
              (unsigned long long)g_pvkill_movie.load(std::memory_order_relaxed),
              (unsigned long long)g_pvkill_tv.load(std::memory_order_relaxed),
              (unsigned long long)g_rego_trunc_salvaged.load(std::memory_order_relaxed),
              (unsigned long long)g_rego_reassembled.load(std::memory_order_relaxed),
              (unsigned long long)g_rego_split.load(std::memory_order_relaxed),
-             (unsigned long long)g_rego_split_first.load(std::memory_order_relaxed));
+             (unsigned long long)g_rego_split_first.load(std::memory_order_relaxed),
+             (unsigned long long)g_pvkill_pause.load(std::memory_order_relaxed));
     }
     return nullptr;
 }

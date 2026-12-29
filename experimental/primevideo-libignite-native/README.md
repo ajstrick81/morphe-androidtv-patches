@@ -9,6 +9,9 @@
 - `jni/hooks.cpp` hooks libignite's memcpy/memmove imports (GOT/PLT).
 - `jni/got_hook.*` rewrites those imports.
 - `jni/remote_strip.*` strips PRS `Remote` ad items in-process.
+- `jni/pause_ads.h` hides the pause-screen ad link (#352) by changing one letter of its
+  key. **Unproven on a TV:** the field was only seen in a PC capture. It also logs which
+  pause/overlay ad field names a reply carries (`PVPAUSE`), for the test build only.
 - `jni/rego_filter.h` holds header-only helpers for the regolith
   getVideoAds ad-decision response.
 - `jni/test_remote_strip.cpp` is a host-side unit test for both

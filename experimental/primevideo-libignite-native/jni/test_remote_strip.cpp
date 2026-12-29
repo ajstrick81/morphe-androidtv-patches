@@ -7,6 +7,7 @@
 // Exits non-zero on any failed assertion.
 #include "remote_strip.h"
 #include "rego_filter.h"
+#include "pause_ads.h"
 
 #include <cstdio>
 #include <cstring>
@@ -516,6 +517,62 @@ int main() {
             if (pass) ++ok;
         }
         CHECK(cases > 0 && ok == cases, "split-first-e2e: every cut after the first ad's urls reassembles to valid empty-playlist JSON");
+    }
+
+    // ── PAUSE ADS (#352): the pause-ad link is hidden by changing one letter of its key ──
+    {
+        const std::string prs =
+          "{\"returnCode\":\"SUCCESS\",\"intraTitlePlaylist\":[{\"type\":\"Main\",\"urls\":[\"https://x/main0.mpd\"]}],"
+          "\"pauseAdsResolutionUrl\" : \"https://r.invalid/getAds?version=v1&t=SECRET&format=PAUSE_ADS_STATIC\",\"z\":true}";
+        std::string buf = prs, want = prs;
+        want[want.find("pauseAdsResolutionUrl")] = 'x';
+        CHECK(pvfilter::hide_pause_ads_link(&buf[0], buf.size()) == 1 && buf == want, "pause: link hidden, one byte changed, nothing else");
+        CHECK(pvfilter::json_match_bracket(&buf[0], buf.size(), 0) == buf.size() - 1, "pause: JSON still balanced");
+        CHECK(pvfilter::hide_pause_ads_link(&buf[0], buf.size()) == 0 && buf == want, "pause: second pass finds nothing");
+        buf = prs;
+        CHECK(pvfilter::hide_pause_ads_link(&buf[0], buf.size(), false) == 1 && buf == prs, "pause: dry run counts, writes nothing");
+
+        // The movie strip must behave the same after it.
+        std::string both = "{\"intraTitlePlaylist\":[{\"type\":\"Main\"},{\"type\":\"Remote\",\"adId\":\"a\"}],\"pauseAdsResolutionUrl\":\"/getAds?x=1\"}";
+        CHECK(pvfilter::hide_pause_ads_link(&both[0], both.size()) == 1, "pause: relative link hidden");
+        auto r = pvfilter::strip_remote_items(&both[0], both.size());
+        CHECK(r.complete && r.remote_items == 1, "pause: movie strip unaffected");
+
+        // Two copies in one buffer, and JSON carried inside a JSON string.
+        std::string two = prs + prs;
+        CHECK(pvfilter::hide_pause_ads_link(&two[0], two.size()) == 2, "pause: every copy in the buffer");
+        std::string nested = "{\"body\":\"{\\\"pauseAdsResolutionUrl\\\":\\\"https://r.invalid/getAds\\\"}\"}", nwant = nested;
+        nwant[nwant.find("pauseAdsResolutionUrl")] = 'x';
+        CHECK(pvfilter::hide_pause_ads_link(&nested[0], nested.size()) == 1 && nested == nwant, "pause: escaped JSON handled");
+
+        // Player JavaScript, schemas, other names and empty values are left alone.
+        const char* keep[] = {
+          "var u=e.pauseAdsResolutionUrl;if(u)f(u)", "{\"pauseAdsResolutionUrl\":\"string\"}", "[\"pauseAdsResolutionUrl\",\"https://x\"]",
+          "{\"pauseAdsResolutionUrlV2\":\"https://x\"}", "{\"pauseAdsResolutionUrl\":null}", "\"/x\",\"pauseAdsResolutionUrl\"", "{\"pauseAdsResolutionUrl\":\"\"}", "{\"pauseAdsResolutionUrl\":{\"u\":\"https://x\"}}" };
+        bool same = true;
+        for (const char* k : keep) { std::string b = k; if (pvfilter::hide_pause_ads_link(&b[0], b.size()) != 0 || b != k) { same = false; std::printf("  changed: %s\n", k); } }
+        CHECK(same, "pause: scripts, schemas, other names and empty values untouched");
+
+        // Any cut point: never out of bounds, never more than the one byte.
+        bool ok = true;
+        for (size_t cut = 0; cut <= prs.size(); ++cut) {
+            std::string b = prs.substr(0, cut); char* heap = new char[cut + 1]; std::memcpy(heap, b.data(), cut);
+            int h = pvfilter::hide_pause_ads_link(heap, cut); char names[64]; pvfilter::pause_field_names(heap, cut, names, sizeof(names));
+            size_t diff = 0; for (size_t i = 0; i < cut; ++i) diff += heap[i] != b[i];
+            if (diff != static_cast<size_t>(h) || h > 1) ok = false;
+            delete[] heap;
+        }
+        CHECK(ok, "pause: every truncation is safe");
+
+        // The log gets names only, never a value.
+        char names[320];
+        const std::string nl = "{\"nonLinearAds\":{\"slots\":[{\"kind\":\"PAUSE \\\" x\",\"href\":\"https://r.invalid/?t=SECRET\"}]},\"pauseAdsResolutionUrl\":\"https://r.invalid/?t=SECRET\",\"nonLinearAds\":{}}";
+        int c = pvfilter::pause_field_names(nl.data(), nl.size(), names, sizeof(names));
+        CHECK(c == 7 && std::strcmp(names, "pauseAdsResolutionUrl,nonLinearAds,slots,kind,href,nonLinearAds,(empty)") == 0, "pause: field names listed");
+        CHECK(std::strstr(names, "SECRET") == nullptr && std::strstr(names, "http") == nullptr, "pause: no value reaches the log");
+        char tiny[12]; pvfilter::pause_field_names(nl.data(), nl.size(), tiny, sizeof(tiny));
+        CHECK(std::strlen(tiny) < sizeof(tiny), "pause: short log buffer respected");
+        CHECK(pvfilter::pause_field_names("{\"a\":1}", 7, names, sizeof(names)) == 0 && names[0] == 0, "pause: ordinary reply logs nothing");
     }
 
     std::printf(g_fail == 0 ? "ALL TESTS PASSED (0 failure(s))\n" : "%d FAILURE(S)\n", g_fail);
