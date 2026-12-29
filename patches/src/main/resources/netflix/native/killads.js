@@ -663,6 +663,7 @@ function patchB(rs,only){ if(bDone&&bpDone)return; var br=bRanges(rs), i;
       try{ Memory.protect(t,B_NEW.length,'rw-'); t.writeByteArray(bytesOf(B_NEW)); n++; loc[found[i].v]=1; bSite=t; }catch(e){} }
     if(n){ bDone=true; bLocals=Object.keys(loc).join('+');
       L('PATCH B: pause displayAd->void0 in '+n+' cop'+(n>1?'ies':'y')+' (local '+bLocals+') last @'+bSite+since()); } }
+  if(!only) v3Peek();   // launch passes only: a B scan can take 10-20 s on a slow TV
   if(!bpDone&&(!only||only['B-PAGE'])){ var pages=bFindAll(br,BP_TOKEN,bpUnpatched), np=0;
     for(i=0;i<pages.length;i++){ var q=pages[i].a.add(6);
       try{ Memory.protect(q,BP_NEW.length,'rw-'); q.writeByteArray(bytesOf(BP_NEW)); np++; bpSite=q; }catch(e){} }
@@ -1037,6 +1038,13 @@ function patchGibbonBootstrap() {
   if (_gbPass < 300) setTimeout(patchGibbonBootstrap, 50);
 }
 
+// Slow TVs (#414, a 32-bit Philips/TPV on Android 11, 2026-12-29): one scan of memory took about 10 s there. V3 ran
+// once at the top of a pass, just before Netflix's ad code had loaded, and only came round again after ten legacy and
+// pause scans, so the ad kill landed at t+124.7 s. Now a pass that hasn't landed the kill looks for V3 again between
+// those scans. Fast devices skip it: there the next pass is only a moment away.
+var V3_PEEK_MS=3000;
+function v3Peek(){ if(masterDone||Date.now()-_v3last<V3_PEEK_MS) return; try{ patchV3(jsRanges()); }catch(e){} }
+
 var tries=0, gibbonUp=false, killAt=0;
 function apply(){ if(hhYield()||adkDefer()){ setTimeout(apply,500); return; }
   if(rearmBusy){ setTimeout(apply,5000); return; }   // a REARM window owns the ad flags until it ends
@@ -1052,7 +1060,9 @@ function apply(){ if(hhYield()||adkDefer()){ setTimeout(apply,500); return; }
     if(v3AdvDone&&v3MasterDone&&Date.now()-_v3SweepT>=V3_SWEEP_MS){ _v3SweepT=Date.now(); try{ v3SweepCopies('V3'); }catch(e){ L('V3 sweep ERR '+e); } }
     // MASTER supersedes A/A2/ADV/DAI on 13.0.1+ (see MASTER comment): once it landed, stop paying 5 full-heap
     // scans per pass for anchors that are known to scan-miss on this build.
-    if(!masterDone){patchA(rs);patchA2(rs);patchADV(rs);if(!advDone)patchADVw(rs);patchDAI(rs);patchMASTER(rs);if(!masterDone)patchMASTERw(rs);}
+    // v3Peek() goes back to V3 between those scans: see there.
+    if(!masterDone){ var legacy=[patchA,patchA2,patchADV,function(r){ if(!advDone) patchADVw(r); },patchDAI,function(r){ patchMASTER(r); if(!masterDone) patchMASTERw(r); }];
+      for(var li=0;li<legacy.length&&!masterDone;li++){ legacy[li](rs); v3Peek(); } }
     if(!pauseLanded()) patchB(rs);   // a route still missing after that is pauseRetry()'s job
     patchFP(rs);patchGAID(rs);patchCLCS(rs);}
   // Keep polling until applied. The ad-insertion source (ADV/DAI) and prepareAdBreakStates (A)

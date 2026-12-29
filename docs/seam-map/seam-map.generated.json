@@ -1859,9 +1859,9 @@
           "id": "legacyGadgetPatch",
           "kind": "resourcePatch",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/netflix/nativehook/LegacyGadgetPatch.kt",
-          "line": 38,
+          "line": 39,
           "name": "Remove Netflix ads (legacy engine)",
-          "description": "Only for TVs where the patched Netflix clone crashes right at launch with the default ad remover (seen on some Android 12 devices, e.g. TiVo Stream 4K and some Philips TVs). Swaps the in-process ad-kill engine for an older build (frida-gadget 16.2.1) that those devices tolerate; the ad-kill script itself is unchanged. Select it IN ADDITION to the two default \\\"Remove Netflix ads\\\" patches. Leave it off if the default patch works for you. Opt-in / experimental.",
+          "description": "Only for TVs where the patched Netflix clone crashes right at launch with the default ad remover (seen on some Android 11 and 12 devices, e.g. TiVo Stream 4K and some Philips TVs). Swaps the in-process ad-kill engine for an older build (frida-gadget 16.2.1) that those devices tolerate; the ad-kill script itself is unchanged. Select it IN ADDITION to the two default \\\"Remove Netflix ads\\\" patches. Leave it off if the default patch works for you. Opt-in / experimental.",
           "default": false,
           "uses": []
         },
