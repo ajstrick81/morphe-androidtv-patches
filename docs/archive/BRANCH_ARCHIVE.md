@@ -332,3 +332,27 @@ Still live: `test/pv-live-slate-diag` (#381) for a tester's CI build. Archive it
 
 Still live for testers: `test/netflix-414-evalprobe` (#414), `test/pv-live-slate-diag` (#381) and
 `test/peacock-404-unblock-cdn` (#404).
+
+## Cleanup of 2026-12-29
+
+**Merged through their PRs.** Nothing on these branches is missing from `main`.
+
+| Tag `archive/…` | Tip SHA | Last commit | Notes |
+|---|---|---|---|
+| `chore/check-version-targets` | `3a2c2869` | 2026-12-24 | Merged #428 |
+| `chore/readme-target-check` | `1f9a9ef5` | 2026-12-25 | Merged #429 |
+| `fix/netflix-household-adkill-order` | `e6fff757` | 2026-12-25 | Merged #430 (v1.73.0) |
+| `feat/netflix-13.2.3-experimental` | `2fe3c198` | 2026-12-25 | Merged #431 (v1.73.0) |
+| `fix/netflix-414-pause-page-retry` | `d174399e` | 2026-12-27 | Merged #432 (v1.73.1) |
+| `fix/netflix-pause-route-in-window` | `4fc7ee4b` | 2026-12-28 | Merged #436 (v1.73.2) |
+
+**Superseded.**
+
+| Tag `archive/…` | Tip SHA | Last commit | Notes |
+|---|---|---|---|
+| `ccr-bdc75f81-glbsa1` | `c541935c` | 2026-12-20 | Merged in parts (#401 to #413). Its last commit is an early draft of the pause-ad and foreground checks for #414, which shipped in a different form in #416 (v1.72.5) |
+
+Still live for testers: `test/netflix-376-abortlog` (#376), `test/pv-live-slate-diag` (#381),
+`test/peacock-404-unblock-cdn` (#404), `test/netflix-no-clone` (#420), `test/pv-pause-ads` (#352)
+and `feat/youtubetv-microg-8` (PR #434). `test/netflix-414-evalprobe` and
+`fix/pv-live-slate-startup` have done their job and can go in the next cleanup.
