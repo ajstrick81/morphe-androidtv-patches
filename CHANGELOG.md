@@ -1,3 +1,10 @@
+## [1.74.1](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.74.0...v1.74.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **netflix:** stop Netflix closing by itself after the ad edit ([#441](https://github.com/ajstrick81/morphe-androidtv-patches/issues/441)) ([85450a1](https://github.com/ajstrick81/morphe-androidtv-patches/commit/85450a18e0d2ca8001b5d54d97def87a9f16dc4c))
+
 # [1.74.0](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.73.2...v1.74.0) (2026-12-30)
 
 
