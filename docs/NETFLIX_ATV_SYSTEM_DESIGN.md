@@ -140,7 +140,7 @@ a.prototype.getAdMetadata = function (a) {
 
 Two length-preserving edits, applied together and atomically:
 
-- **M1:** `if(d)` → `if(b)` — skip building real `StatefulAdBreak`s. `b` is declared but still empty there; the script proves that from the source first (it was `if(0)` until v1.73.2, see below).
+- **M1:** `if(d)` → `if(e)` — skip building real `StatefulAdBreak`s. `e` is the variable declared just inside the branch (`if(d){var e=…`), so it exists but is still empty at the condition; the script checks that from the source first (it was `if(0)` until v1.73.2, see below).
 - **M2:** `else return;` → `else b=[];` — `b` becomes a **valid empty array**, so every downstream `enrichAds()` is a `map` over `[]` and returns `[]`.
 
 The result is the server's own empty-break shape, so the client runs its designed no-ad path (`emptyAdBreakComplete` → content plays), with no structural lie and no `tvq-pb-101`.

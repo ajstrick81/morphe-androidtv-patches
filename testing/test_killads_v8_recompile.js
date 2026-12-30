@@ -105,20 +105,27 @@ function ok(c, m) { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fail++; }
 const PAD = '/*' + ' '.repeat(700) + '*/';
 const norm = m => 'norm:function(T,p){var o;return Object.assign({},T.manifest.adverts,{adBreaks:null===(o=T.manifest.adverts.adBreaks)?void 0:'
   + m + '.map(function(e,t){var n=u.normalize(e.locationMs);return n})})}';
-const v3 = head => `(function(){var u={normalize:function(x){return x}};${PAD}return {${norm('p')},getAdMetadata:function(e){${head}`
-  + 't=this.mediaEventsManager.getAds(e);if(t){var a=1;i=t.map(function(x){return {id:x,n:a}})}'
+// branch/other: what follows `if(t){` and `else`. The live 13.0.1-25028 code declares only t before the condition (#212)
+// and the rest inside the first branch; the exact names there are not on record, so several spellings are covered.
+const v3 = (head, branch) => `(function(){var u={normalize:function(x){return x}};${PAD}return {${norm('p')},getAdMetadata:function(e){${head}`
+  + `t=this.mediaEventsManager.getAds(e);if(t){${branch || 'var a=1;i=t.map(function(x){return {id:x,n:a}})'}}`
   + 'else{if(!e.adverts||!e.adverts.adBreaks.length)return;i=e.adverts.adBreaks.map(function(b){return {id:b}})}'
   + `return i=this.adBreakHydrator.enrichAds(i)}}${PAD}})()`;
 const old = `(function(){var ea={normalize:function(x){return x}};${PAD}return {norm:function(T,ba){return {adBreaks:null==T?void 0:ba.map(function(a,b){var c=ea.normalize(a.locationMs);return c})}},`
   + 'getAdMetadata:function(a){var b,c,d=this.mediaEventsManager.getAds(a);if(d){var e=1;b=d.map(function(x){return {id:x,n:e}})} else return;b=this.adBreakHydrator.enrichAds(b);return b}}'
   + `${PAD}})()`;
+const LIVE = v3('var ', 'var r=1,i=t.map(function(x){return {id:x,n:r}})');
 const CASES = [
-  ['i is the first local', v3('var i,r=this,'), 'i'],
-  ['separate var statements', v3('var i,n=[1,2];n.pop();var r=this,'), 'i'],
-  ['line breaks in the list', v3('var r=this,\n  i;\nvar '), 'i'],
-  ['i already assigned, s is empty', v3('var i=null,s,'), 's'],
-  ['name only looks empty in a call', v3('var i=[].concat(1,i,2),s,'), 's'],
-  ['older code (exact anchors)', old, 'b'],
+  ['live shape: only t before the condition', LIVE, 'r'],
+  ['live shape, accumulator declared first', v3('var ', 'var i,r=1;i=t.map(function(x){return {id:x,n:r}})'), 'i'],
+  ['accumulator declared before the condition', v3('var i,r=this,'), 'a'],
+  ['inner name is taken, use the empty i', v3('var i,a=this,'), 'i'],
+  ['inner name is a parameter', v3('var i,s=1,', 'var e=e,b=1;i=t.map(function(x){return {id:x,n:b}})'), 'i'],
+  ['separate var statements', v3('var i,a=[1,2];a.pop();var r=this,'), 'i'],
+  ['line breaks in the list', v3('var a=this,\n  i;\nvar '), 'i'],
+  ['i already assigned, s is empty', v3('var i=null,a=2,s,'), 's'],
+  ['name only looks empty in a call', v3('var i=[].concat(1,i,2),a=2,s,'), 's'],
+  ['older code (exact anchors)', old, 'e'],
 ];
 
 const REGION = 65536, AT = 4096;
@@ -151,9 +158,9 @@ for (const [name, code, want] of CASES) {
     ok(/^0,0,0,0$/.test(last(r)), name + (when === 'ran' ? ': had run before the edit' : ': first run after the edit') + ', recompiled: ' + r); }
 }
 // No empty local to be found: keep removing the ads, and say so.
-const none = edit(v3('var i=null,r=this,')); ok(none.done && /if\(0\)\{var a/.test(none.text) && none.logs.some(l => /no empty local/.test(l)), 'nothing provable: falls back to if(0) and logs it');
+const none = edit(v3('var i=null,a=this,')); ok(none.done && /if\(0\)\{var a/.test(none.text) && none.logs.some(l => /no empty local/.test(l)) && none.logs.some(l => /^M1 shape: .*getAds\(e\);if\( >>> t\)\{var a/.test(l)), 'nothing provable: falls back to if(0) and logs the code it saw');
 // The rig can fail: the constant conditions of v1.73.2 and older abort.
-const bad = edit(CASES[0][1]).text.replace('if(i){', 'if(0){').replace('{if(e)i=[]', '{if(1)i=[]');
+const bad = edit(CASES[0][1]).text.replace('if(r){var r', 'if(0){var r').replace('{if(e)i=[]', '{if(1)i=[]');
 ok(/^ABORT function->closure_feedback_cell_array/.test(v8(CASES[0][1], bad, 'ran')), 'control: constant conditions abort in V8');
 fs.rmSync(tmp, { recursive: true });
 console.log(fail ? fail + ' FAILED' : 'ALL PASS'); process.exit(fail ? 1 : 0);
