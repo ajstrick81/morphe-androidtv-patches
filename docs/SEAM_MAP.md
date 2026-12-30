@@ -34,7 +34,7 @@ How each app delivers ads, where our patches cut in, and what proves it worked. 
 | [netflix](#netflix) | Proprietary native / JS ad engine | 13.0.1 build 25028, 13.2.1 build 27207, 13.2.2 build 27250, 13.2.2, 13.2.3 build 27285 | 8 | 3 | **no** | **no** |
 | [paramount](#paramount) | Google IMA / DAI client SDK | 17.3.0, 16.19.0, 16.17.0, 16.12.0, 16.8.0 | 1 | 3 | **no** | **no** |
 | [peacock](#peacock) | Server-side stitching (SSAI) via manifest | 7.8.100, 7.10.102, 7.11.200 | 3 | 10 | yes (6 lines) | **no** |
-| [pluto](#pluto) | Server-side stitching (SSAI) via manifest | 5.66.0-leanback, 17.3.0 | 6 | 11 | yes (31 lines) | yes |
+| [pluto](#pluto) | Server-side stitching (SSAI) via manifest | 5.66.0-leanback, 17.6.0, 17.3.0 | 6 | 11 | yes (31 lines) | yes |
 | [primevideo](#primevideo) | Proprietary native / JS ad engine | 6.23.23+v15.5.0.70-armv7a, 6.24.7+v16.0.0.332-allAbis, 6.24.13+v16.0.1.93-allAbis, 6.24.15+v16.0.1.422-allAbis | 8 | 12 | yes (94 lines) | yes |
 | [raiplay](#raiplay) | ? | 5.0.1, 5.0.0 | 3 | 3 | **no** | **no** |
 | [rte](#rte) | Google IMA / DAI client SDK | 3.160.3 | 1 | 3 | **no** | **no** |
@@ -465,7 +465,7 @@ Runtime evidence (tags `MORPHE-PCK-WV`; first 12 of 6):
 
 ## pluto
 
-**Package** `tv.pluto.android` · **Targets** `5.66.0-leanback`, `17.3.0` · **Engine** Server-side stitching (SSAI) via manifest
+**Package** `tv.pluto.android` · **Targets** `5.66.0-leanback`, `17.6.0`, `17.3.0` · **Engine** Server-side stitching (SSAI) via manifest
 
 | Layer | |
 |---|---|
@@ -477,7 +477,7 @@ Runtime evidence (tags `MORPHE-PCK-WV`; first 12 of 6):
 | Device signature | Live (2026-09-24 captures, 5.66.0): the app's OWN verbose log `V/ID3AdsBeaconTracker consumeID3: ID3Tag(creativeId=…, currentIndexSec=N, maximumIndexSec=30\|15, typeFlags=[…])` every ~5 s per ad; `START_OF_MEDIA` = ad start, `QUARTILE_END` = ad end, creativeId changes per ad, next ad starts 80–104 ms after the previous QUARTILE_END. A decoder re-init at each splice. NOT a signature: resolution changes — HLS adaptive bitrate switches 720/360 all the time without ads. |
 | Drift history | #144 fixed (positive ad-detect + <40% guard); #147 resume fixed; #152 live mask shipped, mute fixed v1.35.1. #371: the 5.66 strip kept the ad formats first found on v17 (click-tracked clips, channel bumpers, reordered creative paths) because those fixes went to v17 only; v17's content-id rule and tokens ported to 5.66, and the slate's player mute now reads the ExoPlayer afresh each tick (the cached handle could be stale). |
 
-**Gaps:** #371 fixes not yet device-verified on 5.66 (no leanback test device): confirm the 5.66 period ids have the `<asset id>-<timestamp>` shape (`ad rule: content-id`), that the stripped runtime matches the film, and that `muteExo` silences the ad with `slate_stream_mute_off` set. · Fire TV (#300, 2026-12-18 field report, Fire TV Cube, Fire OS 7.7.1.8): builds patched from the Google Play Android TV APK (17.3.0 with Skip ads (v17); 17.4.0 even without it) never saved a resume point, while the Amazon Appstore build (17.6.0, versionCode 520001075) with the same hooks saves and resumes past removed mid-rolls. Skip ads (v17) does not target 17.6.0 yet; adding it needs the Amazon APK for a fingerprint drift check. Unknown whether the unpatched Play build also fails on Fire OS.
+**Gaps:** #371 fixes not yet device-verified on 5.66 (no leanback test device): confirm the 5.66 period ids have the `<asset id>-<timestamp>` shape (`ad rule: content-id`), that the stripped runtime matches the film, and that `muteExo` silences the ad with `slate_stream_mute_off` set. · Fire TV (#300, 2026-12-18 field report, Fire TV Cube, Fire OS 7.7.1.8): builds patched from the Google Play Android TV APK (17.3.0 with Skip ads (v17); 17.4.0 even without it) never saved a resume point, while the Amazon Appstore build (17.6.0, versionCode 520001075) with the same hooks saves and resumes past removed mid-rolls. Skip ads (v17) lists 17.6.0 as experimental since 2026-12-29: all four hooks confirmed in the patched dex of the Google Play split build, no code changes. Still needed: a device test on that build, and the same hook check on the Amazon APK. Unknown whether the unpatched Play build also fails on Fire OS.
 
 <details><summary>Patches and fingerprints (generated)</summary>
 

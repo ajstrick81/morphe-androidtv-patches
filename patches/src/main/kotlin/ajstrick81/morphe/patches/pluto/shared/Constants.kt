@@ -27,6 +27,16 @@ object Constants {
         packageName = "tv.pluto.android",
         formFactor = FormFactor.TV,
         appIconColor = 0xB8B004,
-        targets = listOf(AppTarget("17.3.0"))
+        targets = listOf(
+            // 17.6.0 (experimental, versionCode 520001075): not device-tested yet.
+            // Checked 2026-12-29 on the Google Play split bundle: the v1.73.2 "Skip ads
+            // (v17)" applies with no code changes, and all four hooks were confirmed in
+            // the patched dex (AviaDashParser.parse, StitcherSession.adBreaks,
+            // PauseAdsResponse.ads, IMA pause-ad display).
+            // Not verified: playback, resume, pause ads. Amazon's Appstore APK shares this
+            // version code and was not checked here.
+            AppTarget("17.6.0", isExperimental = true),
+            AppTarget("17.3.0"),
+        )
     )
 }
