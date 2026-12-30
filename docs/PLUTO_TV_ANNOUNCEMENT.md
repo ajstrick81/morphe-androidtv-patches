@@ -1,6 +1,6 @@
 # 📡 Pluto TV (Android TV) Ad Patch — Current State
 
-*Last updated: 2026-12-18 · Ships in release `v1.37.4`+ · Target APK
+*Last updated: 2026-12-29 · Ships in release `v1.37.4`+ · Target APK
 `5.66.0-leanback`*
 
 > This is the up-to-date write-up for the Pluto TV Android TV patch. It replaces
@@ -136,8 +136,8 @@ APK (17.3.0 with Skip ads (v17), and 17.4.0 even without it) never saved a
 resume point. Amazon's Appstore build (17.6.0, versionCode 520001075) with the
 same hooks saved and resumed correctly, past removed mid-rolls (field report by
 [willster78](https://github.com/willster78), 2026-12-18). Skip ads (v17)
-doesn't target 17.6.0 yet; adding it needs the Amazon APK for a fingerprint
-check.
+now lists 17.6.0 as an experimental target: every hook matches on the Google
+Play build, but playback hasn't been tested on a device yet.
 
 ### Optional DNS companion (belt-and-suspenders, NOT required)
 
