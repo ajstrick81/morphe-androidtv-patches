@@ -38,7 +38,7 @@ How each app delivers ads, where our patches cut in, and what proves it worked. 
 | [primevideo](#primevideo) | Proprietary native / JS ad engine | 6.23.23+v15.5.0.70-armv7a, 6.24.7+v16.0.0.332-allAbis, 6.24.13+v16.0.1.93-allAbis, 6.24.15+v16.0.1.422-allAbis | 8 | 12 | yes (94 lines) | yes |
 | [raiplay](#raiplay) | ? | 5.0.1, 5.0.0 | 3 | 3 | **no** | **no** |
 | [rte](#rte) | Google IMA / DAI client SDK | 3.160.3 | 1 | 3 | **no** | **no** |
-| [tubi](#tubi) | Google IMA / DAI client SDK | 10.40.5000 | 2 | 14 | yes (2 lines) | **no** |
+| [tubi](#tubi) | Google IMA / DAI client SDK | 10.49.5000, 10.40.5000 | 2 | 21 | yes (2 lines) | **no** |
 | [tvunplugged](#tvunplugged) | Server-side stitching (SSAI) via manifest | 3.83.01 | 1 | 3 | yes (14 lines) | **no** |
 | [twitchatv](#twitchatv) | Proprietary native / JS ad engine | 13.0.0.2 | 2 | 2 | yes (22 lines) | **no** |
 | [vix](#vix) | Google IMA / DAI client SDK | 4.46.0_tv, 4.47.2_tv, 4.50.1_tv, 4.51.0_tv, 4.52.0_tv | 3 | 3 | yes (1 lines) | **no** |
@@ -624,7 +624,7 @@ Runtime evidence (tags `SkipAdsPatch`, `MORPHE-PV-SLATE`, `PVNativeHook`; first 
 
 ## tubi
 
-**Package** `com.tubitv` · **Targets** `10.40.5000` · **Engine** Google IMA / DAI client SDK
+**Package** `com.tubitv` · **Targets** `10.49.5000`, `10.40.5000` · **Engine** Google IMA / DAI client SDK
 
 | Layer | |
 |---|---|
@@ -634,7 +634,7 @@ Runtime evidence (tags `SkipAdsPatch`, `MORPHE-PV-SLATE`, `PVNativeHook`; first 
 | Patch action | Skip ads at the SDK boundary. |
 | Patch evidence | _unknown_ |
 | Device signature | _unknown_ |
-| Drift history | R8 renames classes each version → per-version re-pin map (10.36.5000 shipped 2026-09-29: ImagePauseAds l→m, TvWebFragment client Po→Ap, Rainmaker sf→Sf, NetworkResponse Mm/d→qn/d). |
+| Drift history | R8 renames classes each version → per-version re-pin map (10.36.5000 shipped 2026-09-29: ImagePauseAds l→m, TvWebFragment client Po→Ap, Rainmaker sf→Sf, NetworkResponse Mm/d→qn/d). 10.49.5000 (experimental, 2026-12-29): obfuscated classes moved to the root package and Kotlin check strings were removed, so six hooks lost their anchor; they now fall back to matching by shape (FingerprintsByShape.kt). Pause ads gained a rotating mode; both kinds are stopped at the shared fetch in ImagePauseAds. Block analytics had silently lost its WebView layer on this build. |
 
 **Gaps:** No runtime log line. · Device signature not captured.
 
@@ -643,20 +643,28 @@ Runtime evidence (tags `SkipAdsPatch`, `MORPHE-PV-SLATE`, `PVNativeHook`; first 
 | Patch | Fingerprint | Class / method | Returns | Strings | Action |
 |---|---|---|---|---|---|
 | Skip ads | `FoxImaAdEventListenerFingerprint` | `listeners/FoxImaAdListeners`.`adEventListener_delegate$lambda$10$lambda$9` | — |  | addInstructions `return-void` |
+| Skip ads | `FoxImaAdEventListenerByShapeFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions `return-void` |
 | Skip ads | `FoxImaAdsLoadedListenerFingerprint` | `listeners/FoxImaAdListeners`.`adsLoadedListener_delegate$lambda$4$lambda$3` | — |  | addInstructions `return-void` |
+| Skip ads | `FoxImaAdsLoadedListenerByShapeFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions `return-void` |
 | Skip ads | `FoxPlayerClearVodAdsFingerprint` | `player/FoxPlayer`.`clearVodAds` | — |  | addInstructions `return-void` |
 | Skip ads | `TubiPauseAdsFingerprint` | `pauseads/ImagePauseAds`.`n` | `V` |  | addInstructions `return-void` |
+| Skip ads | `TubiPauseAdFetchFingerprint` | `pauseads/ImagePauseAds`.— | `Ljava/lang/Object;` |  | addInstructions `                     const/4 v0, 0x0                     return-object v0                 ` |
 | Skip ads | `FoxImaVodStreamRequestFingerprint` | `loaders/FoxImaStreamIdLoader`.`requestVODDAIUrl` | `V` |  | addInstructions `                 const-string v0, ` |
 | Skip ads | `FoxImaLiveStreamRequestFingerprint` | `loaders/FoxImaStreamIdLoader`.`requestImaStreamId` | `V` |  | addInstructions `                 const-string v0, ` |
 | Skip ads | `TubiWebClientInterceptFingerprint` | `Fp/C$c`.`shouldInterceptRequest` | `Landroid/webkit/WebResourceResponse;` |  | addInstructionsWithLabels |
+| Skip ads | `TubiWebClientInterceptByShapeFingerprint` | `(custom matcher)`.— | `Landroid/webkit/WebResourceResponse;` |  | addInstructionsWithLabels |
 | Skip ads | `TubiWebClientPageFinishedFingerprint` | `Fp/C$c`.`onPageFinished` | `V` |  | addInstructions `                 const-string v0, ` |
-| Skip ads | `QfcSuspendGetAdBreaksFingerprint` | `Of/c`.`suspendGetAdBreaks` | `Ljava/lang/Object;` |  | addInstructions `                 new-instance v0, Ljava/io/IOException;                 const-string v1, ` |
+| Skip ads | `TubiWebClientPageFinishedByShapeFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions `                 const-string v0, ` |
+| Skip ads | `QfcSuspendGetAdBreaksFingerprint` | `Of/c`.`suspendGetAdBreaks` | `Ljava/lang/Object;` |  |  |
+| Skip ads | `RainmakerAdBreaksFetchFingerprint` | `(custom matcher)`.— | `Ljava/lang/Object;` |  |  `LBn/d${` |
 | Skip ads | `TubiPauseAdsManagerShowImageFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions `return-void` |
 | Skip ads | `TubiCuePointsAdPlaybackStateFingerprint` | `(custom matcher)`.— | — |  | addInstructions `                 const/4 p3, 0x0                 new-array p3, p3, [J             ` |
+| Skip ads | `TubiCuePointsByShapeFingerprint` | `(custom matcher)`.— | — |  | addInstructions `                 const/4 p3, 0x0                 new-array p3, p3, [J             ` |
 | Block analytics & tracking _(opt-in)_ | `AdjustInitSdkFingerprint` | `sdk/Adjust`.`initSdk` | `V` |  | addInstructions `return-void` |
 | Block analytics & tracking _(opt-in)_ | `AdjustOnCreateFingerprint` | `sdk/Adjust`.`onCreate` | `V` |  | addInstructions `return-void` |
 | Block analytics & tracking _(opt-in)_ | `OkHttpClientInitFingerprint` | `okhttp3/OkHttpClient`.`<init>` | `V` |  | addInstructions `invoke-static { p1 }, $EXTENSION->install(Lokhttp3/OkHttpClient\$Builder;)V` |
 | Block analytics & tracking _(opt-in)_ | `TubiWebClientInterceptFingerprint` | `Fp/C$c`.`shouldInterceptRequest` | `Landroid/webkit/WebResourceResponse;` |  | addInstructionsWithLabels |
+| Block analytics & tracking _(opt-in)_ | `TubiWebClientInterceptByShapeFingerprint` | `(custom matcher)`.— | `Landroid/webkit/WebResourceResponse;` |  | addInstructionsWithLabels |
 
 Runtime evidence (tags `MORPHE-TUBI-PRIVACY`; first 12 of 2):
 

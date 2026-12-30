@@ -144,7 +144,7 @@
       "action": "Skip ads at the SDK boundary.",
       "patch_evidence": null,
       "device_signature": null,
-      "drift": "R8 renames classes each version → per-version re-pin map (10.36.5000 shipped 2026-09-29: ImagePauseAds l→m, TvWebFragment client Po→Ap, Rainmaker sf→Sf, NetworkResponse Mm/d→qn/d).",
+      "drift": "R8 renames classes each version → per-version re-pin map (10.36.5000 shipped 2026-09-29: ImagePauseAds l→m, TvWebFragment client Po→Ap, Rainmaker sf→Sf, NetworkResponse Mm/d→qn/d). 10.49.5000 (experimental, 2026-12-29): obfuscated classes moved to the root package and Kotlin check strings were removed, so six hooks lost their anchor; they now fall back to matching by shape (FingerprintsByShape.kt). Pause ads gained a rotating mode; both kinds are stopped at the shared fetch in ImagePauseAds. Block analytics had silently lost its WebView layer on this build.",
       "gaps": [
         "No runtime log line.",
         "Device signature not captured."
