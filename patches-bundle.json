@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-28T02:53:14",
-  "description": "## [1.73.2](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.73.1...v1.73.2) (2026-12-28)\n\n\n### Bug Fixes\n\n* **netflix:** look for the missing pause-ad route during a REARM window too ([#414](https://github.com/ajstrick81/morphe-androidtv-patches/issues/414)) ([#436](https://github.com/ajstrick81/morphe-androidtv-patches/issues/436)) ([c27436a](https://github.com/ajstrick81/morphe-androidtv-patches/commit/c27436af5ea2e2723981023742f936ba31e67a04))",
-  "download_url": "https://github.com/ajstrick81/morphe-androidtv-patches/releases/download/v1.73.2/patches-1.73.2.mpp",
+  "created_at": "2026-12-30T13:34:44",
+  "description": "## [1.74.1](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.74.0...v1.74.1) (2026-12-30)\n\n\n### Bug Fixes\n\n* **netflix:** stop Netflix closing by itself after the ad edit ([#441](https://github.com/ajstrick81/morphe-androidtv-patches/issues/441)) ([85450a1](https://github.com/ajstrick81/morphe-androidtv-patches/commit/85450a18e0d2ca8001b5d54d97def87a9f16dc4c))",
+  "download_url": "https://github.com/ajstrick81/morphe-androidtv-patches/releases/download/v1.74.1/patches-1.74.1.mpp",
   "signature_download_url": "",
-  "version": "1.73.2"
+  "version": "1.74.1"
 }

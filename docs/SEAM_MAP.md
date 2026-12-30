@@ -34,11 +34,11 @@ How each app delivers ads, where our patches cut in, and what proves it worked. 
 | [netflix](#netflix) | Proprietary native / JS ad engine | 13.0.1 build 25028, 13.2.1 build 27207, 13.2.2 build 27250, 13.2.2, 13.2.3 build 27285 | 8 | 3 | **no** | **no** |
 | [paramount](#paramount) | Google IMA / DAI client SDK | 17.3.0, 16.19.0, 16.17.0, 16.12.0, 16.8.0 | 1 | 3 | **no** | **no** |
 | [peacock](#peacock) | Server-side stitching (SSAI) via manifest | 7.8.100, 7.10.102, 7.11.200 | 3 | 10 | yes (6 lines) | **no** |
-| [pluto](#pluto) | Server-side stitching (SSAI) via manifest | 5.66.0-leanback, 17.3.0 | 6 | 11 | yes (31 lines) | yes |
+| [pluto](#pluto) | Server-side stitching (SSAI) via manifest | 5.66.0-leanback, 17.6.0, 17.3.0 | 6 | 11 | yes (31 lines) | yes |
 | [primevideo](#primevideo) | Proprietary native / JS ad engine | 6.23.23+v15.5.0.70-armv7a, 6.24.7+v16.0.0.332-allAbis, 6.24.13+v16.0.1.93-allAbis, 6.24.15+v16.0.1.422-allAbis | 8 | 12 | yes (94 lines) | yes |
 | [raiplay](#raiplay) | ? | 5.0.1, 5.0.0 | 3 | 3 | **no** | **no** |
 | [rte](#rte) | Google IMA / DAI client SDK | 3.160.3 | 1 | 3 | **no** | **no** |
-| [tubi](#tubi) | Google IMA / DAI client SDK | 10.40.5000 | 2 | 14 | yes (2 lines) | **no** |
+| [tubi](#tubi) | Google IMA / DAI client SDK | 10.49.5000, 10.40.5000 | 2 | 21 | yes (2 lines) | **no** |
 | [tvunplugged](#tvunplugged) | Server-side stitching (SSAI) via manifest | 3.83.01 | 1 | 3 | yes (14 lines) | **no** |
 | [twitchatv](#twitchatv) | Proprietary native / JS ad engine | 13.0.0.2 | 2 | 2 | yes (22 lines) | **no** |
 | [vix](#vix) | Google IMA / DAI client SDK | 4.46.0_tv, 4.47.2_tv, 4.50.1_tv, 4.51.0_tv, 4.52.0_tv | 3 | 3 | yes (1 lines) | **no** |
@@ -465,7 +465,7 @@ Runtime evidence (tags `MORPHE-PCK-WV`; first 12 of 6):
 
 ## pluto
 
-**Package** `tv.pluto.android` · **Targets** `5.66.0-leanback`, `17.3.0` · **Engine** Server-side stitching (SSAI) via manifest
+**Package** `tv.pluto.android` · **Targets** `5.66.0-leanback`, `17.6.0`, `17.3.0` · **Engine** Server-side stitching (SSAI) via manifest
 
 | Layer | |
 |---|---|
@@ -477,7 +477,7 @@ Runtime evidence (tags `MORPHE-PCK-WV`; first 12 of 6):
 | Device signature | Live (2026-09-24 captures, 5.66.0): the app's OWN verbose log `V/ID3AdsBeaconTracker consumeID3: ID3Tag(creativeId=…, currentIndexSec=N, maximumIndexSec=30\|15, typeFlags=[…])` every ~5 s per ad; `START_OF_MEDIA` = ad start, `QUARTILE_END` = ad end, creativeId changes per ad, next ad starts 80–104 ms after the previous QUARTILE_END. A decoder re-init at each splice. NOT a signature: resolution changes — HLS adaptive bitrate switches 720/360 all the time without ads. |
 | Drift history | #144 fixed (positive ad-detect + <40% guard); #147 resume fixed; #152 live mask shipped, mute fixed v1.35.1. #371: the 5.66 strip kept the ad formats first found on v17 (click-tracked clips, channel bumpers, reordered creative paths) because those fixes went to v17 only; v17's content-id rule and tokens ported to 5.66, and the slate's player mute now reads the ExoPlayer afresh each tick (the cached handle could be stale). |
 
-**Gaps:** #371 fixes not yet device-verified on 5.66 (no leanback test device): confirm the 5.66 period ids have the `<asset id>-<timestamp>` shape (`ad rule: content-id`), that the stripped runtime matches the film, and that `muteExo` silences the ad with `slate_stream_mute_off` set. · Fire TV (#300, 2026-12-18 field report, Fire TV Cube, Fire OS 7.7.1.8): builds patched from the Google Play Android TV APK (17.3.0 with Skip ads (v17); 17.4.0 even without it) never saved a resume point, while the Amazon Appstore build (17.6.0, versionCode 520001075) with the same hooks saves and resumes past removed mid-rolls. Skip ads (v17) does not target 17.6.0 yet; adding it needs the Amazon APK for a fingerprint drift check. Unknown whether the unpatched Play build also fails on Fire OS.
+**Gaps:** #371 fixes not yet device-verified on 5.66 (no leanback test device): confirm the 5.66 period ids have the `<asset id>-<timestamp>` shape (`ad rule: content-id`), that the stripped runtime matches the film, and that `muteExo` silences the ad with `slate_stream_mute_off` set. · Fire TV (#300, 2026-12-18 field report, Fire TV Cube, Fire OS 7.7.1.8): builds patched from the Google Play Android TV APK (17.3.0 with Skip ads (v17); 17.4.0 even without it) never saved a resume point, while the Amazon Appstore build (17.6.0, versionCode 520001075) with the same hooks saves and resumes past removed mid-rolls. Skip ads (v17) lists 17.6.0 as experimental since 2026-12-29: all four hooks confirmed in the patched dex of the Google Play split build, no code changes. Still needed: a device test on that build, and the same hook check on the Amazon APK. Unknown whether the unpatched Play build also fails on Fire OS.
 
 <details><summary>Patches and fingerprints (generated)</summary>
 
@@ -624,7 +624,7 @@ Runtime evidence (tags `SkipAdsPatch`, `MORPHE-PV-SLATE`, `PVNativeHook`; first 
 
 ## tubi
 
-**Package** `com.tubitv` · **Targets** `10.40.5000` · **Engine** Google IMA / DAI client SDK
+**Package** `com.tubitv` · **Targets** `10.49.5000`, `10.40.5000` · **Engine** Google IMA / DAI client SDK
 
 | Layer | |
 |---|---|
@@ -634,7 +634,7 @@ Runtime evidence (tags `SkipAdsPatch`, `MORPHE-PV-SLATE`, `PVNativeHook`; first 
 | Patch action | Skip ads at the SDK boundary. |
 | Patch evidence | _unknown_ |
 | Device signature | _unknown_ |
-| Drift history | R8 renames classes each version → per-version re-pin map (10.36.5000 shipped 2026-09-29: ImagePauseAds l→m, TvWebFragment client Po→Ap, Rainmaker sf→Sf, NetworkResponse Mm/d→qn/d). |
+| Drift history | R8 renames classes each version → per-version re-pin map (10.36.5000 shipped 2026-09-29: ImagePauseAds l→m, TvWebFragment client Po→Ap, Rainmaker sf→Sf, NetworkResponse Mm/d→qn/d). 10.49.5000 (experimental, 2026-12-29): obfuscated classes moved to the root package and Kotlin check strings were removed, so six hooks lost their anchor; they now fall back to matching by shape (FingerprintsByShape.kt). Pause ads gained a rotating mode; both kinds are stopped at the shared fetch in ImagePauseAds. Block analytics had silently lost its WebView layer on this build. |
 
 **Gaps:** No runtime log line. · Device signature not captured.
 
@@ -643,20 +643,28 @@ Runtime evidence (tags `SkipAdsPatch`, `MORPHE-PV-SLATE`, `PVNativeHook`; first 
 | Patch | Fingerprint | Class / method | Returns | Strings | Action |
 |---|---|---|---|---|---|
 | Skip ads | `FoxImaAdEventListenerFingerprint` | `listeners/FoxImaAdListeners`.`adEventListener_delegate$lambda$10$lambda$9` | — |  | addInstructions `return-void` |
+| Skip ads | `FoxImaAdEventListenerByShapeFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions `return-void` |
 | Skip ads | `FoxImaAdsLoadedListenerFingerprint` | `listeners/FoxImaAdListeners`.`adsLoadedListener_delegate$lambda$4$lambda$3` | — |  | addInstructions `return-void` |
+| Skip ads | `FoxImaAdsLoadedListenerByShapeFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions `return-void` |
 | Skip ads | `FoxPlayerClearVodAdsFingerprint` | `player/FoxPlayer`.`clearVodAds` | — |  | addInstructions `return-void` |
 | Skip ads | `TubiPauseAdsFingerprint` | `pauseads/ImagePauseAds`.`n` | `V` |  | addInstructions `return-void` |
+| Skip ads | `TubiPauseAdFetchFingerprint` | `pauseads/ImagePauseAds`.— | `Ljava/lang/Object;` |  | addInstructions `                     const/4 v0, 0x0                     return-object v0                 ` |
 | Skip ads | `FoxImaVodStreamRequestFingerprint` | `loaders/FoxImaStreamIdLoader`.`requestVODDAIUrl` | `V` |  | addInstructions `                 const-string v0, ` |
 | Skip ads | `FoxImaLiveStreamRequestFingerprint` | `loaders/FoxImaStreamIdLoader`.`requestImaStreamId` | `V` |  | addInstructions `                 const-string v0, ` |
 | Skip ads | `TubiWebClientInterceptFingerprint` | `Fp/C$c`.`shouldInterceptRequest` | `Landroid/webkit/WebResourceResponse;` |  | addInstructionsWithLabels |
+| Skip ads | `TubiWebClientInterceptByShapeFingerprint` | `(custom matcher)`.— | `Landroid/webkit/WebResourceResponse;` |  | addInstructionsWithLabels |
 | Skip ads | `TubiWebClientPageFinishedFingerprint` | `Fp/C$c`.`onPageFinished` | `V` |  | addInstructions `                 const-string v0, ` |
-| Skip ads | `QfcSuspendGetAdBreaksFingerprint` | `Of/c`.`suspendGetAdBreaks` | `Ljava/lang/Object;` |  | addInstructions `                 new-instance v0, Ljava/io/IOException;                 const-string v1, ` |
+| Skip ads | `TubiWebClientPageFinishedByShapeFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions `                 const-string v0, ` |
+| Skip ads | `QfcSuspendGetAdBreaksFingerprint` | `Of/c`.`suspendGetAdBreaks` | `Ljava/lang/Object;` |  |  |
+| Skip ads | `RainmakerAdBreaksFetchFingerprint` | `(custom matcher)`.— | `Ljava/lang/Object;` |  |  `LBn/d${` |
 | Skip ads | `TubiPauseAdsManagerShowImageFingerprint` | `(custom matcher)`.— | `V` |  | addInstructions `return-void` |
 | Skip ads | `TubiCuePointsAdPlaybackStateFingerprint` | `(custom matcher)`.— | — |  | addInstructions `                 const/4 p3, 0x0                 new-array p3, p3, [J             ` |
+| Skip ads | `TubiCuePointsByShapeFingerprint` | `(custom matcher)`.— | — |  | addInstructions `                 const/4 p3, 0x0                 new-array p3, p3, [J             ` |
 | Block analytics & tracking _(opt-in)_ | `AdjustInitSdkFingerprint` | `sdk/Adjust`.`initSdk` | `V` |  | addInstructions `return-void` |
 | Block analytics & tracking _(opt-in)_ | `AdjustOnCreateFingerprint` | `sdk/Adjust`.`onCreate` | `V` |  | addInstructions `return-void` |
 | Block analytics & tracking _(opt-in)_ | `OkHttpClientInitFingerprint` | `okhttp3/OkHttpClient`.`<init>` | `V` |  | addInstructions `invoke-static { p1 }, $EXTENSION->install(Lokhttp3/OkHttpClient\$Builder;)V` |
 | Block analytics & tracking _(opt-in)_ | `TubiWebClientInterceptFingerprint` | `Fp/C$c`.`shouldInterceptRequest` | `Landroid/webkit/WebResourceResponse;` |  | addInstructionsWithLabels |
+| Block analytics & tracking _(opt-in)_ | `TubiWebClientInterceptByShapeFingerprint` | `(custom matcher)`.— | `Landroid/webkit/WebResourceResponse;` |  | addInstructionsWithLabels |
 
 Runtime evidence (tags `MORPHE-TUBI-PRIVACY`; first 12 of 2):
 
