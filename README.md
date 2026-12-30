@@ -114,6 +114,7 @@
 | App | Status | Region | Recommended build | Coverage | Updated |
 |:---|:---:|:---:|:---|:---|:---:|
 | **[RTÉ Player](#rte-player)** | 🟢 | 🇮🇪 IE | <a href="https://www.apkmirror.com/apk/rte/rte-player-android-tv/rte-player-android-tv-3-160-3-release/"><kbd>3.160.3</kbd></a> | VOD ads | 9/14/26 |
+| **[Channel 4](#channel-4)** | 🟡 | 🇬🇧 UK · 🇮🇪 IE | <a href="https://www.apkmirror.com/apk/channel-4-television-corporation/channel-4-android-tv/channel-4-android-tv-1-0-3-release/"><kbd>1.0.3</kbd></a> ⚠️ | On-demand + pause ads (unverified on device) | 12/28/26 |
 | **[RaiPlay](#raiplay)** | 🟢 | 🇮🇹 IT | <kbd>5.0.1</kbd> · <kbd>5.0.0</kbd> | VOD ads + live-channel 404 fix | 9/27/26 |
 | **[Mediaset Infinity](#mediaset-infinity)** | 🟢 | 🇮🇹 IT | <kbd>8.1.20</kbd> · <a href="https://apkpure.com/mediaset-infinity-tv/it.mediaset.infinitytv/download"><kbd>8.1.13</kbd></a> | VOD + live, pause + welcome ads | 11/19/26 |
 | **[discovery+](#discovery-plus)** | 🟢 | 🇮🇹 IT | <kbd>22.1.0.71</kbd> ⚠️ | Ad-free stream (Italian free tier, opt-in) | 11/20/26 |
@@ -321,6 +322,18 @@ Read more: [system design teardown](docs/PLUTO_TV_ATV_SYSTEM_DESIGN.md)
 - **VOD:** client-side (Google IMA) pre-roll and mid-roll ads are removed in-app. Content plays straight through where a break would be. No DNS filter needed. A cosmetic ad-break marker may still appear on the scrubber, but it no longer pauses playback.
 - **Live channels still show ads.** Live is server-stitched (DAI) into the video itself and can't be removed client-side without breaking the stream.
 - **Geo-locked.** RTÉ Player only streams from an Irish IP, so you need a VPN set to Ireland and a valid RTÉ account. This removes ads; it is not an access bypass.
+
+</details>
+
+<a id="channel-4"></a>
+<details>
+<summary><b>📺 Channel 4</b> · on-demand ads · not yet verified on a device</summary>
+
+- **Version:** [`1.0.3`](https://www.apkmirror.com/apk/channel-4-television-corporation/channel-4-android-tv/channel-4-android-tv-1-0-3-release/), the Android TV build, as an `.apkm`. The phone app has the same package name (`com.channel4.ondemand`) but its own version numbers (9.x), and is not supported.
+- **Skip ads:** the app is a WebView around Channel 4's web player, which makes one ad request before each programme. This patch answers it with "no ads", so pre-roll, mid-roll and pause ads are never picked. Sponsor badges in the menus stay blank.
+- **Not affected:** live channels, whose ad breaks are part of the stream.
+- **Experimental.** Nobody has played a programme in the patched app yet. The patch applies to the real APK, and Channel 4's own ad code returns zero ads when it is given this patch's reply. If you can test it, please report results in an issue.
+- **Geo-locked.** Channel 4 only streams in the UK and Ireland. This removes ads; it is not an access bypass. Sign-in, regional checks and DRM still apply.
 
 </details>
 

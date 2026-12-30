@@ -15,13 +15,14 @@ How each app delivers ads, where our patches cut in, and what proves it worked. 
 |---|---|---|---|
 | **Google IMA / DAI client SDK** | paramount, tubi, rte, vix | The app's player asks Google's IMA SDK (client-side) or DAI (server-stitched pods) for ad breaks. The ad schedule surfaces in Java/Kotlin as cue points, ad-break lists or an AdsManager. | Empty the cue-point / ad-break accessor; neuter AdsManager.start; null the SSAI AdsLoader getter; redirect live pods to a slate. Seams found in one IMA app usually port to the next (Fox One = Tubi-class). |
 | **Server-side stitching (SSAI) via manifest** | hbomax, pluto, espn, peacock, discoveryplus, tvunplugged | The CDN stitches ads into the stream itself. The only client-visible trace is the manifest (ad periods, DateRanges, ID3/beacon tags) and the host names that serve it. | Force a clean manifest (origin block, CDN fallback, ad-free URL swap); strip ad periods; or, for live passthrough SSAI, detect the break and MASK it (slate + mute). |
-| **Proprietary native / JS ad engine** | primevideo, netflix, disney, twitchatv, mediaset, mediasetspain, joyn | The ad decision lives in the app's own runtime — a native library, a JS VM inside a .so, or a WebView — not in a standard SDK. | Find where the ad schedule crosses into the player (a response buffer, a JS function, an insertion-point accessor) and empty it there; native seams need re-pointing per version. |
+| **Proprietary native / JS ad engine** | primevideo, netflix, disney, channel4, twitchatv, mediaset, mediasetspain, joyn | The ad decision lives in the app's own runtime — a native library, a JS VM inside a .so, or a WebView — not in a standard SDK. | Find where the ad schedule crosses into the player (a response buffer, a JS function, an insertion-point accessor) and empty it there; native seams need re-pointing per version. |
 
 ## Coverage
 
 | App | Engine | Targets | Patches | Fingerprints | Patch evidence logged | Device signature known |
 |---|---|---|---:|---:|---|---|
 | [bbciplayer](#bbciplayer) | ? |  | 1 | 2 | **no** | **no** |
+| [channel4](#channel4) | Proprietary native / JS ad engine | 1.0.3 | 1 | 1 | yes (4 lines) | **no** |
 | [discoveryplus](#discoveryplus) | Server-side stitching (SSAI) via manifest | 22.1.0.71 | 4 | 6 | yes (3 lines) | yes |
 | [disney](#disney) | Proprietary native / JS ad engine | 26.20.0+rc3-2026.11.02, 26.16.0+rc2-2026.09.08, 26.12.1+rc1-2026.07.15 | 2 | 6 | **no** | yes |
 | [espn](#espn) | Server-side stitching (SSAI) via manifest | 6.14.0, 6.11.1 | 4 | 8 | yes (51 lines) | **no** |
@@ -65,6 +66,37 @@ How each app delivers ads, where our patches cut in, and what proves it worked. 
 |---|---|---|---|---|---|
 | Make iPlayer work on more TVs _(opt-in)_ | `BbcFeatureCheckFingerprint` | `pm/PackageManager`.`bbcFeature` | `Z` |  | replaceInstruction `const/16 v$register, 0x1` |
 | Make iPlayer work on more TVs _(opt-in)_ | `WebViewUserAgentFingerprint` | `lang/String`.`onCreate` | `V` |  | replaceInstruction `const/16 v${register(1)}, 0x0` |
+
+</details>
+
+## channel4
+
+**Package** `com.channel4.ondemand` · **Targets** `1.0.3` · **Engine** Proprietary native / JS ad engine
+
+| Layer | |
+|---|---|
+| Runtime | Thin native shell (Google's PSB wrapper, `external.androidtv.psbwrapper`): a WebView runs Channel 4's remote web app (google.bsd.client.streaming.channel4.com/webapp/, version 26.2.0 when checked), which also plays the video (Shaka + Widevine in the page). No ad SDK in the APK. |
+| Delivery | Client-side for on-demand: one FreeWheel ad request per play (resp=json), sent to Channel 4's own ad proxy and retried directly on *.fwmrm.net if the proxy fails. Pre-rolls, mid-rolls and pause ads all come from that one answer. Sponsor badges are FreeWheel images. Live is a separate, stream-stitched path (Yospace when enabled). |
+| Code seam | The shell's WebViewClient (PSBWrapperWebViewClient). It has no `shouldInterceptRequest` override, so the patch adds one. |
+| Patch action | Answer FreeWheel video ad requests with 200 text/plain `{}` (no ad slots) and badges/pixels with a blank image. The player then goes straight to the programme. |
+| Patch evidence | logcat tag MORPHE-C4: `no-ads reply (video): <host><path>`. |
+| Device signature | _unknown_ |
+| Drift history | The APK rarely changes (1.0.3 is from December 2024). The ad logic is remote JS and can change without an APK update. Fallback seam: the web app's own `noads` URL flag, which makes the on-demand player skip its first ad request. |
+
+**Gaps:** Not played on a device yet (Channel 4 only streams in the UK and Ireland). · Device signature not captured. · Ad proxy host not seen: it comes from the playback API after sign-in.
+
+<details><summary>Patches and fingerprints (generated)</summary>
+
+| Patch | Fingerprint | Class / method | Returns | Strings | Action |
+|---|---|---|---|---|---|
+| Skip ads | `WebViewClientFingerprint` | `(custom matcher)`.`onPageStarted` | `V` |  | passed to helper/list |
+
+Runtime evidence (tags `MORPHE-C4`; first 12 of 4):
+
+- I `active: watching the web player's requests` — Channel4AdBlocker.java:66
+- D `passed: ` — Channel4AdBlocker.java:75
+- I `no-ads reply (` — Channel4AdBlocker.java:87
+- E `intercept failed; letting the request through` — Channel4AdBlocker.java:93
 
 </details>
 

@@ -164,6 +164,21 @@
         "Device signature not captured."
       ]
     },
+    "channel4": {
+      "engine": "proprietary",
+      "runtime": "Thin native shell (Google's PSB wrapper, `external.androidtv.psbwrapper`): a WebView runs Channel 4's remote web app (google.bsd.client.streaming.channel4.com/webapp/, version 26.2.0 when checked), which also plays the video (Shaka + Widevine in the page). No ad SDK in the APK.",
+      "delivery": "Client-side for on-demand: one FreeWheel ad request per play (resp=json), sent to Channel 4's own ad proxy and retried directly on *.fwmrm.net if the proxy fails. Pre-rolls, mid-rolls and pause ads all come from that one answer. Sponsor badges are FreeWheel images. Live is a separate, stream-stitched path (Yospace when enabled).",
+      "seam": "The shell's WebViewClient (PSBWrapperWebViewClient). It has no `shouldInterceptRequest` override, so the patch adds one.",
+      "action": "Answer FreeWheel video ad requests with 200 text/plain `{}` (no ad slots) and badges/pixels with a blank image. The player then goes straight to the programme.",
+      "patch_evidence": "logcat tag MORPHE-C4: `no-ads reply (video): <host><path>`.",
+      "device_signature": null,
+      "drift": "The APK rarely changes (1.0.3 is from December 2024). The ad logic is remote JS and can change without an APK update. Fallback seam: the web app's own `noads` URL flag, which makes the on-demand player skip its first ad request.",
+      "gaps": [
+        "Not played on a device yet (Channel 4 only streams in the UK and Ireland).",
+        "Device signature not captured.",
+        "Ad proxy host not seen: it comes from the playback API after sign-in."
+      ]
+    },
     "vix": {
       "engine": "ima-dai",
       "runtime": "IMA DAI pod serving (baked SSAI).",
