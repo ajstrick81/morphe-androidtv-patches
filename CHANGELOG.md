@@ -1,3 +1,11 @@
+# [1.74.0](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.73.2...v1.74.0) (2026-12-30)
+
+
+### Features
+
+* **pluto:** add 17.6.0 as an experimental target for Skip ads (v17) ([#442](https://github.com/ajstrick81/morphe-androidtv-patches/issues/442)) ([18c8042](https://github.com/ajstrick81/morphe-androidtv-patches/commit/18c8042bf0e7826b0998872dcad79214c00d5b3e))
+* **tubi:** add 10.49.5000 as an experimental target ([#443](https://github.com/ajstrick81/morphe-androidtv-patches/issues/443)) ([ffe5fe9](https://github.com/ajstrick81/morphe-androidtv-patches/commit/ffe5fe97dd502feb58a2a347d256c8c26c483709))
+
 ## [1.73.2](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.73.1...v1.73.2) (2026-12-28)
 
 
