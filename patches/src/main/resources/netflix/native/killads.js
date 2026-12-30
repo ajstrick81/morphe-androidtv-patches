@@ -386,9 +386,20 @@ function patchA2(rs){ if(a2Done)return; var p=pat(A2_ANCHOR);
 // Caught by forumaster on AFTKA; reproduced in V8 12.4, 12.9 and 13.6 (testing/v8_recompile/). So the edits test a
 // variable instead: M2 tests the function's own argument (always an object there, .adverts is read from it) and M1 a
 // local that is declared but still empty at that point. V8 can't fold either, so no inner function disappears.
-// emptyLocal() proves the second one from the source before getAds(: the name must be a bare `var x` entry there and
-// must not be assigned. prefer = the ad-break accumulator. null = not proven.
+// emptyLocal() finds the second one. First choice: the variable declared right after the condition, `if(t){var r=...`.
+// `var` belongs to the whole function, so r exists at the condition and is still undefined, as long as nothing before
+// the condition mentions r. That is the shape of the live 13.0.1-25028 code, which declares nothing else up front
+// (`var t=...getAds(e);if(t){var ...`): looking only there made the first version fall back (edilsoncharneski-prog,
+// #414, 2026-12-30). Second choice: a bare, unassigned `var x` before getAds(. null = nothing proven.
+function hoistedLocal(m1addr){
+  var a=rd(m1addr,12), m=a&&/^[A-Za-z_$]\)\{var ([A-Za-z_$])[=,;]/.exec(a); if(!m) return null;
+  var h=null; for(var back=600;back>=60&&!h;back-=60) h=rd(m1addr.sub(back),back);
+  if(!h) return null;
+  var g=h.lastIndexOf('getAds('), f=h.lastIndexOf('function',g); if(g<0||f<0) return null;
+  var v=m[1]==='$'?'\\$':m[1];                       // from the parameter list to the condition: v must not occur
+  return new RegExp('(^|[^.A-Za-z0-9_$])'+v+'(?![A-Za-z0-9_$])').test(h.slice(f+8))?null:m[1]; }
 function emptyLocal(m1addr,prefer){
+  var u=hoistedLocal(m1addr); if(u) return u;
   var h=null; for(var back=600;back>=60&&!h;back-=60) h=rd(m1addr.sub(back),back);
   if(!h) return null;
   var g=h.lastIndexOf('getAds('), f=h.lastIndexOf('function(',g); if(g<0||f<0) return null;
@@ -405,7 +416,8 @@ function emptyLocal(m1addr,prefer){
 // The byte for M1. Falls back to the old constant when nothing could be proven: the ads still go, the abort risk stays.
 var _deadLogged=false;
 function deadCond(m1addr,prefer){ var v=emptyLocal(m1addr,prefer); if(v) return v;
-  if(!_deadLogged){ _deadLogged=true; L('M1: no empty local found before getAds(, using if(0); Netflix may close later if this function already ran (#376)'); }
+  if(!_deadLogged){ _deadLogged=true; L('M1: no empty local found, using if(0); Netflix may close later if this function already ran (#376)');
+    var b=null; for(var k=200;k>=40&&!b;k-=40) b=rd(m1addr.sub(k),k); var t=rd(m1addr,320); L('M1 shape: '+JSON.stringify((b||'?')+' >>> '+(t||'?'))); }
   return '0'; }
 // Our own finished edit also looks like getAds(x);if(y){var: MASTERw must not take it for an unpatched one.
 function m1Ours(m1addr){ var c=null; for(var n=2000;n>=250&&!c;n-=250) c=rd(m1addr,n);
