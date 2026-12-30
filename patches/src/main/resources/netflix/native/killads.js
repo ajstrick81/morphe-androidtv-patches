@@ -378,13 +378,57 @@ function patchA2(rs){ if(a2Done)return; var p=pat(A2_ANCHOR);
 //       enrichAdsWithEmbeddedExtension iterates [] -> attaches nothing -> function returns valid [])
 // Source-dumped + both bodies confirmed 2026-08-24 (experimental/netflix-native-adstrip/REANCHOR_13.0.1.md).
 // Supersedes drifted A2/ADV/DAI on 13.0.1+; older anchors kept (scan-miss here, cover pre-refactor).
+// NEVER write a constant condition (2026-12-29, #376). if(0){..} and if(1)x=[];else .. let V8 drop the dead code AND the
+// inner functions in it. V8 throws away the bytecode of functions it hasn't run for a while and recompiles them from
+// source. If getAdMetadata first ran BEFORE our edit (a home-screen preview is enough), the recompiled one has fewer
+// inner functions than the function object remembers, and V8 aborts the process on purpose:
+//   Check failed: closure_feedback_cell_array()->length() == feedback_metadata()->create_closure_slot_count()
+// Caught by forumaster on AFTKA; reproduced in V8 12.4, 12.9 and 13.6 (testing/v8_recompile/). So the edits test a
+// variable instead: M2 tests the function's own argument (always an object there, .adverts is read from it) and M1 a
+// local that is declared but still empty at that point. V8 can't fold either, so no inner function disappears.
+// emptyLocal() finds the second one. First choice: the variable declared right after the condition, `if(t){var r=...`.
+// `var` belongs to the whole function, so r exists at the condition and is still undefined, as long as nothing before
+// the condition mentions r. That is the shape of the live 13.0.1-25028 code, which declares nothing else up front
+// (`var t=...getAds(e);if(t){var ...`): looking only there made the first version fall back (edilsoncharneski-prog,
+// #414, 2026-12-30). Second choice: a bare, unassigned `var x` before getAds(. null = nothing proven.
+function hoistedLocal(m1addr){
+  var a=rd(m1addr,12), m=a&&/^[A-Za-z_$]\)\{var ([A-Za-z_$])[=,;]/.exec(a); if(!m) return null;
+  var h=null; for(var back=600;back>=60&&!h;back-=60) h=rd(m1addr.sub(back),back);
+  if(!h) return null;
+  var g=h.lastIndexOf('getAds('), f=h.lastIndexOf('function',g); if(g<0||f<0) return null;
+  var v=m[1]==='$'?'\\$':m[1];                       // from the parameter list to the condition: v must not occur
+  return new RegExp('(^|[^.A-Za-z0-9_$])'+v+'(?![A-Za-z0-9_$])').test(h.slice(f+8))?null:m[1]; }
+function emptyLocal(m1addr,prefer){
+  var u=hoistedLocal(m1addr); if(u) return u;
+  var h=null; for(var back=600;back>=60&&!h;back-=60) h=rd(m1addr.sub(back),back);
+  if(!h) return null;
+  var g=h.lastIndexOf('getAds('), f=h.lastIndexOf('function(',g); if(g<0||f<0) return null;
+  h=h.slice(h.indexOf('{',f)+1,g);
+  if(h.indexOf('function')>=0) return null;
+  var bare=[], re=/(?:^|[;{}\s])var\s+/g, m;
+  while((m=re.exec(h))){ var depth=0, item='', i=m.index+m[0].length;
+    for(;i<=h.length;i++){ var c=h.charAt(i);
+      if(!depth&&(c===','||c===';'||c==='')){ item=item.trim(); if(c!==''&&/^[A-Za-z_$]$/.test(item)) bare.push(item); item=''; if(c!==',') break; continue; }
+      if('([{'.indexOf(c)>=0) depth++; else if(')]}'.indexOf(c)>=0) depth--;
+      item+=c; } }
+  bare=bare.filter(function(v){ var q=v==='$'?'\\$':v; return !new RegExp('(^|[^.A-Za-z0-9_$])'+q+'\\s*(=(?!=)|\\+\\+|--|[-+*/|&^]=)').test(h); });
+  return bare.indexOf(prefer)>=0?prefer:(bare[0]||null); }
+// The byte for M1. Falls back to the old constant when nothing could be proven: the ads still go, the abort risk stays.
+var _deadLogged=false;
+function deadCond(m1addr,prefer){ var v=emptyLocal(m1addr,prefer); if(v) return v;
+  if(!_deadLogged){ _deadLogged=true; L('M1: no empty local found, using if(0); Netflix may close later if this function already ran (#376)');
+    var b=null; for(var k=200;k>=40&&!b;k-=40) b=rd(m1addr.sub(k),k); var t=rd(m1addr,320); L('M1 shape: '+JSON.stringify((b||'?')+' >>> '+(t||'?'))); }
+  return '0'; }
+// Our own finished edit also looks like getAds(x);if(y){var: MASTERw must not take it for an unpatched one.
+function m1Ours(m1addr){ var c=null; for(var n=2000;n>=250&&!c;n-=250) c=rd(m1addr,n);
+  return !!c&&/^[^]{0,1900}?\{if\([A-Za-z_$]\)[A-Za-z_$]=\[\];else {8}/.test(c); }
 var M1_ANCHOR='getAds(a);if(d){var e=', M1_OFF=13, M1_EXP='d';         // the 'd' inside if(d)
 var M2_ANCHOR='else return;b=this.adBreakHydrator', M2_OLD='else return;', M2_NEW='else b=[]  ;'; // 12->12
 var m1Done=false, m2Done=false, masterDone=false;
 function patchMASTER(rs){ if(masterDone)return;
   if(!m1Done){ var p1=pat(M1_ANCHOR);
     for(var i=0;i<rs.length;i++){var r=rs[i];if(r.size>128*1024*1024)continue;
-      try{var h=safeScanSync(r.base,r.size,p1);for(var j=0;j<h.length;j++){var t=h[j].address.add(M1_OFF);var cur=null;try{cur=t.readCString(1);}catch(e){}if(cur!==M1_EXP)continue;Memory.protect(t,1,'rw-');t.writeByteArray([0x30]);m1Done=true;L('PATCH M1: getAdMetadata if(d)->if(0) @'+t);}}catch(e){}}
+      try{var h=safeScanSync(r.base,r.size,p1);for(var j=0;j<h.length;j++){var t=h[j].address.add(M1_OFF);var cur=null;try{cur=t.readCString(1);}catch(e){}if(cur!==M1_EXP)continue;var dc=deadCond(t,'b');Memory.protect(t,1,'rw-');t.writeU8(dc.charCodeAt(0));m1Done=true;L('PATCH M1: getAdMetadata if(d)->if('+dc+') @'+t);}}catch(e){}}
   }
   if(!m2Done){ var p2=pat(M2_ANCHOR);
     for(var i2=0;i2<rs.length;i2++){var r2=rs[i2];if(r2.size>128*1024*1024)continue;
@@ -436,7 +480,7 @@ function patchMASTERw(rs){ if(masterDone||mwDone)return;
   var p1=pat('getAds(')+' ?? '+pat(');if(')+' ?? '+pat('){var '), m1off=13;
   var m1addr=null,m1cc=-1;
   for(var i=0;i<rs.length&&!m1addr;i++){var r=rs[i];if(r.size>128*1024*1024)continue;
-    try{var h=safeScanSync(r.base,r.size,p1);for(var j=0;j<h.length;j++){var t=h[j].address.add(m1off);var cc=-1;try{cc=t.readU8();}catch(e){}if(!isAlpha(cc))continue;m1addr=t;m1cc=cc;break;}}catch(e){}}
+    try{var h=safeScanSync(r.base,r.size,p1);for(var j=0;j<h.length;j++){var t=h[j].address.add(m1off);var cc=-1;try{cc=t.readU8();}catch(e){}if(!isAlpha(cc)||m1Ours(t))continue;m1addr=t;m1cc=cc;break;}}catch(e){}}
   if(!m1addr)return;   // getAdMetadata body not resident yet — try again next pass
   // M1-ONLY recovery (2026-09-27, #212 build 25028): if the EXACT patchMASTER already landed M2
   // (else return;->else b=[]) but its M1 missed because this build renamed the getAds local
@@ -445,10 +489,11 @@ function patchMASTERw(rs){ if(masterDone||mwDone)return;
   // 'else return;' string -> the 25028 'MASTERw M2-MISS' with rawRealPods leaking from the still-live
   // if(<cond>) first branch). Flip M1 and finish.
   if(m2Done){
-    Memory.protect(m1addr,1,'rw-'); m1addr.writeByteArray([0x30]);
+    var dc=deadCond(m1addr,'b'), db=dc.charCodeAt(0);
+    Memory.protect(m1addr,1,'rw-'); m1addr.writeU8(db);
     var vb=-1; try{vb=m1addr.readU8();}catch(e){}   // read-back: confirm the flip actually took
     mwDone=true; masterDone=true;
-    L('PATCH MASTERw: getAdMetadata if('+String.fromCharCode(m1cc)+')->if(0) @'+m1addr+' (M1-only; exact M2 already landed else b=[]) verify='+(vb===0x30?'OK(now 0)':'FAIL(byte='+vb+')')+' — rename-drift recovered, v2.1'+since());
+    L('PATCH MASTERw: getAdMetadata if('+String.fromCharCode(m1cc)+')->if('+dc+') @'+m1addr+' (M1-only; exact M2 already landed else b=[]) verify='+(vb===db?'OK':'FAIL(byte='+vb+')')+' — rename-drift recovered, v2.1'+since());
     return;
   }
   // --- locate M2: else return; [gap] <acc> =this.adBreakHydrator ---
@@ -468,10 +513,11 @@ function patchMASTERw(rs){ if(masterDone||mwDone)return;
   if(m2addr){
     var vch=String.fromCharCode(m2vc), neu='else '+vch+'=[]  ;';
     if(neu.length===12){
-      Memory.protect(m1addr,1,'rw-');m1addr.writeByteArray([0x30]);
+      var dw=deadCond(m1addr,vch);
+      Memory.protect(m1addr,1,'rw-');m1addr.writeU8(dw.charCodeAt(0));
       Memory.protect(m2addr,12,'rw-');m2addr.writeByteArray(bytesOf(neu));
       mwDone=true;masterDone=true;
-      L('PATCH MASTERw: getAdMetadata if('+String.fromCharCode(m1cc)+')->if(0) @'+m1addr+' + else return;->else '+vch+'=[] @'+m2addr+' (atomic, rename-tolerant) — string-drift recovered'+since());
+      L('PATCH MASTERw: getAdMetadata if('+String.fromCharCode(m1cc)+')->if('+dw+') @'+m1addr+' + else return;->else '+vch+'=[] @'+m2addr+' (atomic, rename-tolerant) — string-drift recovered'+since());
     }
     return;
   }
@@ -556,25 +602,25 @@ function patchV3(rs){ if(masterDone||(v3AdvDone&&v3MasterDone)) return;
   // --- MASTER write: gated on ADV landed; M2 first (safe), then M1 (commit). Flags only on verified read-back ---
   if(v3M2Site&&v3M1Site&&!v3MasterDone&&!masterDone){
     if(!(advDone||advwDone)){ if(!v3Waited){ v3Waited=true; L('V3: getAdMetadata @'+v3M2Site+' ready, waiting for ADV to land first (gate)'); } return; }
-    var old2='!'+v3FnArg+'.adverts||!'+v3FnArg+'.adverts.adBreaks.length)return;', neu2='1)'+v3AccVar+'=[];else';
+    var old2='!'+v3FnArg+'.adverts||!'+v3FnArg+'.adverts.adBreaks.length)return;', neu2=v3FnArg+')'+v3AccVar+'=[];else';   // if(<arg>), never if(1): see emptyLocal()
     while(neu2.length<old2.length) neu2+=' ';
     if(old2.length!==46){ L('V3: unexpected old2 length '+old2.length+', abort'); return; }
-    // M2 FIRST — valid JS (else{if(1)acc=[];else ...}), does NOT force the else path on its own
+    // M2 FIRST — valid JS (else{if(arg)acc=[];else ...}), does NOT force the else path on its own
     if(!v3M2Done){
       var cur2=rd(v3M2Site,46);
       if(cur2===neu2){ v3M2Done=true; L('PATCH V3-M2: already committed @'+v3M2Site+' — recognized (prior write, flag recovered)'); }
       else if(cur2!==old2){ L('V3: M2 pre-write mismatch @'+v3M2Site+', no write'); return; }
       else { Memory.protect(v3M2Site,46,'rw-'); v3M2Site.writeByteArray(bytesOf(neu2));
         if(rd(v3M2Site,46)!==neu2){ L('V3: M2 write verify=FAIL @'+v3M2Site+' — not committing'); return; }
-        v3M2Done=true; L('PATCH V3-M2: else{if(1)'+v3AccVar+'=[];else ...} committed @'+v3M2Site); }
+        v3M2Done=true; L('PATCH V3-M2: else{if('+v3FnArg+')'+v3AccVar+'=[];else ...} committed @'+v3M2Site); }
     }
     // M1 LAST — the commit byte: forces the now-empty else path. Idempotent + self-healing on retry.
-    var cc=v3M1Site.readU8();
-    if(cc===0x30){ v3MasterDone=true; mwDone=true; masterDone=true; L('PATCH V3-MASTER: M1 already if(0) @'+v3M1Site+' — #212 recovered'+since()); return; }
+    var cc=v3M1Site.readU8(), dead=deadCond(v3M1Site,v3AccVar), deadB=dead.charCodeAt(0);
+    if(cc===0x30||(cc===deadB&&dead!==v3M1Cond)){ v3MasterDone=true; mwDone=true; masterDone=true; L('PATCH V3-MASTER: M1 already if('+String.fromCharCode(cc)+') @'+v3M1Site+' — #212 recovered'+since()); return; }
     if(cc!==v3M1Cond.charCodeAt(0)){ L('V3: M1 pre-write mismatch (cc=0x'+cc.toString(16)+' exp "'+v3M1Cond+'") @'+v3M1Site+' — abort, stale pointer'); return; }
-    Memory.protect(v3M1Site,1,'rw-'); v3M1Site.writeU8(0x30);
-    if(v3M1Site.readU8()===0x30){ v3MasterDone=true; mwDone=true; masterDone=true;
-      L('PATCH V3-MASTER: getAdMetadata if('+v3M1Cond+')->if(0) @'+v3M1Site+' + M2 @'+v3M2Site+' verify=OK — #212 re-minify recovered'+since()); }
+    Memory.protect(v3M1Site,1,'rw-'); v3M1Site.writeU8(deadB);
+    if(v3M1Site.readU8()===deadB){ v3MasterDone=true; mwDone=true; masterDone=true;
+      L('PATCH V3-MASTER: getAdMetadata if('+v3M1Cond+')->if('+dead+') @'+v3M1Site+' + M2 @'+v3M2Site+' verify=OK — #212 re-minify recovered'+since()); }
     else { L('PATCH V3-MASTER: M1 write verify=FAIL @'+v3M1Site+' — not marking done, will retry'); }
   }
 }
