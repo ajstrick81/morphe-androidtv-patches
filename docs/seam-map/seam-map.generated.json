@@ -4131,6 +4131,82 @@
           ]
         },
         {
+          "id": "FoxImaAdEventListenerByShapeFingerprint",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/tubi/ads/FingerprintsByShape.kt",
+          "line": 46,
+          "returnType": "V",
+          "hasCustomMatcher": true,
+          "note": "Hook 1 — the IMA ad-event lambda body: private static (FoxImaAdListeners, AdEvent)V. 10.49.5000: adEventListener_delegate$lambda$0$0.",
+          "usedBy": [
+            "Skip ads"
+          ]
+        },
+        {
+          "id": "FoxImaAdsLoadedListenerByShapeFingerprint",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/tubi/ads/FingerprintsByShape.kt",
+          "line": 57,
+          "returnType": "V",
+          "hasCustomMatcher": true,
+          "note": "Hook 2 — the ads-loaded lambda body: private static (FoxImaAdListeners, AdsManagerLoadedEvent)V. 10.49.5000: adsLoadedListener_delegate$lambda$0$0.",
+          "usedBy": [
+            "Skip ads"
+          ]
+        },
+        {
+          "id": "TubiPauseAdFetchFingerprint",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/tubi/ads/FingerprintsByShape.kt",
+          "line": 78,
+          "definingClass": "Lcom/tubitv/features/player/presenters/pauseads/ImagePauseAds;",
+          "returnType": "Ljava/lang/Object;",
+          "hasCustomMatcher": true,
+          "note": "Hooks 4 + 10 — ImagePauseAds: the suspend function that asks for a pause ad and downloads its image. 10.49.5000: ImagePauseAds.a(VideoApi, long, Continuation). 10.49 reworked pause ads. Besides the single image there is now a rotation of several ads (remote config \"rotationalPauseAds...\"), with its own show method, so 10.40's one render method is gone. Both kinds still fetch through this function, and its own \"request failed\" and \"no creatives\" paths return null, which both callers already treat as \"no ad to show\". Returning null at entry takes that path, and no ad request is sent. Two other methods share the signature (the raw request and the rotation wrapper); only this one logs \"fetch_pause_ads\".",
+          "usedBy": [
+            "Skip ads"
+          ]
+        },
+        {
+          "id": "TubiWebClientInterceptByShapeFingerprint",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/tubi/ads/FingerprintsByShape.kt",
+          "line": 99,
+          "returnType": "Landroid/webkit/WebResourceResponse;",
+          "hasCustomMatcher": true,
+          "usedBy": [
+            "Skip ads",
+            "Block analytics & tracking"
+          ]
+        },
+        {
+          "id": "TubiWebClientPageFinishedByShapeFingerprint",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/tubi/ads/FingerprintsByShape.kt",
+          "line": 108,
+          "returnType": "V",
+          "hasCustomMatcher": true,
+          "usedBy": [
+            "Skip ads"
+          ]
+        },
+        {
+          "id": "RainmakerAdBreaksFetchFingerprint",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/tubi/ads/FingerprintsByShape.kt",
+          "line": 119,
+          "returnType": "Ljava/lang/Object;",
+          "hasCustomMatcher": true,
+          "note": "Hook 9 — the Rainmaker ad-break fetch: the PlayerAdsFetcherInterface method that calls RainmakerInterface.suspendGetAdBreaks. 10.49.5000: bjg.q.",
+          "usedBy": [
+            "Skip ads"
+          ]
+        },
+        {
+          "id": "TubiCuePointsByShapeFingerprint",
+          "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/tubi/ads/FingerprintsByShape.kt",
+          "line": 134,
+          "hasCustomMatcher": true,
+          "note": "Hook 11 — the AdsPlayDelegate that builds the media3 AdPlaybackState from the title's cue points. 10.49.5000: vdk.a (TubiAdsPlayDelegate.kt). Two more classes implement the interface but only pass the call on; this is the one that creates the object it returns.",
+          "usedBy": [
+            "Skip ads"
+          ]
+        },
+        {
           "id": "AdjustInitSdkFingerprint",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/tubi/privacy/Fingerprints.kt",
           "line": 13,
@@ -4196,7 +4272,7 @@
           "id": "skipAdsPatch",
           "kind": "bytecodePatch",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/tubi/ads/SkipAdsPatch.kt",
-          "line": 11,
+          "line": 14,
           "name": "Skip ads",
           "description": "Suppresses all ad delivery systems in Tubi Android TV.",
           "uses": [
@@ -4206,7 +4282,17 @@
               "smali": "return-void"
             },
             {
+              "fingerprint": "FoxImaAdEventListenerByShapeFingerprint",
+              "call": "addInstructions",
+              "smali": "return-void"
+            },
+            {
               "fingerprint": "FoxImaAdsLoadedListenerFingerprint",
+              "call": "addInstructions",
+              "smali": "return-void"
+            },
+            {
+              "fingerprint": "FoxImaAdsLoadedListenerByShapeFingerprint",
               "call": "addInstructions",
               "smali": "return-void"
             },
@@ -4219,6 +4305,11 @@
               "fingerprint": "TubiPauseAdsFingerprint",
               "call": "addInstructions",
               "smali": "return-void"
+            },
+            {
+              "fingerprint": "TubiPauseAdFetchFingerprint",
+              "call": "addInstructions",
+              "smali": "\n                    const/4 v0, 0x0\n                    return-object v0\n                "
             },
             {
               "fingerprint": "FoxImaVodStreamRequestFingerprint",
@@ -4235,14 +4326,25 @@
               "call": "addInstructionsWithLabels"
             },
             {
+              "fingerprint": "TubiWebClientInterceptByShapeFingerprint",
+              "call": "addInstructionsWithLabels"
+            },
+            {
               "fingerprint": "TubiWebClientPageFinishedFingerprint",
               "call": "addInstructions",
               "smali": "\n                const-string v0, "
             },
             {
-              "fingerprint": "QfcSuspendGetAdBreaksFingerprint",
+              "fingerprint": "TubiWebClientPageFinishedByShapeFingerprint",
               "call": "addInstructions",
-              "smali": "\n                new-instance v0, Ljava/io/IOException;\n                const-string v1, "
+              "smali": "\n                const-string v0, "
+            },
+            {
+              "fingerprint": "QfcSuspendGetAdBreaksFingerprint"
+            },
+            {
+              "fingerprint": "RainmakerAdBreaksFetchFingerprint",
+              "smali": "LBn/d${"
             },
             {
               "fingerprint": "TubiPauseAdsManagerShowImageFingerprint",
@@ -4253,6 +4355,11 @@
               "fingerprint": "TubiCuePointsAdPlaybackStateFingerprint",
               "call": "addInstructions",
               "smali": "\n                const/4 p3, 0x0\n                new-array p3, p3, [J\n            "
+            },
+            {
+              "fingerprint": "TubiCuePointsByShapeFingerprint",
+              "call": "addInstructions",
+              "smali": "\n                const/4 p3, 0x0\n                new-array p3, p3, [J\n            "
             }
           ]
         },
@@ -4260,7 +4367,7 @@
           "id": "blockAnalyticsPatch",
           "kind": "bytecodePatch",
           "file": "patches/src/main/kotlin/ajstrick81/morphe/patches/tubi/privacy/BlockAnalyticsPatch.kt",
-          "line": 89,
+          "line": 90,
           "name": "Block analytics & tracking",
           "description": "Stops Tubi's analytics and tracking: Adjust, Branch, Braze, Nielsen, Conviva, NPAW/Youbora, Mux, Firebase/Google Analytics, Meta app events, and Tubi's own analytics endpoint (which receives your advertiser ID, device ID and ZIP/location fields). Blocking happens on the device, inside the app. Crash reporting, feature flags, sign-in and playback are left alone. Recommendations may be less personalised. Opt-in / experimental; test on-device.",
           "default": false,
@@ -4282,6 +4389,10 @@
             },
             {
               "fingerprint": "TubiWebClientInterceptFingerprint",
+              "call": "addInstructionsWithLabels"
+            },
+            {
+              "fingerprint": "TubiWebClientInterceptByShapeFingerprint",
               "call": "addInstructionsWithLabels"
             }
           ]
@@ -4310,11 +4421,12 @@
         "com.tubitv"
       ],
       "targets": [
+        "10.49.5000",
         "10.40.5000"
       ],
       "summary": {
         "patches": 2,
-        "fingerprints": 14,
+        "fingerprints": 21,
         "unusedFingerprints": [],
         "runtimeMessages": 2
       }
