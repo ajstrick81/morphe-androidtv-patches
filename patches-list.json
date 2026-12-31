@@ -1,5 +1,5 @@
 {
-  "version": "1.74.1",
+  "version": "1.75.0",
   "appNames": {
     "bbc.iplayer.android": "BBC iPlayer (Android TV)",
     "com.discovery.dplay": "discovery+ Android TV",
@@ -769,7 +769,7 @@
     },
     {
       "name": "GmsCore support",
-      "description": "Signs in to Google through MicroG-RE (GmsCore) instead of Google Play services. Points every Play services package name, permission, intent action and content provider at app.revanced.android.gms, telling MicroG-RE to present the stock package name and signing certificate. Required for resigned builds: Google Play services rejects them with \"PackageVerificationRslt: not allowed\". MicroG-RE must be installed; without it the app cannot sign in.",
+      "description": "Signs in to Google through MicroG-RE (GmsCore) instead of Google Play services. Points every Play services package name, permission, intent action and content provider at app.morphe.android.gms, telling MicroG-RE to present the stock package name and signing certificate. Required for resigned builds: Google Play services rejects them with \"PackageVerificationRslt: not allowed\". MicroG-RE 8.0 or newer must be installed; without it the app cannot sign in.",
       "use": true,
       "dependencies": [
         "ResourcePatch"

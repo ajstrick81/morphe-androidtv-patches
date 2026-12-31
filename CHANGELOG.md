@@ -1,3 +1,10 @@
+# [1.75.0](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.74.1...v1.75.0) (2026-12-31)
+
+
+### Features
+
+* **youtubetv:** use MicroG 8.0 (app.morphe.android.gms) for GmsCore support ([473fc21](https://github.com/ajstrick81/morphe-androidtv-patches/commit/473fc2154637ba12f6f41f32bb7a6de2bccad1cc))
+
 ## [1.74.1](https://github.com/ajstrick81/morphe-androidtv-patches/compare/v1.74.0...v1.74.1) (2026-12-30)
 
 
