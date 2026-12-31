@@ -42,7 +42,7 @@ function run({ household, gate, seconds, pauseAt, pageAt }) {
     console, JSON, Math, Object, String, Number, Uint8Array, parseInt, isNaN, isFinite, Date: { now: () => clock }, NativePointer: P, ptr: x => new P(x),
     NativeFunction: class { constructor() { return (l, t, m) => { logs.push({ t: (clock - 1e12) / 1000, m: m.text }); return 0; }; } },
     Module: { findGlobalExportByName: () => new P(16), findExportByName: () => new P(16) },
-    Process: { pageSize: 4096, pointerSize: 4, arch: 'arm64', enumerateRanges: () => ranges, findModuleByName: () => null,
+    Process: { pageSize: 4096, pointerSize: 4, arch: 'arm64', enumerateRanges: () => ranges, findModuleByName: n => (n === 'libgibbon.so' ? { base: new P(0x1000), size: 0 } : null),
       findRangeByAddress: a => ranges.find(r => a.o >= r.base.o && a.o < r.base.o + r.size) || null },
     setTimeout: later,
     Memory: { protect() { return true; }, alloc: n => new P(alloc(n)), scanSync, allocUtf8String: s => ({ text: s }),

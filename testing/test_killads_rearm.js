@@ -118,6 +118,7 @@ vm.runInContext(fs.readFileSync(SRC, 'latin1')
   + '\n;this.__t={wakeWatch,patchV3,patchB,jsRanges,rwRanges,apply,noteSentinels,readSite,sentinelSummary};', sandbox);
 const T = sandbox.__t;
 timers = [];
+sandbox._gbDone = true;   // the script-cache edit's timer was just dropped; the launch scans wait for it
 
 ok(logged(/REARM ON/) && logged(/^wakeWatch armed/), 'REARM is on by default and its watchdog is armed');
 
@@ -275,7 +276,7 @@ sandbox.FOLLOW_MS = followMs;
   for (const k of ['console', 'Memory', 'ptr', 'NativePointer', 'Date', 'JSON', 'Math', 'Object', 'String', 'Number',
     'Uint8Array', 'parseInt', 'isNaN', 'NativeFunction', 'Module', 'Process', 'setTimeout']) sb2[k] = sandbox[k];
   vm.createContext(sb2);
-  vm.runInContext(fs.readFileSync(SRC, 'latin1') + '\n;this.__t={wakeWatch,apply,noteSentinels};', sb2);
+  vm.runInContext(fs.readFileSync(SRC, 'latin1') + '\n;this.__t={wakeWatch,apply,noteSentinels};', sb2); sb2._gbDone = true;
   const U = sb2.__t;
   const gb = alloc(4096); MEM.write('nrdp.gibbon', gb + 64, 'latin1');
   ranges.push({ base: new P(gb), size: 4096, file: null });
@@ -331,7 +332,7 @@ sandbox.FOLLOW_MS = followMs;
   for (const k of ['console', 'Memory', 'ptr', 'NativePointer', 'Date', 'JSON', 'Math', 'Object', 'String', 'Number',
     'Uint8Array', 'parseInt', 'isNaN', 'NativeFunction', 'Module', 'Process', 'setTimeout']) sb3[k] = sandbox[k];
   vm.createContext(sb3);
-  vm.runInContext(fs.readFileSync(SRC, 'latin1') + '\n;this.__t={wakeWatch,apply};', sb3);
+  vm.runInContext(fs.readFileSync(SRC, 'latin1') + '\n;this.__t={wakeWatch,apply};', sb3); sb3._gbDone = true;
   const W = sb3.__t;
   const gb = alloc(4096); MEM.write('nrdp.gibbon', gb + 64, 'latin1'); ranges.push({ base: new P(gb), size: 4096, file: null });
   const d1 = newCopy();
