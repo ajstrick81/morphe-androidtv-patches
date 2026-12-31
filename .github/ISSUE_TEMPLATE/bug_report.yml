@@ -83,6 +83,7 @@ body:
       options:
         - Patching fails (error in Manager / CLI)
         - Ads still play
+        - Patched app won't install
         - App crashes, closes by itself, or won't open
         - Playback problem (seeking, progress bar, resume, freeze)
         - Something else
@@ -98,7 +99,9 @@ body:
         timestamps where the problem appeared. For ads, also say roughly how long each
         one lasted and what it was (a brand ad, a "You're watching…" bumper, a promo).
         For a crash, say what you were doing, how long the app had been open, and whether
-        it happens every time. If it crashes at launch, just say so.
+        it happens every time.
+        **If the app won't patch, install or open, you don't need a title.** Just write which
+        step fails.
       placeholder: |
         Movie: IF (2024), on demand
         16:10  10-second "You're watching the Kids channel" bumper
@@ -127,7 +130,7 @@ body:
     attributes:
       label: Error text or logs
       description: |
-        For a patching failure, paste the full error from Manager / CLI.
+        For a patching or install failure, paste the full error.
         For a playback problem, an `adb logcat` capture taken while it happens is a big help
         if you are able to get one (optional).
         For a crash, run `adb logcat -G 16M` first, make it crash, then right away run

@@ -13,8 +13,8 @@ patches/src/main/kotlin. Fails when:
 
 A target that is missing from the README is not a failure: older fallbacks are
 left out on purpose, and a new experimental build can stay off the README until
-it is verified. Unlisted experimental targets are printed as a NOTE so they
-aren't forgotten.
+it is verified. Experimental targets without a version button are printed as a
+NOTE so they aren't forgotten; the README text may still mention them.
 
 In the README:
 - mark each experimental version with its own warning sign. In a table:
@@ -220,7 +220,7 @@ def compare(rows, code, packages=PACKAGES):
                                    label(targets[matches[0]])))
         for version, experimental in targets.items():
             if experimental and version not in found:
-                notes.append("%s: experimental target %s is not in the README"
+                notes.append("%s: experimental target %s has no version button in the README"
                              % (where, version))
     for package in sorted(set(code) - seen):
         problems.append("README.md: no patch status row for %s" % package)
