@@ -239,7 +239,7 @@ function runTest() {
   T.patchGibbonBootstrap();
 
   const patchedGb = MEM.toString('latin1', gbAddr, gbAddr + gbBuf.length);
-  ok(patchedGb.includes('nrdp$1.script.clearScriptCache()/*'), 'patchGibbonBootstrap replaced script listener with clearScriptCache');
+  ok(patchedGb.includes('nrdp$1.script.clearScriptCache?.()/*'), 'patchGibbonBootstrap replaced script listener with clearScriptCache');
   ok(patchedGb.includes('void 0/*..*/'), 'patchGibbonBootstrap neutered e.cache(100) in uiLoaded');
   ok(sandbox._gbDone === true, '_gbDone is true after patchGibbonBootstrap');
 

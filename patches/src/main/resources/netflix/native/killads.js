@@ -1018,23 +1018,27 @@ function clcsProbe(){ if(!CLCS_PROBE_ENABLED||clcsProbeDone)return; _clcsProbeN+
 // UI is up, which also stores every function that has run by then. If the ad code ran before our edit, the unedited
 // version is saved, survives restarts and "install over the old build", and V8 then ignores the edited source text:
 // the log says PATCH V3-MASTER verify=OK and the ads still play. Clearing the clone's data fixed exactly that for
-// #317 and #414. So in libgibbon.so's bootstrap JS, before it runs:
+// #317 and #414. So in the bootstrap JS (in libgibbon.so on 13.2.x, inside libnetflix.so on 13.0.1),
+// before it runs:
 //  - every build: neutralize e.cache(100), so code that has already run is never saved again. e.cache(1) stays, it
 //    holds nothing that has run, so launches after the first still start from a saved copy.
 //  - first launch after an install or update: clearScriptCache() instead of the listener. This drops the old copies
 //    and keeps the sign-in. The install is recognised by the path of our own library, which Android changes each time
 //    (readProc returns at most 127 bytes, so 120 are kept).
 //  - household builds (HH_ENABLED): clear on every launch and save nothing, as before.
-var GIBBON_ANCHOR = 'nrdp$1.script.addEventListener("script",(e=>{0!==e.version&&e.usedCache||e.cache(1)}))';
-var GIBBON_REPL   = 'nrdp$1.script.clearScriptCache()/*' + '*'.repeat(50) + '*/';
+var GIBBON_VARS = ['nrdp$1', 'nr'];   // Netflix's own object: nrdp$1 on 13.2.x, nr on 13.0.1
+var GIBBON_LISTENER = '.script.addEventListener("script",(e=>{0!==e.version&&e.usedCache||e.cache(1)}))';
+function gbRepl(v){ var r = v + '.script.clearScriptCache?.()/*'; while (r.length < v.length + GIBBON_LISTENER.length - 2) r += '*'; return r + '*/'; }
 var GIBBON_CACHE100_ANCHOR = 'e.cache(100)';
 var GIBBON_CACHE100_REPL   = 'void 0/*..*/';
-var GIBBON_VADDR_OFFS = [0x3c70f31, 0x3c6af99];   // 13.2.2 (27250) + 13.2.3 (27285), 13.2.1 (27207); others are scanned for
-var GIBBON_WAIT_MS = 15000;
+// 13.2.2 (27250) + 13.2.3 (27285), 13.2.1 (27207), 13.0.1 (25028); others are scanned for
+var GIBBON_VADDR_OFFS = [0x3c70f31, 0x3c6af99, 0x542c77a];
+var GIBBON_LIBS = ['libgibbon.so', 'libnetflix.so'], GIBBON_MIN_SIZE = 20 << 20;   // on 13.2.x libnetflix.so is a 2 MB shell, not the engine
+var GIBBON_WAIT_MS = 8000;
 var _gbDone = false, _gbMiss = 0, _gbSeen = 0;
 
 // The launch scans hold the JS thread for seconds on a slow TV and would make this edit late, so they wait for it.
-// Netflix's own JS can't exist before libgibbon.so is loaded, so there is nothing for them to find yet.
+// Netflix's own JS can't exist before its engine is loaded, so there is nothing for them to find yet.
 function gbWait(){ return !_gbDone && Date.now()-KT0 < GIBBON_WAIT_MS; }
 
 function gbMarkerPath(){
@@ -1049,16 +1053,25 @@ function gbRemember(){
   try { var f = new File(p, 'w'); f.write(id); f.flush(); f.close(); return true; } catch (e) { return false; }
 }
 
+function gbModule(){
+  for (var i = 0; i < GIBBON_LIBS.length; i++) { var m = Process.findModuleByName(GIBBON_LIBS[i]); if (m && (i === 0 || m.size >= GIBBON_MIN_SIZE)) return m; }
+  return null;
+}
+// The variable name in use at t, or null when this isn't the listener.
+function gbVarAt(t){
+  for (var i = 0; i < GIBBON_VARS.length; i++) { var w = GIBBON_VARS[i] + GIBBON_LISTENER; try { if (t.readCString(w.length) === w) return GIBBON_VARS[i]; } catch (e) {} }
+  return null;
+}
 function gbFind(mod){
-  for (var i = 0; i < GIBBON_VADDR_OFFS.length; i++) {
-    try { var t = mod.base.add(GIBBON_VADDR_OFFS[i]); if (t.readCString(GIBBON_ANCHOR.length) === GIBBON_ANCHOR) return t; } catch (e) {}
-  }
+  for (var i = 0; i < GIBBON_VADDR_OFFS.length; i++) { var t = mod.base.add(GIBBON_VADDR_OFFS[i]); if (gbVarAt(t)) return t; }
   var parts = []; try { parts = mod.enumerateRanges('rw-'); } catch (e) {}   // the bootstrap JS sits in the writable data
   if (!parts.length) parts = [{ base: mod.base, size: mod.size }];
   for (var j = 0; j < parts.length; j++) {
     try {
-      var hits = safeScanSync(parts[j].base, parts[j].size, pat(GIBBON_ANCHOR.slice(0, 36)));
-      for (var k = 0; k < hits.length; k++) if (hits[k].address.readCString(GIBBON_ANCHOR.length) === GIBBON_ANCHOR) return hits[k].address;
+      var hits = safeScanSync(parts[j].base, parts[j].size, pat(GIBBON_LISTENER.slice(0, 36)));
+      for (var k = 0; k < hits.length; k++) for (var v = 0; v < GIBBON_VARS.length; v++) {
+        var c = hits[k].address.sub(GIBBON_VARS[v].length); if (gbVarAt(c) === GIBBON_VARS[v]) return c;
+      }
     } catch (e) {}
   }
   return null;
@@ -1066,27 +1079,27 @@ function gbFind(mod){
 
 function patchGibbonBootstrap() {
   if (_gbDone) return;
-  if (Date.now() - KT0 > 60000) { _gbDone = true; L('PATCH GIBBON: libgibbon.so not found, saved scripts left as they are' + since()); return; }
-  var mod = Process.findModuleByName('libgibbon.so');
+  if (Date.now() - KT0 > 60000) { _gbDone = true; L('PATCH GIBBON: engine library not found, saved scripts left as they are' + since()); return; }
+  var mod = gbModule();
   if (!mod) { setTimeout(patchGibbonBootstrap, 20); return; }
   if (!_gbSeen) _gbSeen = Date.now();
   var target = gbFind(mod);
   if (!target) {
     if (++_gbMiss < 5) { setTimeout(patchGibbonBootstrap, 50); return; }
-    _gbDone = true; L('PATCH GIBBON: bootstrap code not recognised, saved scripts left as they are' + since()); return;
+    _gbDone = true; L('PATCH GIBBON: bootstrap code not recognised in ' + mod.name + ', saved scripts left as they are' + since()); return;
   }
   _gbDone = true;
   try {
     var fresh = gbNewInstall(), clear = HH_ENABLED || fresh, c100 = false;
     Memory.protect(target, 400, 'rw-');
-    // Neutralize e.cache(100) in the uiLoaded handler that follows (offset 255 on every build seen).
+    // Neutralize e.cache(100) in the uiLoaded handler that follows (offset 247-255 on the builds seen).
     var cIdx = target.readCString(350).indexOf(GIBBON_CACHE100_ANCHOR);
     if (cIdx !== -1) { target.add(cIdx).writeByteArray(bytesOf(GIBBON_CACHE100_REPL)); c100 = true; }
-    if (clear) target.writeByteArray(bytesOf(GIBBON_REPL));
+    if (clear) target.writeByteArray(bytesOf(gbRepl(gbVarAt(target))));
     var kept = clear && fresh ? gbRemember() : true;
     L('PATCH GIBBON: ' + (clear ? 'clearScriptCache armed' : 'saved scripts kept') + (c100 ? ' + e.cache(100) neutered' : ' (e.cache(100) not found)') +
       (fresh ? ' [first launch of this install' + (kept ? '' : ', could not be remembered') + ']' : '') +
-      ' @' + target + ', ' + (Date.now() - _gbSeen) + ' ms after libgibbon.so loaded' + since());
+      ' @' + target + ', ' + (Date.now() - _gbSeen) + ' ms after ' + mod.name + ' was seen' + since());
   } catch (e) { L('patchGibbonBootstrap write ERR: ' + e); }
 }
 
