@@ -58,6 +58,9 @@ jobs:
           node testing/test_killads_scheduler.js
           node testing/test_killads_rearm.js
           node testing/test_killads_household_order.js
+          node testing/test_killads_script_cache.js
+          node testing/test_killads_slow_launch.js
+          SCAN=3500 WILD=4591 LOAD=94957 node testing/test_killads_slow_launch.js
           node testing/test_killads_v8_recompile.js
 
       - name: Setup Java

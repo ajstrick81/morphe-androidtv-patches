@@ -420,8 +420,14 @@ function deadCond(m1addr,prefer){ var v=emptyLocal(m1addr,prefer); if(v) return 
     var b=null; for(var k=200;k>=40&&!b;k-=40) b=rd(m1addr.sub(k),k); var t=rd(m1addr,320); L('M1 shape: '+JSON.stringify((b||'?')+' >>> '+(t||'?'))); }
   return '0'; }
 // Our own finished edit also looks like getAds(x);if(y){var: MASTERw must not take it for an unpatched one.
-function m1Ours(m1addr){ var c=null; for(var n=2000;n>=250&&!c;n-=250) c=rd(m1addr,n);
-  return !!c&&/^[^]{0,1900}?\{if\([A-Za-z_$]\)[A-Za-z_$]=\[\];else {8}/.test(c); }
+function m1Shape(m1addr){ var c=null; for(var n=2000;n>=250&&!c;n-=250) c=rd(m1addr,n);
+  if(!c) return 'unknown';
+  if(/^[^]{0,1900}?\{if\([A-Za-z_$]\)[A-Za-z_$]=\[\];else {8}/.test(c)) return 'edited';
+  // Reuse the same local text. A nearby V3 shape only affects scheduling.
+  var at=c.indexOf('.adverts.adBreaks.length)return;'), old=c.indexOf('else return;');
+  if(at<14 || (old>=0 && old<at)) return 'other';
+  return V3_M2_RE.test(c.slice(at-14)) ? 'v3' : 'other';
+}
 var M1_ANCHOR='getAds(a);if(d){var e=', M1_OFF=13, M1_EXP='d';         // the 'd' inside if(d)
 var M2_ANCHOR='else return;b=this.adBreakHydrator', M2_OLD='else return;', M2_NEW='else b=[]  ;'; // 12->12
 var m1Done=false, m2Done=false, masterDone=false;
@@ -442,7 +448,7 @@ function patchMASTER(rs){ if(masterDone)return;
 // materialising (~+25s), before the first getAdMetadata runs. Write-once (masterDone guard) — stops
 // as soon as both edits land. Mirrors fastHH.
 var _fastMn=0;
-function fastMASTER(){ if(masterDone)return; if(hhYield()||adkDefer()){ setTimeout(fastMASTER,HH_ENABLED?1000:250); return; } _fastMn++;
+function fastMASTER(){ if(masterDone)return; if(gbWait()){ setTimeout(fastMASTER,50); return; } if(hhYield()||adkDefer()){ setTimeout(fastMASTER,HH_ENABLED?1000:250); return; } _fastMn++;
   try{ if(!(v3AdvDone&&v3MasterDone)) patchV3(jsRanges()); }catch(e){}   // #212 re-minify re-anchor (big-region aware), runs first
   try{ if(!masterDone){ var _rm=rwRanges(); patchMASTER(_rm); if(!masterDone) patchMASTERw(_rm); } }catch(e){}
   if(masterDone){ L('fastMASTER: applied by pass '+_fastMn+(v3MasterDone?' (V3)':(mwDone?' (wildcard fallback)':''))); return; }
@@ -478,9 +484,20 @@ var mwDone=false, mwDumped=false;
 function patchMASTERw(rs){ if(masterDone||mwDone)return;
   // --- locate M1: getAds( <arg> );if( <cond> ){var  -> the <cond> byte (offset 13) ---
   var p1=pat('getAds(')+' ?? '+pat(');if(')+' ?? '+pat('){var '), m1off=13;
-  var m1addr=null,m1cc=-1;
+  var m1addr=null,m1cc=-1,shape='unknown';
   for(var i=0;i<rs.length&&!m1addr;i++){var r=rs[i];if(r.size>128*1024*1024)continue;
-    try{var h=safeScanSync(r.base,r.size,p1);for(var j=0;j<h.length;j++){var t=h[j].address.add(m1off);var cc=-1;try{cc=t.readU8();}catch(e){}if(!isAlpha(cc)||m1Ours(t))continue;m1addr=t;m1cc=cc;break;}}catch(e){}}
+    try{
+      var h=safeScanSync(r.base,r.size,p1);
+      for(var j=0;j<h.length;j++){
+        var t=h[j].address.add(m1off), cc=-1;
+        try{ cc=t.readU8(); }catch(e){}
+        if(!isAlpha(cc)) continue;
+        shape=m1Shape(t);
+        if(shape==='edited') continue;
+        m1addr=t; m1cc=cc; break;
+      }
+    }catch(e){}
+  }
   if(!m1addr)return;   // getAdMetadata body not resident yet — try again next pass
   // M1-ONLY recovery (2026-09-27, #212 build 25028): if the EXACT patchMASTER already landed M2
   // (else return;->else b=[]) but its M1 missed because this build renamed the getAds local
@@ -494,6 +511,18 @@ function patchMASTERw(rs){ if(masterDone||mwDone)return;
     var vb=-1; try{vb=m1addr.readU8();}catch(e){}   // read-back: confirm the flip actually took
     mwDone=true; masterDone=true;
     L('PATCH MASTERw: getAdMetadata if('+String.fromCharCode(m1cc)+')->if('+dc+') @'+m1addr+' (M1-only; exact M2 already landed else b=[]) verify='+(vb===db?'OK':'FAIL(byte='+vb+')')+' — rename-drift recovered, v2.1'+since());
+    return;
+  }
+  // A launch wildcard hit with a nearby V3 body can belong to the new player.
+  // Before two expensive legacy passes, give V3 one retry per process.
+  // Without it those searches took up to 49 s longer than v1.74.1 in simulated slow launches (#414).
+  // On a miss, locate the legacy candidate again to avoid a stale match.
+  var now=Date.now();
+  if(shape==='v3' && !_launchV3Retry && !rearmBusy && !m1Done && !v3AdvDone &&
+      now-T0<FAST_WINDOW_MS && now-_v3last>=V3_PEEK_MS){
+    _launchV3Retry=true;
+    v3Peek();
+    if(!masterDone) patchMASTERw(rwRanges());  // guard set above, at most one re-entry
     return;
   }
   // --- locate M2: else return; [gap] <acc> =this.adBreakHydrator ---
@@ -666,7 +695,7 @@ function v3SweepCopies(tag){
 // ONCE so the new body can be read off-device. Runs only if masterDone stays false ~34s in (ads
 // would already be leaking by then). Read-only; no writes.
 var _mdumpN=0, mdumpDone=false;
-function dumpMASTER(){ if(masterDone||mdumpDone)return; _mdumpN++;
+function dumpMASTER(){ if(masterDone||mdumpDone)return; if(gbWait()){ setTimeout(dumpMASTER,2000); return; } _mdumpN++;
   if(_mdumpN<17){ setTimeout(dumpMASTER,2000); return; }   // wait ~34s for appboot JS to materialise
   var rs=rwRanges(), mk='getAdMetadata', mp=pat(mk), hits=0;
   for(var i=0;i<rs.length;i++){var r=rs[i];if(r.size>128*1024*1024)continue;
@@ -709,6 +738,7 @@ function patchB(rs,only){ if(bDone&&bpDone)return; var br=bRanges(rs), i;
       try{ Memory.protect(t,B_NEW.length,'rw-'); t.writeByteArray(bytesOf(B_NEW)); n++; loc[found[i].v]=1; bSite=t; }catch(e){} }
     if(n){ bDone=true; bLocals=Object.keys(loc).join('+');
       L('PATCH B: pause displayAd->void0 in '+n+' cop'+(n>1?'ies':'y')+' (local '+bLocals+') last @'+bSite+since()); } }
+  if(!only) v3Peek();   // launch passes only: a B scan can take 10-20 s on a slow TV
   if(!bpDone&&(!only||only['B-PAGE'])){ var pages=bFindAll(br,BP_TOKEN,bpUnpatched), np=0;
     for(i=0;i<pages.length;i++){ var q=pages[i].a.add(6);
       try{ Memory.protect(q,BP_NEW.length,'rw-'); q.writeByteArray(bytesOf(BP_NEW)); np++; bpSite=q; }catch(e){} }
@@ -1013,78 +1043,127 @@ function clcsProbe(){ if(!CLCS_PROBE_ENABLED||clcsProbeDone)return; _clcsProbeN+
   if(_clcsProbeN<240) setTimeout(clcsProbe, 250);   // ~60s, lighter cadence (no fastHH competing)
 }
 
-// ---------- (GIBBON BOOTSTRAP / V8 SCRIPT CACHE NEUTER) ----------
-// Neutralize V8ScriptCache in libgibbon.so:
-// 1. In bootstrap JS, invoke nrdp$1.script.clearScriptCache() on startup to wipe
-//    stale/poisoned precompiled bytecode from disk without wiping account data.
-// 2. Neutralize e.cache(1) and e.cache(100) so no unpatched bytecode is cached.
-// This forces V8 Ignition to always compile fresh from the in-memory JS source strings
-// where our Frida runtime byte flips take effect.
-var GIBBON_ANCHOR = 'nrdp$1.script.addEventListener("script",(e=>{0!==e.version&&e.usedCache||e.cache(1)}))';
-var GIBBON_REPL   = 'nrdp$1.script.clearScriptCache()/*' + '*'.repeat(50) + '*/';
+// ---------- (GIBBON BOOTSTRAP / V8 SCRIPT CACHE) ----------
+// Netflix saves compiled copies of its scripts: e.cache(1) when a script loads, and e.cache(100) a moment after the
+// UI is up, which also stores every function that has run by then. If the ad code ran before our edit, the unedited
+// version is saved, survives restarts and "install over the old build", and V8 then ignores the edited source text:
+// the log says PATCH V3-MASTER verify=OK and the ads still play. Clearing the clone's data fixed exactly that for
+// #317 and #414. So in the bootstrap JS (in libgibbon.so on 13.2.x, inside libnetflix.so on 13.0.1),
+// before it runs:
+//  - every build: neutralize e.cache(100), so code that has already run is never saved again. e.cache(1) stays, it
+//    holds nothing that has run, so launches after the first still start from a saved copy.
+//  - first launch after an install or update: clearScriptCache() instead of the listener. This drops the old copies
+//    and keeps the sign-in. The install is recognised by the folder Netflix's engine is in, which Android changes each time
+//    (readProc returns at most 127 bytes, so 120 are kept).
+//  - household builds (HH_ENABLED): clear on every launch and save nothing, as before.
+var GIBBON_VARS = ['nrdp$1', 'nr'];   // Netflix's own object: nrdp$1 on 13.2.x, nr on 13.0.1
+var GIBBON_LISTENER = '.script.addEventListener("script",(e=>{0!==e.version&&e.usedCache||e.cache(1)}))';
+function gbRepl(v){ var r = v + '.script.clearScriptCache?.()/*'; while (r.length < v.length + GIBBON_LISTENER.length - 2) r += '*'; return r + '*/'; }
 var GIBBON_CACHE100_ANCHOR = 'e.cache(100)';
 var GIBBON_CACHE100_REPL   = 'void 0/*..*/';
-var GIBBON_VADDR_OFF = 0x3c70f31;
-var _gbDone = false, _gbPass = 0;
+// 13.2.2 (27250) + 13.2.3 (27285), 13.2.1 (27207), 13.0.1 (25028); others are scanned for
+var GIBBON_VADDR_OFFS = [0x3c70f31, 0x3c6af99, 0x542c77a];
+var GIBBON_LIBS = ['libgibbon.so', 'libnetflix.so'], GIBBON_MIN_SIZE = 20 << 20;   // on 13.2.x libnetflix.so is a 2 MB shell, not the engine
+var GIBBON_WAIT_MS = 60000;   // 8 s was too short: with Netflix still loading in the background, the scans started and held this edit up for 22-31 s (#414)
+var _gbDone = false, _gbMiss = 0, _gbSeen = 0, _gbPoll = 0, _gbGap = 0, _gbSlow = false;
 
-function patchGibbonBootstrap() {
-  if (_gbDone) return;
-  _gbPass++;
-  var mod = Process.findModuleByName('libgibbon.so');
-  if (!mod) {
-    if (_gbPass < 300) setTimeout(patchGibbonBootstrap, 20);
-    return;
-  }
-  // Try fast O(1) path at known virtual address offset first (13.2.2 27250)
-  var target = mod.base.add(GIBBON_VADDR_OFF);
-  var found = false;
+// The launch scans hold the JS thread for seconds on a slow TV and would make this edit late, so they wait for it.
+// Netflix's own JS can't exist before its engine is loaded, so there is nothing for them to find yet.
+function gbWait(){ return !_gbDone && Date.now()-KT0 < GIBBON_WAIT_MS; }
+
+// Which install is this? The folder Android put the engine library in is new for every install and update. Asking for
+// libgadget.so's own path didn't work on a real TV (#414), so the engine's path is used, with the memory map as backup.
+function gbInstallId(mod){
+  var c = []; try { c.push(mod.path); } catch (e) {} try { var r = Process.findRangeByAddress(mod.base); c.push(r && r.file && r.file.path); } catch (e) {}
+  for (var i = 0; i < c.length; i++) if (c[i] && String(c[i]).charAt(0) === '/') return String(c[i]).slice(0, 120);
+  return null;
+}
+function gbMarkerPath(id){
+  var c = readProc('/proc/self/cmdline'), m = c && /^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+/.exec(c);
+  var pkg = m ? m[0] : (/\/([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+)-[^\/]*\/lib\//.exec(id || '') || [])[1];
+  return pkg ? '/data/data/' + pkg + '/.killads-script-cache' : null;
+}
+// Unknown install or unreadable marker counts as new: clearing once too often only costs one slower start.
+function gbNewInstall(id, p){ return !id || !p || readProc(p) !== id; }
+// '' when the marker is in place, otherwise what went wrong (for the log).
+function gbRemember(id, p){
+  if (!id) return 'install folder unknown'; if (!p) return 'app name unknown';
   try {
-    if (target.readCString(GIBBON_ANCHOR.length) === GIBBON_ANCHOR) {
-      found = true;
-    }
-  } catch (e) {}
+    var o = Module.findGlobalExportByName('open'), w = Module.findGlobalExportByName('write'), c = Module.findGlobalExportByName('close');
+    if (!o || !w || !c) return 'libc functions missing';
+    var fd = new NativeFunction(o, 'int', ['pointer', 'int', 'int'])(Memory.allocUtf8String(p), 0x241, 0x180);   // O_WRONLY|O_CREAT|O_TRUNC, 0600
+    if (fd < 0) return 'cannot create the marker';
+    new NativeFunction(w, 'long', ['int', 'pointer', 'ulong'])(fd, Memory.allocUtf8String(id), id.length);
+    new NativeFunction(c, 'int', ['int'])(fd);
+    return readProc(p) === id ? '' : 'marker does not read back';
+  } catch (e) { return String(e); }
+}
 
-  // Fallback scan if offset drifted
-  if (!found) {
+function gbModule(){
+  for (var i = 0; i < GIBBON_LIBS.length; i++) { var m = Process.findModuleByName(GIBBON_LIBS[i]); if (m && (i === 0 || m.size >= GIBBON_MIN_SIZE)) return m; }
+  return null;
+}
+// The variable name in use at t, or null when this isn't the listener.
+function gbVarAt(t){
+  for (var i = 0; i < GIBBON_VARS.length; i++) { var w = GIBBON_VARS[i] + GIBBON_LISTENER; try { if (t.readCString(w.length) === w) return GIBBON_VARS[i]; } catch (e) {} }
+  return null;
+}
+function gbFind(mod){
+  for (var i = 0; i < GIBBON_VADDR_OFFS.length; i++) { var t = mod.base.add(GIBBON_VADDR_OFFS[i]); if (gbVarAt(t)) return t; }
+  var parts = []; try { parts = mod.enumerateRanges('rw-'); } catch (e) {}   // the bootstrap JS sits in the writable data
+  if (!parts.length) parts = [{ base: mod.base, size: mod.size }];
+  for (var j = 0; j < parts.length; j++) {
     try {
-      var hits = safeScanSync(mod.base, mod.size, pat(GIBBON_ANCHOR.slice(0, 36)));
-      for (var i = 0; i < hits.length; i++) {
-        var hAddr = hits[i].address;
-        if (hAddr.readCString(GIBBON_ANCHOR.length) === GIBBON_ANCHOR) {
-          target = hAddr;
-          found = true;
-          break;
-        }
+      var hits = safeScanSync(parts[j].base, parts[j].size, pat(GIBBON_LISTENER.slice(0, 36)));
+      for (var k = 0; k < hits.length; k++) for (var v = 0; v < GIBBON_VARS.length; v++) {
+        var c = hits[k].address.sub(GIBBON_VARS[v].length); if (gbVarAt(c) === GIBBON_VARS[v]) return c;
       }
     } catch (e) {}
   }
-
-  if (found) {
-    try {
-      Memory.protect(target, 400, 'rw-');
-      target.writeByteArray(bytesOf(GIBBON_REPL));
-
-      // Also neutralize e.cache(100) in the uiLoaded handler within next 350 bytes
-      var snippet = target.readCString(350);
-      var cIdx = snippet.indexOf(GIBBON_CACHE100_ANCHOR);
-      if (cIdx !== -1) {
-        var cTarget = target.add(cIdx);
-        cTarget.writeByteArray(bytesOf(GIBBON_CACHE100_REPL));
-        L('PATCH GIBBON: clearScriptCache armed + e.cache(100) neutered @' + target);
-      } else {
-        L('PATCH GIBBON: clearScriptCache armed @' + target);
-      }
-      _gbDone = true;
-      return;
-    } catch (e) {
-      L('patchGibbonBootstrap write ERR: ' + e);
-    }
-  }
-  if (_gbPass < 300) setTimeout(patchGibbonBootstrap, 50);
+  return null;
 }
 
+function patchGibbonBootstrap() {
+  if (_gbDone) return;
+  var now = Date.now(), gap = _gbPoll ? now - _gbPoll : 0; _gbPoll = now;
+  var mod = gbModule();
+  if (!mod) {   // not loaded yet: keep looking, but after a minute no longer hold the launch scans back
+    var slow = now - KT0 >= GIBBON_WAIT_MS;
+    if (slow && !_gbSlow) { _gbSlow = true; L('PATCH GIBBON: engine library not loaded yet, launch scans go ahead' + since()); }
+    if (now - KT0 < 1800000) setTimeout(patchGibbonBootstrap, slow ? 1000 : 20);
+    return;
+  }
+  if (!_gbSeen) { _gbSeen = now; _gbGap = gap; }
+  var target = gbFind(mod);
+  if (!target) {
+    if (++_gbMiss < 5) { setTimeout(patchGibbonBootstrap, 50); return; }
+    _gbDone = true; L('PATCH GIBBON: bootstrap code not recognised in ' + mod.name + ', saved scripts left as they are' + since()); return;
+  }
+  _gbDone = true;
+  try {
+    var id = gbInstallId(mod), mp = gbMarkerPath(id), fresh = gbNewInstall(id, mp), clear = HH_ENABLED || fresh, c100 = false;
+    Memory.protect(target, 400, 'rw-');
+    // Neutralize e.cache(100) in the uiLoaded handler that follows (offset 247-255 on the builds seen).
+    var cIdx = target.readCString(350).indexOf(GIBBON_CACHE100_ANCHOR);
+    if (cIdx !== -1) { target.add(cIdx).writeByteArray(bytesOf(GIBBON_CACHE100_REPL)); c100 = true; }
+    if (clear) target.writeByteArray(bytesOf(gbRepl(gbVarAt(target))));
+    // Nobody was looking for a while when the engine loaded: the bootstrap JS may already have run, so clear again next time.
+    var late = _gbGap > 300, why = !fresh ? '' : late ? 'maybe too late, not checked for ' + _gbGap + ' ms' : gbRemember(id, mp);
+    L('PATCH GIBBON: ' + (clear ? 'clearScriptCache armed' : 'saved scripts kept') + (c100 ? ' + e.cache(100) neutered' : ' (e.cache(100) not found)') +
+      (fresh ? ' [first launch of this install' + (why ? ', clearing again next launch: ' + why : '') + ']' : '') +
+      ' @' + target + ', ' + (Date.now() - _gbSeen) + ' ms after ' + mod.name + ' was seen' + since());
+  } catch (e) { L('patchGibbonBootstrap write ERR: ' + e); }
+}
+
+// Slow TVs (#414, a 32-bit Philips/TPV on Android 11, 2026-12-29): one scan of memory took about 10 s there. V3 ran
+// once at the top of a pass, just before Netflix's ad code had loaded, and only came round again after ten legacy and
+// pause scans, so the ad kill landed at t+124.7 s. Now a pass that hasn't landed the kill looks for V3 again between
+// those scans. Fast devices skip it: there the next pass is only a moment away.
+var V3_PEEK_MS=3000, _launchV3Retry=false;
+function v3Peek(){ if(masterDone||Date.now()-_v3last<V3_PEEK_MS) return; try{ patchV3(jsRanges()); }catch(e){} }
+
 var tries=0, gibbonUp=false, killAt=0;
-function apply(){ if(hhYield()||adkDefer()){ setTimeout(apply,500); return; }
+function apply(){ if(gbWait()){ setTimeout(apply,250); return; } if(hhYield()||adkDefer()){ setTimeout(apply,500); return; }
   if(rearmBusy){ setTimeout(apply,5000); return; }   // a REARM window owns the ad flags until it ends
   tries++; var pt0=Date.now(); var rs=rwRanges();
   // 'nrdp.gibbon' only has to be seen ONCE (was re-scanned on every pass).
@@ -1098,7 +1177,9 @@ function apply(){ if(hhYield()||adkDefer()){ setTimeout(apply,500); return; }
     if(v3AdvDone&&v3MasterDone&&Date.now()-_v3SweepT>=V3_SWEEP_MS){ _v3SweepT=Date.now(); try{ v3SweepCopies('V3'); }catch(e){ L('V3 sweep ERR '+e); } }
     // MASTER supersedes A/A2/ADV/DAI on 13.0.1+ (see MASTER comment): once it landed, stop paying 5 full-heap
     // scans per pass for anchors that are known to scan-miss on this build.
-    if(!masterDone){patchA(rs);patchA2(rs);patchADV(rs);if(!advDone)patchADVw(rs);patchDAI(rs);patchMASTER(rs);if(!masterDone)patchMASTERw(rs);}
+    // v3Peek() goes back to V3 between those scans: see there.
+    if(!masterDone){ var legacy=[patchA,patchA2,patchADV,function(r){ if(!advDone) patchADVw(r); },patchDAI,function(r){ patchMASTER(r); if(!masterDone) patchMASTERw(r); }];
+      for(var li=0;li<legacy.length&&!masterDone;li++){ legacy[li](rs); v3Peek(); } }
     if(!pauseLanded()) patchB(rs);   // a route still missing after that is pauseRetry()'s job
     patchFP(rs);patchGAID(rs);patchCLCS(rs);}
   // Keep polling until applied. The ad-insertion source (ADV/DAI) and prepareAdBreakStates (A)
@@ -1464,6 +1545,7 @@ function observe(){ if(hhYield()||adkDefer()){ setTimeout(observe,1000); return;
 }
 
 L('killads ready [stability build: scan budget + device-range filter, monitor '+(OBSERVE_ENABLED?'ON':'OFF')+'] (A/A2/ADV/DAI/MASTER ad-kill + B pause, single-shot per copy, REARM '+(REARM_ENABLED?'ON':'OFF')+')');
+setTimeout(patchGibbonBootstrap,0);   // first: it has to land before Netflix's bootstrap JS runs
 setTimeout(apply,5000);
 if(OBSERVE_ENABLED) setTimeout(observe,9000);
 // ANCHOR MAP (drift self-detection) — periodic at-a-glance hook state on its OWN timer, so the summary
@@ -1484,6 +1566,5 @@ if(REARM_ENABLED){ L('wakeWatch armed (#370: re-apply the ad kill if Netflix reb
 if(HH_ENABLED){ L('fastHH armed (household prompt suppression, early race-win scanner)'); setTimeout(fastHH,200);
 }
 if(CLCS_PROBE_ENABLED){ L('clcsProbe armed (DEV recon: locate runtime CLCS interstitial consumer — Nikflix seam)'); setTimeout(clcsProbe,200); }
-if(HH_ENABLED){ L('patchGibbonBootstrap armed (V8ScriptCache auto-clear & neuter)'); setTimeout(patchGibbonBootstrap, 10); }
 if(HH_ENABLED){ L('fastCLCS armed (gate dispatcher race-win)'); setTimeout(fastCLCS,100); }
 if(HH_ENABLED){ L('adkFirst armed (ad kill right after the gate dispatcher)'); setTimeout(adkFirst,300); }
