@@ -23,10 +23,21 @@ private const val ORIGINAL_PACKAGE_NAME = "com.google.android.youtube.tv"
 // because the allowlist string below is compared against the running package.
 private const val PATCHED_PACKAGE_NAME = "com.google.android.youtube.tv.morphe"
 
-// MicroG-RE's package and vendor id. Both the original Morphe patch and the
-// reference TV port keep "app.revanced" (MicroG-RE and ReVanced GmsCore share it).
-private const val GMS_CORE_VENDOR_GROUP_ID = "app.revanced"
+// MicroG-RE's package and vendor id since 8.0 (#433). 7.x and older used "app.revanced",
+// so an app patched for one version can't use the other. Keep in sync with
+// extensions/.../youtubetv/gms/GmsCoreSupportPatch.java.
+private const val GMS_CORE_VENDOR_GROUP_ID = "app.morphe"
 private const val GMS_CORE_PACKAGE_NAME = "$GMS_CORE_VENDOR_GROUP_ID.android.gms"
+
+// MicroG-RE 7.x and older. 8.0 installs next to it instead of updating it. Only made
+// visible to the app so the start-up check can tell "outdated" from "not installed".
+private const val OLD_GMS_CORE_PACKAGE_NAME = "app.revanced.android.gms"
+
+// Metadata entry holding the MicroG package an app was patched for. Its name did NOT
+// change in 8.0: MicroG reads "app.revanced.MICROG_PACKAGE_NAME" whatever its own
+// package is (LegacyMicroG.kt), to list the apps that still need 7.x before it offers
+// to uninstall it.
+private const val MICROG_PACKAGE_NAME_METADATA = "app.revanced.MICROG_PACKAGE_NAME"
 
 // SHA-1 of the stock signing certificate (CN=ytandroidtv, O=Google Inc.),
 // verified with apksigner on the 7.31.300 APK:
@@ -52,7 +63,7 @@ private const val EXTENSION_CLASS =
 // The fix is the same one the phone YouTube patch uses:
 //   1. (rename: left to "Clone YouTube (Android TV)", see below),
 //   2. redirect every Play services package name, permission, intent action and
-//      content provider in the DEX to MicroG-RE (app.revanced.android.gms),
+//      content provider in the DEX to MicroG-RE (app.morphe.android.gms),
 //   3. tell MicroG-RE, through manifest metadata, which package name and signing
 //      certificate to present to Google (the stock ones),
 //   4. make the app's own Play services availability checks say "available" and
@@ -168,7 +179,7 @@ private val gmsCoreSupportResourcePatch = resourcePatch {
             addMetaData("$GMS_CORE_PACKAGE_NAME.SPOOFED_PACKAGE_NAME", fromPackageName)
             addMetaData("$GMS_CORE_PACKAGE_NAME.SPOOFED_PACKAGE_SIGNATURE", SPOOFED_PACKAGE_SIGNATURE)
             // GmsCore presence detection, as in both reference patches.
-            addMetaData("$GMS_CORE_VENDOR_GROUP_ID.MICROG_PACKAGE_NAME", GMS_CORE_PACKAGE_NAME)
+            addMetaData(MICROG_PACKAGE_NAME_METADATA, GMS_CORE_PACKAGE_NAME)
 
             // ── Package visibility (Android 11+) ────────────────────────────
             // Without this the extension's PackageManager query cannot see
@@ -177,11 +188,13 @@ private val gmsCoreSupportResourcePatch = resourcePatch {
             // element; the create branch covers a future build that drops it.
             val queries = document.getElementsByTagName("queries").item(0) as? Element
                 ?: document.createElement("queries").also { document.documentElement.appendChild(it) }
-            queries.appendChild(
-                document.createElement("package").apply {
-                    setAttribute("android:name", GMS_CORE_PACKAGE_NAME)
-                },
-            )
+            listOf(GMS_CORE_PACKAGE_NAME, OLD_GMS_CORE_PACKAGE_NAME).forEach { packageName ->
+                queries.appendChild(
+                    document.createElement("package").apply {
+                        setAttribute("android:name", packageName)
+                    },
+                )
+            }
         }
 
         // ── @string-backed provider authorities ─────────────────────────────
@@ -213,7 +226,7 @@ val gmsCoreSupportPatch = bytecodePatch(
         "permission, intent action and content provider at $GMS_CORE_PACKAGE_NAME, telling " +
         "MicroG-RE to present the stock package name and signing certificate. Required for " +
         "resigned builds: Google Play services rejects them with \"PackageVerificationRslt: not " +
-        "allowed\". MicroG-RE must be installed; without it the app cannot sign in.",
+        "allowed\". MicroG-RE 8.0 or newer must be installed; without it the app cannot sign in.",
     default = true,
 ) {
     compatibleWith(Constants.COMPATIBILITY)
@@ -283,7 +296,7 @@ val gmsCoreSupportPatch = bytecodePatch(
 
         // 4) content:// URIs of the GMS/GSF providers, e.g.
         //    content://com.google.android.gsf.gservices/prefix (used by the
-        //    extension's own MicroG check as content://app.revanced...).
+        //    extension's own MicroG check as content://app.morphe...).
         val authorityPrefixes = GmsCoreConstants.AUTHORITIES.map { it to "content://$it" }
         replaceStrings("content://", StringComparisonType.STARTS_WITH) { uri ->
             authorityPrefixes.firstOrNull { (_, prefix) -> uri.startsWith(prefix) }

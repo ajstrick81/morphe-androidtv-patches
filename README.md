@@ -107,7 +107,7 @@
 | **[ESPN](#espn)** | 🟢 | <a href="https://www.apkmirror.com/apk/disney/espn-android-tv/espn-android-tv-6-11-1-release/"><kbd>6.11.1</kbd></a> · <kbd>6.14.0</kbd> ⚠️ | Live breaks masked + VOD ads | Slate + mute | 12/22/26 |
 | **[F1 TV](#f1-tv)** | 🟡 | <kbd>3.0.49.4-SP166.4.1-release-R54.2-tv</kbd> | Unlocks 4K (UHD) | Needs F1 TV Premium · 4K not confirmed yet | 10/16/26 |
 | **[YouTube TV](#youtube-tv)** | 🟡 | <kbd>3.83.01</kbd> ⚠️ | Live breaks masked (manual) | Hold OK · ads not removed | 12/13/26 |
-| **[YouTube (TV)](#youtube)** | 🟡 | <a href="https://www.apkmirror.com/apk/google-inc/youtube-for-android-tv/youtube-for-android-tv-7-31-300-release/"><kbd>7.31.300</kbd></a> ⚠️ | Video ads + sponsored feeds | Needs MicroG RE · `7.05.301` static | 11/16/26 |
+| **[YouTube (TV)](#youtube)** | 🟡 | <a href="https://www.apkmirror.com/apk/google-inc/youtube-for-android-tv/youtube-for-android-tv-7-31-300-release/"><kbd>7.31.300</kbd></a> ⚠️ | Video ads + sponsored feeds | Needs MicroG 8.0+ · `7.05.301` static | 11/16/26 |
 
 ### 🌍 Regional / Geo-Locked
 
@@ -417,10 +417,11 @@ Read more: [system design teardown](docs/PLUTO_TV_ATV_SYSTEM_DESIGN.md)
 
 <a id="youtube"></a>
 <details>
-<summary><b>📺 YouTube (Android TV)</b> · needs MicroG RE · the clone patch is on by default</summary>
+<summary><b>📺 YouTube (Android TV)</b> · needs MicroG 8.0+ · the clone patch is on by default</summary>
 
 - **Experimental.** Contributor-tested on a MiTV-AFMU0 (Android 14, `armeabi-v7a`) with `7.31.300`: several videos in a row, no pre-roll or mid-roll ads. `7.05.301` was only checked statically — the fingerprints exist in its dex, but it was never run on a device.
-- **MicroG RE is required.** A resigned build exits a few seconds after launch: Google Play services answers the package check with `SecurityException: PackageVerificationRslt`. Install [MicroG RE](https://github.com/MorpheApp/MicroG-RE/releases) (`app.revanced.android.gms`) and keep **GmsCore support** enabled (on by default).
+- **MicroG 8.0 or newer is required.** A resigned build exits a few seconds after launch: Google Play services answers the package check with `SecurityException: PackageVerificationRslt`. Install [Morphe MicroG](https://github.com/MorpheApp/MicroG-RE/releases) 8.0 or newer (`app.morphe.android.gms`) and keep **GmsCore support** enabled (on by default).
+- **Coming from MicroG 7?** Version 8.0 has a new package name, so it installs next to the old one instead of updating it. Install 8.0 while MicroG 7 is still there, because it copies your accounts from it. Then patch YouTube again and install it over the old build. After that you can remove MicroG 7, unless another app still needs it ([#433](https://github.com/ajstrick81/morphe-androidtv-patches/issues/433)).
 - **The clone is on by default.** Many Android TV boxes ship YouTube as a system app (`/product/app/YouTubeLeanback`) and refuse a resigned APK with a signature mismatch. **Clone YouTube (Android TV)** renames the package to `com.google.android.youtube.tv.morphe` so the patched app installs next to the stock one. Leave it on unless you fully uninstalled the original.
 - **How it works.** The app is a Cobalt shell that loads `youtube.com/tv`, so there is no ad code in the APK. The patch injects a script into the page and hooks `JSON.parse` to drop `adPlacements`, `adSlots`, `playerAds` and `adBreakHeartbeatParams` from the responses, plus sponsored tiles from the feeds.
 - **Ads can come back.** The ad logic is JavaScript served from `youtube.com/tv`, so it can change without an app update. If an ad shows up, update to the newest patch first.
