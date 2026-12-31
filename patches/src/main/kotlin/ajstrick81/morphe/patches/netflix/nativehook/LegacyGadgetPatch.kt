@@ -11,7 +11,8 @@ import ajstrick81.morphe.patches.netflix.shared.Constants
 // that hook lands wrong: the script arms ("killads ready …"), then the process
 // dies ~150 ms later with
 //   Fatal signal 11 (SIGSEGV) … #01 … linker (__dl_notify_gdb_of_load+22)
-// Seen on a TiVo Stream 4K (#241) and a Philips PH9M_EA_5599 (#317). The crash
+// Seen on a TiVo Stream 4K (#241), a Philips PH9M_EA_5599 (#317) and, on
+// Android 11, a Philips PH0M_EA_T32 (#414, edilsoncharneski-prog). The crash
 // is the engine's, not the script's, and is identical across Netflix versions.
 //
 // FIX (found and verified on the Philips by the #317 reporter): frida-gadget
@@ -38,7 +39,7 @@ import ajstrick81.morphe.patches.netflix.shared.Constants
 val legacyGadgetPatch = resourcePatch(
     name = "Remove Netflix ads (legacy engine)",
     description = "Only for TVs where the patched Netflix clone crashes right at launch with the " +
-        "default ad remover (seen on some Android 12 devices, e.g. TiVo Stream 4K and some " +
+        "default ad remover (seen on some Android 11 and 12 devices, e.g. TiVo Stream 4K and some " +
         "Philips TVs). Swaps the in-process ad-kill engine for an older build (frida-gadget " +
         "16.2.1) that those devices tolerate; the ad-kill script itself is unchanged. Select it " +
         "IN ADDITION to the two default \"Remove Netflix ads\" patches. Leave it off if the " +

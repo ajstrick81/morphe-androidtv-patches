@@ -235,7 +235,7 @@ function runTest() {
   const gbBase = (gbAddr - 0x3c70f31) >>> 0;
   sandboxModules['libgibbon.so'] = { name: 'libgibbon.so', base: new P(gbBase), size: 0x4000000 };
   sandbox._gbDone = false;
-  sandbox._gbPass = 0;
+  sandbox._gbPoll = 0;
   T.patchGibbonBootstrap();
 
   const patchedGb = MEM.toString('latin1', gbAddr, gbAddr + gbBuf.length);
