@@ -420,8 +420,14 @@ function deadCond(m1addr,prefer){ var v=emptyLocal(m1addr,prefer); if(v) return 
     var b=null; for(var k=200;k>=40&&!b;k-=40) b=rd(m1addr.sub(k),k); var t=rd(m1addr,320); L('M1 shape: '+JSON.stringify((b||'?')+' >>> '+(t||'?'))); }
   return '0'; }
 // Our own finished edit also looks like getAds(x);if(y){var: MASTERw must not take it for an unpatched one.
-function m1Ours(m1addr){ var c=null; for(var n=2000;n>=250&&!c;n-=250) c=rd(m1addr,n);
-  return !!c&&/^[^]{0,1900}?\{if\([A-Za-z_$]\)[A-Za-z_$]=\[\];else {8}/.test(c); }
+function m1Shape(m1addr){ var c=null; for(var n=2000;n>=250&&!c;n-=250) c=rd(m1addr,n);
+  if(!c) return 'unknown';
+  if(/^[^]{0,1900}?\{if\([A-Za-z_$]\)[A-Za-z_$]=\[\];else {8}/.test(c)) return 'edited';
+  // Reuse the same local text. A nearby V3 shape only affects scheduling.
+  var at=c.indexOf('.adverts.adBreaks.length)return;'), old=c.indexOf('else return;');
+  if(at<14 || (old>=0 && old<at)) return 'other';
+  return V3_M2_RE.test(c.slice(at-14)) ? 'v3' : 'other';
+}
 var M1_ANCHOR='getAds(a);if(d){var e=', M1_OFF=13, M1_EXP='d';         // the 'd' inside if(d)
 var M2_ANCHOR='else return;b=this.adBreakHydrator', M2_OLD='else return;', M2_NEW='else b=[]  ;'; // 12->12
 var m1Done=false, m2Done=false, masterDone=false;
@@ -478,9 +484,20 @@ var mwDone=false, mwDumped=false;
 function patchMASTERw(rs){ if(masterDone||mwDone)return;
   // --- locate M1: getAds( <arg> );if( <cond> ){var  -> the <cond> byte (offset 13) ---
   var p1=pat('getAds(')+' ?? '+pat(');if(')+' ?? '+pat('){var '), m1off=13;
-  var m1addr=null,m1cc=-1;
+  var m1addr=null,m1cc=-1,shape='unknown';
   for(var i=0;i<rs.length&&!m1addr;i++){var r=rs[i];if(r.size>128*1024*1024)continue;
-    try{var h=safeScanSync(r.base,r.size,p1);for(var j=0;j<h.length;j++){var t=h[j].address.add(m1off);var cc=-1;try{cc=t.readU8();}catch(e){}if(!isAlpha(cc)||m1Ours(t))continue;m1addr=t;m1cc=cc;break;}}catch(e){}}
+    try{
+      var h=safeScanSync(r.base,r.size,p1);
+      for(var j=0;j<h.length;j++){
+        var t=h[j].address.add(m1off), cc=-1;
+        try{ cc=t.readU8(); }catch(e){}
+        if(!isAlpha(cc)) continue;
+        shape=m1Shape(t);
+        if(shape==='edited') continue;
+        m1addr=t; m1cc=cc; break;
+      }
+    }catch(e){}
+  }
   if(!m1addr)return;   // getAdMetadata body not resident yet — try again next pass
   // M1-ONLY recovery (2026-09-27, #212 build 25028): if the EXACT patchMASTER already landed M2
   // (else return;->else b=[]) but its M1 missed because this build renamed the getAds local
@@ -494,6 +511,18 @@ function patchMASTERw(rs){ if(masterDone||mwDone)return;
     var vb=-1; try{vb=m1addr.readU8();}catch(e){}   // read-back: confirm the flip actually took
     mwDone=true; masterDone=true;
     L('PATCH MASTERw: getAdMetadata if('+String.fromCharCode(m1cc)+')->if('+dc+') @'+m1addr+' (M1-only; exact M2 already landed else b=[]) verify='+(vb===db?'OK':'FAIL(byte='+vb+')')+' — rename-drift recovered, v2.1'+since());
+    return;
+  }
+  // A launch wildcard hit with a nearby V3 body can belong to the new player.
+  // Before two expensive legacy passes, give V3 one retry per process.
+  // Without it those searches took up to 49 s longer than v1.74.1 in simulated slow launches (#414).
+  // On a miss, locate the legacy candidate again to avoid a stale match.
+  var now=Date.now();
+  if(shape==='v3' && !_launchV3Retry && !rearmBusy && !m1Done && !v3AdvDone &&
+      now-T0<FAST_WINDOW_MS && now-_v3last>=V3_PEEK_MS){
+    _launchV3Retry=true;
+    v3Peek();
+    if(!masterDone) patchMASTERw(rwRanges());  // guard set above, at most one re-entry
     return;
   }
   // --- locate M2: else return; [gap] <acc> =this.adBreakHydrator ---
@@ -1088,7 +1117,7 @@ function patchGibbonBootstrap() {
 // once at the top of a pass, just before Netflix's ad code had loaded, and only came round again after ten legacy and
 // pause scans, so the ad kill landed at t+124.7 s. Now a pass that hasn't landed the kill looks for V3 again between
 // those scans. Fast devices skip it: there the next pass is only a moment away.
-var V3_PEEK_MS=3000;
+var V3_PEEK_MS=3000, _launchV3Retry=false;
 function v3Peek(){ if(masterDone||Date.now()-_v3last<V3_PEEK_MS) return; try{ patchV3(jsRanges()); }catch(e){} }
 
 var tries=0, gibbonUp=false, killAt=0;

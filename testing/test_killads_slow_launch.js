@@ -2,6 +2,7 @@
 // Host test for killads.js on a slow TV (#414, Philips/TPV): how soon the pre-roll edit lands after Netflix's ad
 // code appears, when one scan of memory takes seconds. Runs the real script in a vm sandbox with fake memory; every scan moves the fake clock forward.
 // No device, APK or Frida needed: node testing/test_killads_slow_launch.js
+// CI also runs SCAN=3500 WILD=4591 LOAD=94957: the ad code loads during the wildcard search, just after V3's own look.
 const fs = require('fs');
 const vm = require('vm');
 const path = require('path');
@@ -108,11 +109,17 @@ while (sec() < 400 && (kill === null || pause === null)) {
   clock = Math.max(clock, t.at); arrive(); t.fn();
   const s = sandbox.__t(), when = re => { const l = logs.find(x => re.test(x)); return l ? Number(/t\+([0-9.]+)s/.exec(l)[1]) : sec(); };
   if (kill === null && s.masterDone) kill = when(/^PATCH V3-MASTER/);
-  if (pause === null && s.bDone && s.bpDone) pause = when(/^PATCH B-PAGE/);
+  // Either pause route can land first. Report when both were ready.
+  if (pause === null && s.bDone && s.bpDone) {
+    pause = Math.max(when(/^PATCH B:/), when(/^PATCH B-PAGE:/));
+  }
 }
 const lag = kill === null ? Infinity : kill - LOAD / 1000;
 console.log(`scan ${SCAN / 1000} s, ad code loaded t+${LOAD / 1000} s: pre-roll edit t+${kill} s (${lag.toFixed(1)} s later), pause edits t+${pause} s, ${scans} scans`);
 // Worst case: the code appears just after a look, one legacy step (two or three scans) runs, then V3's own scan.
 const limit = Number(process.env.LIMIT || (4 * Math.max(SCAN, WILD) / 1000 + 3));
-if (!(lag <= limit) || pause === null) { console.log(`FAIL: limit ${limit} s after load`); process.exit(1); }
+// Subtraction in seconds can put a result exactly on the limit just over it.
+// Compare integer milliseconds at the precision available from the clock.
+const withinLimit = kill !== null && Math.round(kill * 1000) - LOAD <= Math.round(limit * 1000);
+if (!withinLimit || pause === null) { console.log(`FAIL: limit ${limit} s after load`); process.exit(1); }
 console.log('OK');
