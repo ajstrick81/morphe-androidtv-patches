@@ -19,8 +19,8 @@
 ## 📊 Patch status
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Working-17-22c55e?style=flat-square" alt="17 Working">
-  <img src="https://img.shields.io/badge/Testing-6-f59e0b?style=flat-square" alt="6 Testing">
+  <img src="https://img.shields.io/badge/Working-16-22c55e?style=flat-square" alt="16 Working">
+  <img src="https://img.shields.io/badge/Testing-7-f59e0b?style=flat-square" alt="7 Testing">
   <img src="https://img.shields.io/badge/Total_Apps-23-3b82f6?style=flat-square" alt="23 Apps">
 </p>
 
@@ -45,7 +45,7 @@
       <sub>Pre/mid-roll + pause · clone</sub><br><br>
       <a href="https://www.apkmirror.com/apk/netflix-inc/netflix-android-tv/netflix-android-tv-13-0-1-build-25028-release/"><kbd>13.0.1 (25028)</kbd></a>
       <img src="https://img.shields.io/badge/Working-22c55e?style=flat-square" height="18" align="absmiddle" alt="Working"><br>
-      <sub><a href="#netflix">13.2.2 & exp 13.2.3 →</a> · 12/25/26</sub>
+      <sub><a href="#netflix">13.2.2 & exp 13.2.3 →</a> · 12/27/26</sub>
       <br><br>
     </td>
     <td align="center" width="33%">
@@ -74,13 +74,13 @@
       <sub>VOD ads · optional clone</sub><br><br>
       <a href="https://www.apkmirror.com/apk/peacock-tv-llc/peacock-tv-android-tv/peacock-tv-stream-tv-movies-android-tv-7-8-100-apk-release/"><kbd>7.8.100</kbd></a>
       <img src="https://img.shields.io/badge/Working-22c55e?style=flat-square" height="18" align="absmiddle" alt="Working"><br>
-      <sub><a href="#peacock">7.10.102 & 7.11.200 exp →</a> · 12/19/26</sub>
+      <sub><a href="#peacock">7.10.102 & 7.11.200 exp →</a> · 12/22/26</sub>
       <br><br>
     </td>
     <td align="center" width="33%">
       <br>
       <a href="#paramount"><b>⭐ Paramount+</b></a><br>
-      <sub>VOD + pause · live untouched</sub><br><br>
+      <sub>VOD + pause · live sports covered</sub><br><br>
       <a href="https://www.apkmirror.com/apk/cbs-interactive-inc/paramount-2/paramount-android-tv-16-17-0-release/paramount-android-tv-16-17-0-2-android-apk-download/"><kbd>16.17.0</kbd></a>
       <img src="https://img.shields.io/badge/Working-22c55e?style=flat-square" height="18" align="absmiddle" alt="Working"><br>
       <sub><a href="#paramount">16.19.0 & 17.3.0 exp →</a> · 11/12/26</sub>
@@ -104,8 +104,8 @@
 | App | Status | Recommended build | Coverage | Notes | Updated |
 |:---|:---:|:---|:---|:---|:---:|
 | **[Twitch](#twitch)** | 🟢 | <a href="https://www.apkmirror.com/apk/twitch-interactive-inc/twitch-android-tv/twitch-live-streaming-android-tv-13-0-0-2-release/"><kbd>13.0.0.2</kbd></a> | Ad overlay + blanked live ads | TV "Starshot" build only | 10/28/26 |
-| **[ESPN](#espn)** | 🟢 | <a href="https://www.apkmirror.com/apk/disney/espn-android-tv/espn-android-tv-6-11-1-release/"><kbd>6.11.1</kbd></a> | Live breaks masked + VOD ads | Slate + mute | 9/28/26 |
-| **[F1 TV](#f1-tv)** | 🟢 | <kbd>3.0.49.4-SP166.4.1-release-R54.2-tv</kbd> | Unlocks 4K (UHD) | Needs F1 TV Premium | 10/16/26 |
+| **[ESPN](#espn)** | 🟢 | <a href="https://www.apkmirror.com/apk/disney/espn-android-tv/espn-android-tv-6-11-1-release/"><kbd>6.11.1</kbd></a> · <kbd>6.14.0</kbd> ⚠️ | Live breaks masked + VOD ads | Slate + mute | 12/22/26 |
+| **[F1 TV](#f1-tv)** | 🟡 | <kbd>3.0.49.4-SP166.4.1-release-R54.2-tv</kbd> | Unlocks 4K (UHD) | Needs F1 TV Premium · 4K not confirmed yet | 10/16/26 |
 | **[YouTube TV](#youtube-tv)** | 🟡 | <kbd>3.83.01</kbd> ⚠️ | Live breaks masked (manual) | Hold OK · ads not removed | 12/13/26 |
 | **[YouTube (TV)](#youtube)** | 🟡 | <a href="https://www.apkmirror.com/apk/google-inc/youtube-for-android-tv/youtube-for-android-tv-7-31-300-release/"><kbd>7.31.300</kbd></a> ⚠️ | Video ads + sponsored feeds | Needs MicroG 8.0+ · `7.05.301` static | 11/16/26 |
 
@@ -175,8 +175,10 @@ Click an app to expand it.
 - **Recommended build:** [`6.23.23+v15.5.0.70-armv7a`](https://www.apkmirror.com/apk/amazon-mobile-llc/prime-video-android-tv-android-tv/prime-video-android-tv-6-23-23v15-5-0-70-armv7a-release/) (engine `v15.5.x`). It is `armeabi-v7a` only, so **Optimize for device architecture must be off**.
 - **How it works:** a native hook (`libpvhook.so`) strips movie and TV-show pre-rolls and mid-rolls on the device before they play. No DNS blocklist, proxy or root.
 - **Keep "Disable auto-updates" enabled** (on by default) so the patched build isn't replaced.
-- **v16: `6.24.7+v16.0.0.332-allAbis` is now a supported build** (no longer experimental), confirmed in weeks of daily use with ads stripped. It's `allAbis`, so it also works on 64-bit installs. `6.24.13+v16.0.1.93-allAbis` stays **experimental** until it gets a device pass. Background: the strip never loaded on v16 at first because our loader fingerprint required `onCreate` to be exactly `public` and v16 made it `public final`; that is fixed. The hook now builds for both `armeabi-v7a` and `arm64-v8a`, so 64-bit v16 installs get their own hook. `6.24.15+v16.0.1.422-allAbis` is added as **experimental** (static checks only). The v16 mid-roll kill now locates its target at startup instead of using one address measured on 32-bit `6.24.7`, so it also works on `6.24.13`, `6.24.15` and 64-bit installs; look for `inline: chapteringAdBreak parser located` in `PVNativeHook` logcat lines.
+- **v16: `6.24.7+v16.0.0.332-allAbis` is now a supported build** (no longer experimental), confirmed in weeks of daily use with ads stripped. It's `allAbis`, so it also works on 64-bit installs. `6.24.13+v16.0.1.93-allAbis` stays **experimental** until it gets a device pass. Background: the strip never loaded on v16 at first because our loader fingerprint required `onCreate` to be exactly `public` and v16 made it `public final`; that is fixed. The hook now builds for both `armeabi-v7a` and `arm64-v8a`, so 64-bit v16 installs get their own hook. `6.24.15+v16.0.1.422-allAbis` is also **experimental**: it has run on several devices for live games ([#381](https://github.com/ajstrick81/morphe-androidtv-patches/issues/381)), but on-demand titles have had little testing on it. The v16 mid-roll kill now locates its target at startup instead of using one address measured on 32-bit `6.24.7`, so it also works on `6.24.13`, `6.24.15` and 64-bit installs; look for `inline: chapteringAdBreak parser located` in `PVNativeHook` logcat lines.
 - **Live sports (opt-in, experimental, `6.24.15` only):** live games have the ads stitched into the stream on Amazon's servers, so they can't be stripped. Enable **Prime Video live commercial-break slate** to cover each break with a full-screen slate and mute the sound until the game returns. Breaks are detected from the switch from 60 to 30 fps that the ads use. On the first live test the slate went up about a quarter of a second after the ads began and lifted about a second after the game came back ([guide](docs/slates/PRIMEVIDEO_LIVE_SLATE.md), [#381](https://github.com/ajstrick81/morphe-androidtv-patches/issues/381)).
+- **Not covered yet:** ads on the pause screen can still show on v16 (`6.24.x`) ([#352](https://github.com/ajstrick81/morphe-androidtv-patches/issues/352)).
+- **Ad markers on the progress bar are normal.** The patch empties each ad break but leaves its slot in place, because deleting the slots made shows restart from the beginning ([#14](https://github.com/ajstrick81/morphe-androidtv-patches/issues/14)).
 - **Known edge cases:** a rare, very large mid-roll break can briefly freeze (spinner or "Something went wrong"); press **Back**, then **Resume**, to continue ad-free. Very aggressive fast-forward plus resume can occasionally nudge the playback position; it self-heals on a full playthrough. v1.37.4 hardens the strip for high-ad regions (India/EU). Please report anything else in an issue.
 
 Read more: [current write-up and install recommendations](docs/PRIME_VIDEO_ANNOUNCEMENT.md) · [system design teardown](docs/PRIME_VIDEO_ATV_SYSTEM_DESIGN.md) · [archived Reddit announcement](docs/archive/2026-07_prime-video-reddit-post.md)
@@ -189,17 +191,18 @@ Read more: [current write-up and install recommendations](docs/PRIME_VIDEO_ANNOU
 
 Pre-rolls, mid-rolls and the full-screen pause ad are removed in-app by a script the app runs itself at launch. No DNS, PC, root or frida server.
 
-1. Open the [`13.0.1 build 25028`](https://www.apkmirror.com/apk/netflix-inc/netflix-android-tv/netflix-android-tv-13-0-1-build-25028-release/) release (publisher **Netflix, Inc.**, package `com.netflix.ninja`). This is the recommended build. `13.2.2 build 27250` is also supported (check the build number is **27250**: APKMirror also lists a `13.2.2 build 27249`, which is not supported). Some copies of build 27250 show their version as just `13.2.2` in Morphe; that's the same build and is recognised too ([#408](https://github.com/ajstrick81/morphe-androidtv-patches/issues/408)). `13.2.3 build 27285` and `13.2.1 build 27207` are supported as **experimental** targets. 13.2.3 has only been tested on an onn 4K Plus, for a short time: ads and pause ads stayed away, but an earlier test build of it closed by itself about once a day, and the cause isn't known yet. Other versions, including `13.1.x` and `13.2.5`, are not.
+1. Open the [`13.0.1 build 25028`](https://www.apkmirror.com/apk/netflix-inc/netflix-android-tv/netflix-android-tv-13-0-1-build-25028-release/) release (publisher **Netflix, Inc.**, package `com.netflix.ninja`). This is the recommended build. `13.2.2 build 27250` is also supported (check the build number is **27250**: APKMirror also lists a `13.2.2 build 27249`, which is not supported). Some copies of build 27250 show their version as just `13.2.2` in Morphe; that's the same build and is recognised too ([#408](https://github.com/ajstrick81/morphe-androidtv-patches/issues/408)). `13.2.3 build 27285` and `13.2.1 build 27207` are supported as **experimental** targets. 13.2.3 has only been tested on an onn 4K Plus: ads and pause ads stayed away. An earlier test build of it closed by itself about once a day. The likely cause was fixed in v1.74.1 ([#376](https://github.com/ajstrick81/morphe-androidtv-patches/issues/376)), and no closing has been reported since December 25. Other versions, including `13.1.x` and `13.2.5`, are not.
 2. Download the `.apkm` bundle. It is the only variant and is `armeabi-v7a` only, so **Optimize for device architecture must be off**. Morphe Manager shows it as **Recommended**.
 3. Apply the patch with **Clone Netflix** and **Remove Netflix ads** enabled (both on by default). Optionally enable **Minimize Network Fingerprint**, which blanks local IP/MAC/SSID and the advertising ID.
 4. Install the result **without uninstalling stock Netflix**, then open the new **Netflix clone** and sign in.
 
-- **Two apps, on purpose.** Netflix on a TV is a preinstalled, Netflix-signed system app that can't be replaced without root, so the patch installs as a separate clone (`com.netflix.ninja.clone`). The clone passes Netflix's tamper check by reading the stock app's genuine signature, so stock Netflix must stay installed and enabled. You never open it, and letting it auto-update is fine.
+- **Two apps, on purpose.** On most TVs Netflix is a preinstalled, Netflix-signed system app that can't be replaced without root, so the patch installs as a separate clone (`com.netflix.ninja.clone`). On at least one Fire TV model (Stick 4K Max, 1st gen) it's a normal app you could uninstall ([#420](https://github.com/ajstrick81/morphe-androidtv-patches/issues/420)), but don't: the clone needs it. The clone passes Netflix's tamper check by reading the stock app's genuine signature, so stock Netflix must stay installed and enabled. You never open it, and letting it auto-update is fine.
 - **Wait before you press play.** The ad remover needs time after each launch to find and patch Netflix's ad code: often well under a minute, but up to about 90 seconds on some devices, such as the NVIDIA Shield. A title started before then can still show its pre-roll. Titles started after that are clean. The same applies after the TV wakes from sleep: the clone keeps running while the TV sleeps, Netflix can rebuild its ad code when it resumes, and the ad remover then patches it again, which takes about as long as at launch ([#370](https://github.com/ajstrick81/morphe-androidtv-patches/issues/370)). Netflix can also build more than one copy of its ad code in the first minutes. The ad remover patches every copy it finds and keeps checking for new ones for 10 minutes after launch. On Fire TV devices that run the 32-bit app, that 10-minute check is off since v1.72.3, because its memory copying lined up with crashes as playback started ([#376](https://github.com/ajstrick81/morphe-androidtv-patches/issues/376)); there the ad remover re-checks every 15 seconds that its edits are still in place and scans for new copies every 15 minutes.
 - **Switching patch versions? Start the clone fresh.** Uninstall the old clone, or run `adb shell pm clear com.netflix.ninja.clone`, before installing the new one, instead of installing over it. Netflix saves compiled copies of its scripts, and a copy left over from an older build can bring ads back even though the patch reports success ([#317](https://github.com/ajstrick81/morphe-androidtv-patches/issues/317)). You'll need to sign in again.
 - **Clone closes right after launch?** On some Android 12 TVs (reported on a TiVo Stream 4K and a Philips TV) the default engine crashes shortly after opening. Re-patch with **Remove Netflix ads (legacy engine)** enabled in addition to the defaults. It is opt-in and experimental ([#317](https://github.com/ajstrick81/morphe-androidtv-patches/issues/317)); leave it off if the default works.
+- **Stock Netflix is `8.3.x` on your TV?** Two people with Android 11 TVs that run stock Netflix `8.3.11` reported that the `13.x` clone crashes right after opening ([#182](https://github.com/ajstrick81/morphe-androidtv-patches/issues/182), [#435](https://github.com/ajstrick81/morphe-androidtv-patches/issues/435)). The cause isn't known yet. Android 11 on its own isn't the problem: the clone runs on other Android 11 devices.
 - **"Not optimized for Netflix (-14)" after a reboot?** Press OK and the clone carries on normally. It happens because the clone isn't on Android's battery-optimization allow list. To stop it, enable the opt-in **Suppress Netflix -14 dialog** patch, which removes only the message. Or run `adb shell dumpsys deviceidle whitelist +com.netflix.ninja.clone` once (no root; undo with `whitelist -com.netflix.ninja.clone`). The trade-off is that the clone's boot-time process stays in memory instead of being closed, which can matter on low-memory sticks. Thanks to willster78 for the diagnosis and forumaster for testing the patch ([#385](https://github.com/ajstrick81/morphe-androidtv-patches/issues/385)).
-- **An ad can occasionally reappear.** Netflix's ad logic is downloaded JavaScript, so Netflix can change ad delivery server-side with no app update. The strip covers several delivery paths and is kept updated. If you see an ad, update to the latest patch first. If ads come back after the TV has been asleep (on a Fire TV Cube this can be just the pause ad), force stop the clone and reopen it ([#414](https://github.com/ajstrick81/morphe-androidtv-patches/issues/414)). If an ad persists, open an issue.
+- **An ad can occasionally reappear.** Netflix's ad logic is downloaded JavaScript, so Netflix can change ad delivery server-side with no app update. The strip covers several delivery paths and is kept updated. If you see an ad, update to the latest patch first. If ads come back after the TV has been asleep, force stop the clone and reopen it. Pause ads that got past older versions should be gone since v1.73.0, which blocks a second kind of pause ad ([#414](https://github.com/ajstrick81/morphe-androidtv-patches/issues/414), still being watched). If an ad persists, open an issue.
 - **Not a subscription bypass.** You need a valid, paid Netflix account and you log in normally.
 
 Read more: [system design teardown](docs/NETFLIX_ATV_SYSTEM_DESIGN.md) · [Fire OS 7 / ARM32 scanner setup and verification](docs/NETFLIX_FIRE_OS_SCANNER.md)
@@ -223,7 +226,8 @@ Read more: [system design teardown](docs/NETFLIX_ATV_SYSTEM_DESIGN.md) · [Fire 
 <summary><b>🦚 Peacock</b> · no DNS · use Clone Peacock on Fire TV and system-app devices</summary>
 
 - **Version:** use the direct [`7.8.100`](https://www.apkmirror.com/apk/peacock-tv-llc/peacock-tv-android-tv/peacock-tv-stream-tv-movies-android-tv-7-8-100-apk-release/) link rather than searching, which can land on a similarly named build. `7.10.102` is also supported. Peacock now force-updates `7.6.100` and older, so those builds no longer work.
-- **Experimental `7.11.200` (#404):** Peacock's servers have started refusing older builds (#273), so `7.11.200` is now an experimental target. On a Fire TV Cube an episode played with no ads. Home-screen trailer previews can fail with a `503` error on this build, because one of the CDNs they use is also on the patch's ad list. Thanks to [willster78](https://github.com/willster78) for testing it and finding the module change.
+- **Experimental `7.11.200` (#404):** Peacock's servers have started refusing older builds (#273), so `7.11.200` is now an experimental target. On a Fire TV Cube an episode played with no ads, and on an onn 4K Plus five movies and shows started with no pre-roll; mid-rolls still need a full-length test. Home-screen trailer previews can fail with a `503` error on this build and then recover, because one of the CDNs they use is also on the patch's ad list. The other CDN on that list once refused a movie's first request too; it played 0.4 s later. A test build without that block is being tried in [#404](https://github.com/ajstrick81/morphe-androidtv-patches/issues/404). Thanks to [willster78](https://github.com/willster78) for testing it and finding the module change.
+- **Live:** ads on live channels and games aren't covered.
 - **Bundle:** this release has three. Pick **`arm64-v8a + armeabi-v7a`** (Android 6.0+). The `armeabi-v7a`-only bundle needs Android 12L+, and the `arm64-v8a`-only one won't run on 32-bit TV boxes.
 - **Fire TV and preinstalled Peacock:** on many Fire TV sticks and some Android TV boxes Peacock is a system app that can't be uninstalled, and installing over it fails with a signature or `CONFLICTING_PROVIDER` error. Enable the opt-in **Clone Peacock** patch to install side by side under its own package, with its own icon and login. Leave it off if you could fully uninstall stock Peacock first.
 - **Disable auto-updates** is on by default and stops the Play Store from replacing the patched build.
@@ -237,6 +241,7 @@ Read more: [system design teardown](docs/NETFLIX_ATV_SYSTEM_DESIGN.md) · [Fire 
 Open the [Tubi (Android TV) listing](https://www.apkmirror.com/apk/tubi-tv/tubi-free-movies-live-tv-android-tv/) and select version **`10.40.5000`**. Use this listing, not "Tubi (Fire TV)" or the phone listing.
 
 - **No pause at ad slots (#405):** Skip ads now also clears each title's ad cue points, so the picture no longer briefly freezes or jumps back where a mid-roll would have been. Thanks to [willster78](https://github.com/willster78) for finding the cause and testing the fix.
+- **Experimental `10.49.5000`:** it patches, but nobody has tested it on a TV yet, so ads may still play. It needs Android 10 or newer, so stay on `10.40.5000` on Fire OS 7 and older TVs.
 
 </details>
 
@@ -256,7 +261,7 @@ Open the [Tubi (Android TV) listing](https://www.apkmirror.com/apk/tubi-tv/tubi-
 - **Version:** [`5.66.0-leanback`](https://www.apkmirror.com/apk/pluto-inc/pluto-tv-android-tv/plutotv-stream-free-movies-tv-android-tv-5-66-0-release/plutotv-stream-free-movies-tv-android-tv-5-66-0-leanback-android-apk-download/). Pick a **`-leanback`** build, not the phone or Fire TV build.
 - **Version `17.3.0`:** v17 is a ground-up rebuild of the app, so it has its own patch, **Skip ads (v17)**. Morphe applies whichever generation matches the APK you picked. Pick the **Android TV** build (version code starting `52`), not the phone build (`42`). Removes on-demand ads, ad markers and pause ads. The live-break mask below does nothing on v17. `17.2.0` is no longer supported.
 - **Continue Watching on v17 (#300):** earlier v17 builds stopped Pluto from saving your place, so watched titles never appeared in Continue Watching. Skip ads (v17) now uses the smaller hook set from [semicoloncolonel's tv-morphe-patches](https://github.com/semicoloncolonel/tv-morphe-patches), which keeps it working. Thanks to [mat-88](https://github.com/mat-88) for reporting and testing.
-- **Continue Watching on Fire TV (#300):** on a Fire TV, the Google Play Android TV build may not save your place, even with Skip ads (v17) left out. Amazon's Appstore build (`17.6.0`) does, but Skip ads (v17) doesn't support `17.6.0` yet; we're working on it. Thanks to [willster78](https://github.com/willster78) for the testing.
+- **Continue Watching on Fire TV (#300):** on a Fire TV, the Google Play Android TV build may not save your place, even with Skip ads (v17) left out. Amazon's Appstore build (`17.6.0`) does. Skip ads (v17) now lists `17.6.0` as an **experimental** target: it patches cleanly but hasn't been tested on a device yet. Thanks to [willster78](https://github.com/willster78) for the testing.
 - **Continue Watching and DNS blockers:** if you use a DNS or VPN blocker (Pi-hole, AdGuard, NextDNS, Windscribe R.O.B.E.R.T.), allow `tm.pluto.tv` and `sparrow.pluto.tv`. Pluto saves your watch position through them.
 - **VOD:** Pluto stitches ads into the content stream server-side (SSAI), so there is no ad domain to block and DNS filters don't help. The patch empties the client-side ad-break timeline, which removes on-demand breaks entirely: ad video, timeline markers, overlays and tracking beacons.
 - **Live TV:** live ads are real broadcast time and can't be removed. The optional **Mask live ad breaks** patch covers the player with a black screen and mutes the audio during a break, then restores both the instant the show returns. It reads Pluto's own ad-state signal and works alongside the main **Skip ads** patch.
@@ -268,9 +273,10 @@ Read more: [system design teardown](docs/PLUTO_TV_ATV_SYSTEM_DESIGN.md)
 
 <a id="paramount"></a>
 <details>
-<summary><b>⭐ Paramount+</b> · VOD and pause ads removed · live TV preserved</summary>
+<summary><b>⭐ Paramount+</b> · VOD and pause ads removed · live sports ads covered by a card</summary>
 
 - **Recommended:** [`16.17.0`](https://www.apkmirror.com/apk/cbs-interactive-inc/paramount-2/paramount-android-tv-16-17-0-release/paramount-android-tv-16-17-0-2-android-apk-download/). VOD ads (movies and TV shows, pre-roll and mid-roll) and pause ads are removed, and live TV is preserved.
+- **Live sports:** those ads are part of the live stream and can't be removed, so the patch swaps each one for Paramount's own "Commercial in Progress" card until the game returns. The card can look or sound a little choppy ([#91](https://github.com/ajstrick81/morphe-androidtv-patches/issues/91)). Checked on live sports with `16.17.0`.
 - **Also supported:** `16.19.0`, `16.12.0` and `16.8.0`.
 - **Experimental `17.3.0`:** device-tested on an onn 4K Plus. VOD movies play with no pre-roll. Pause ads, mid-rolls on TV episodes and live TV are not yet verified on this build.
 - **Publisher:** the listing is published by **CBS Interactive, Inc.**, which is the correct one. Do not use the separate Viacom-published build.
@@ -293,7 +299,8 @@ Read more: [system design teardown](docs/PLUTO_TV_ATV_SYSTEM_DESIGN.md)
 <details>
 <summary><b>🏈 ESPN</b> · live breaks masked with a slate · VOD ads suppressed</summary>
 
-- **Version:** exactly [`6.11.1`](https://www.apkmirror.com/apk/disney/espn-android-tv/espn-android-tv-6-11-1-release/) (package `com.espn.score_center`), Android TV only. Use the link rather than searching, to avoid the phone build.
+- **Version:** [`6.11.1`](https://www.apkmirror.com/apk/disney/espn-android-tv/espn-android-tv-6-11-1-release/) (package `com.espn.score_center`), Android TV only. Use the link rather than searching, to avoid the phone build.
+- **Experimental `6.14.0`:** on an onn 4K Plus the slate covered two live breaks and cleared on its own both times. On-demand ads and the Scoreboard slate haven't been tested on this version.
 - **Live:** ESPN live breaks are passthrough SSAI, stitched into the same stream as the game, so they can only be masked. The patch detects each break from the stream's own ad markers, covers the player with a full-screen slate and mutes it, then lifts cleanly when live content resumes. DNS filters don't help here.
 
 | Patch | Default | What it does |
@@ -399,11 +406,12 @@ Read more: [system design teardown](docs/PLUTO_TV_ATV_SYSTEM_DESIGN.md)
 
 <a id="f1-tv"></a>
 <details>
-<summary><b>🏎️ F1 TV</b> · unlocks 4K (UHD) · needs F1 TV Premium</summary>
+<summary><b>🏎️ F1 TV</b> · unlocks 4K (UHD) · needs F1 TV Premium · not yet verified on a device</summary>
 
 - **Version:** `3.0.49.4-SP166.4.1-release-R54.2-tv`.
 - **Unlock UHD (4K):** removes the client-side device-capability gates so the 2160p tier is offered on all Android TV hardware.
 - **Not an entitlement bypass.** It requires a paid F1 TV Premium subscription and only changes which video tier the app's own checks allow.
+- **Status:** the patch applies cleanly, but nobody has reported 4K playback with it yet, and we have no F1 TV subscription to test with. 4K needs a 64-bit (arm64) device. If you try it, please report your device and whether 2160p plays in [#243](https://github.com/ajstrick81/morphe-androidtv-patches/issues/243).
 
 </details>
 

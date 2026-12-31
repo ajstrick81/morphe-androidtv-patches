@@ -236,13 +236,16 @@ suppression is client-side only; server-side misdetection is determined by your 
 **13.2.3 build 27285 (experimental, 2026-12-25):** this build crashed at launch when patched until
 the patch learned to answer its new tamper checks. Tested on one device, an Onn 4K Plus, with the
 household patch on. Titles played with no pre-rolls and no ad markers, a check from the middle of a
-title showed no ads, and pausing showed no ad. Still open: earlier test builds closed by themselves about once a
-day and the cause isn't known, and we can't yet say whether `Suppress Household Prompt` works here.
+title showed no ads, and pausing showed no ad. Earlier test builds closed by themselves about once a day. The likely
+cause was fixed in v1.74.1 ([#376](https://github.com/ajstrick81/morphe-androidtv-patches/issues/376)), and none has
+been reported since December 25. Still open: whether `Suppress Household Prompt` works here.
 
 **Pause ads, all versions:** Netflix has a newer way of showing pause ads that the patch used to miss.
-It is now blocked too. This was confirmed on 13.2.3 only. It may also be behind the pause ads
-reported after standby ([#414](https://github.com/ajstrick81/morphe-androidtv-patches/issues/414)),
-which isn't confirmed.
+It is now blocked too. It has worked on 13.2.3 (Onn 4K Plus) and on 13.0.1 (Fire TV Cube): the Cube
+owner who kept getting pause ads after standby
+([#414](https://github.com/ajstrick81/morphe-androidtv-patches/issues/414))
+saw none in a day of testing on 2026-12-27, across three fresh starts and three standbys. Netflix
+doesn't show a pause ad every time, so he is watching for another week before we call it fixed.
 
 ---
 

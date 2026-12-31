@@ -7,6 +7,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.resourcePatch
 import app.morphe.patcher.util.smali.ExternalLabel
+import ajstrick81.morphe.patches.tubi.ads.TubiWebClientInterceptByShapeFingerprint
 import ajstrick81.morphe.patches.tubi.ads.TubiWebClientInterceptFingerprint
 import ajstrick81.morphe.patches.tubi.shared.Constants
 import com.android.tools.smali.dexlib2.Opcode
@@ -121,7 +122,7 @@ val blockAnalyticsPatch = bytecodePatch(
         // an internal label: an internal label's target is fixed at insert time,
         // so when Skip ads later prepends its own block the branch lands
         // mid-instruction (VerifyError "invalid branch target" at launch).
-        TubiWebClientInterceptFingerprint.methodOrNull?.let { method ->
+        (TubiWebClientInterceptFingerprint.methodOrNull ?: TubiWebClientInterceptByShapeFingerprint.methodOrNull)?.let { method ->
             method.addInstructionsWithLabels(
                 0,
                 """

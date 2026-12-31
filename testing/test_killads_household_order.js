@@ -6,14 +6,15 @@ const SRC = process.argv[2] || path.join(__dirname, '../patches/src/main/resourc
 const AD = 'T.adverts={adBreaks:null===(o=T.manifest.adverts.adBreaks)?void 0:p.map(function(a,b){var c=e.normalize(a.locationMs);return c})};'
   + 'a.getAdMetadata=function(a){var b,c,d=this.m.getAds(a);if(d){var e=1;b=d.map(f)}'
   + 'else{if(!a.adverts||!a.adverts.adBreaks.length)return;b=a.adverts.adBreaks.map(g)}return b};';
-const PAUSE = 'c=yield g(a),f=null==(e=h(c))?void 0:e.displayAd;if(f){return k(f)}'
-  + 'return o.abrupt("return",{page:r.pinotPlaymodePausePageV2,requestTs:i,responseTs:l});';
+const DISPLAY = 'c=yield g(a),f=null==(e=h(c))?void 0:e.displayAd;if(f){return k(f)}';
+const PAGE = 'return o.abrupt("return",{page:r.pinotPlaymodePausePageV2,requestTs:i,responseTs:l});';
+const PAUSE = DISPLAY + PAGE;
 const GATE = 'switch(t){case"clcsInterstitialGate":case"clcsInterstitialPreProfileGate":return 1}';
 let fail = 0;
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fail++; };
 
 // Every async scan takes 400 ms, so with the household loops running a scan is pending almost all the time.
-function run({ household, gate, seconds, pauseAt }) {
+function run({ household, gate, seconds, pauseAt, pageAt }) {
   const M = Buffer.alloc(16 << 20), logs = [], ranges = []; let brk = 0x1000, clock = 1e12, q = [], seq = 0;
   const alloc = n => { const a = brk; brk += (n + 15) & ~15; if (brk > M.length) throw Error('sandbox memory full'); return a; };
   class P {
@@ -34,7 +35,9 @@ function run({ household, gate, seconds, pauseAt }) {
   const later = (f, ms) => { q.push({ f, at: clock + (ms || 0), n: seq++ }); return 0; };
   const put = s => { const a = alloc(65536); M.write(s, a + 4096, 'latin1'); ranges.push({ base: new P(a), size: 65536, file: null }); return () => M.toString('latin1', a + 4096, a + 4096 + s.length); };
   const ad = put(AD); if (gate) put(GATE);
-  let pause = null; const loadPause = () => { pause = put(PAUSE); }; if (pauseAt) later(loadPause, pauseAt * 1000); else loadPause();
+  let pause = null; const loadPause = () => { pause = put(pageAt ? DISPLAY : PAUSE); }; if (pauseAt) later(loadPause, pauseAt * 1000); else loadPause();
+  if (pageAt) put('nrdp.gibbon');   // apply() waits for the runtime to show up
+  let page = null; if (pageAt) later(() => { page = put(PAGE); }, pageAt * 1000);
   const strings = new Map(), sb = {
     console, JSON, Math, Object, String, Number, Uint8Array, parseInt, isNaN, isFinite, Date: { now: () => clock }, NativePointer: P, ptr: x => new P(x),
     NativeFunction: class { constructor() { return (l, t, m) => { logs.push({ t: (clock - 1e12) / 1000, m: m.text }); return 0; }; } },
@@ -53,9 +56,9 @@ function run({ household, gate, seconds, pauseAt }) {
     const [t] = q.splice(k, 1); clock = Math.max(clock, t.at); t.f();
   }
   const at = re => { const l = logs.find(x => re.test(x.m)); return l ? l.t : null; };
-  return { pause: at(/^PATCH B: pause/), pausePatched: pause().includes('void 0:void 0     ;') && pause().includes('{page:null                      ,requestTs:'),
+  return { pause: at(/^PATCH B: pause/), page: at(/^PATCH B-PAGE/), pagePatched: !!page && page().includes('{page:null                      ,requestTs:'), pausePatched: pause().includes('void 0:void 0     ;') && pause().includes('{page:null                      ,requestTs:'),
     landed: at(/^PATCH V3-MASTER/), gate: at(/^PATCH CLCS\(fast\)/), first: at(/^adkFirst: ad kill landed/), armed: at(/^adkFirst armed/),
-    patched: ad().includes(')?[]:[]   .map(') && ad().includes('if(0){') && ad().includes('{if(1)b=[];else'), hhLanded: vm.runInContext('hhLanded()', sb) };
+    patched: ad().includes(')?[]:[]   .map(') && ad().includes('if(e){') && ad().includes('{if(a)b=[];else'), hhLanded: vm.runInContext('hhLanded()', sb) };
 }
 
 const a = run({ household: true, gate: true, seconds: 90 });
@@ -68,4 +71,8 @@ const b = run({ household: true, gate: false, seconds: 90 });
 ok(b.patched && b.landed !== null && b.landed >= 30 && b.landed <= 35, `no gate found: ad kill waits 30 s, not longer (${b.landed} s)`);
 const c = run({ household: false, gate: true, seconds: 30 });
 ok(c.patched && c.landed !== null && c.landed < 2 && c.armed === null, `household off: unchanged, adkFirst never arms (${c.landed} s)`);
+for (const household of [true, false]) {
+  const e = run({ household, gate: true, seconds: 90, pageAt: 25 });
+  ok(e.pause !== null && e.pause < 25 && e.pagePatched && e.page <= 65, `household ${household ? 'on' : 'off'}: a pause page loading at 25 s is patched too (${e.pause} s, ${e.page} s)`);
+}
 if (fail) process.exit(1);

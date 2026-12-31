@@ -1,5 +1,5 @@
 {
-  "version": "1.73.0",
+  "version": "1.74.1",
   "appNames": {
     "bbc.iplayer.android": "BBC iPlayer (Android TV)",
     "com.discovery.dplay": "discovery+ Android TV",
@@ -62,6 +62,7 @@
       ],
       "compatiblePackages": {
         "com.tubitv": [
+          "10.49.5000",
           "10.40.5000"
         ]
       },
@@ -73,6 +74,10 @@
           "appIconColor": 15276060,
           "formFactor": "TV",
           "targets": [
+            {
+              "version": "10.49.5000",
+              "experimental": true
+            },
             {
               "version": "10.40.5000",
               "experimental": false
@@ -2013,6 +2018,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "com.tubitv": [
+          "10.49.5000",
           "10.40.5000"
         ]
       },
@@ -2024,6 +2030,10 @@
           "appIconColor": 15276060,
           "formFactor": "TV",
           "targets": [
+            {
+              "version": "10.49.5000",
+              "experimental": true
+            },
             {
               "version": "10.40.5000",
               "experimental": false
@@ -2149,6 +2159,7 @@
       "dependencies": [],
       "compatiblePackages": {
         "tv.pluto.android": [
+          "17.6.0",
           "17.3.0"
         ]
       },
@@ -2160,6 +2171,10 @@
           "appIconColor": 12103684,
           "formFactor": "TV",
           "targets": [
+            {
+              "version": "17.6.0",
+              "experimental": true
+            },
             {
               "version": "17.3.0",
               "experimental": false

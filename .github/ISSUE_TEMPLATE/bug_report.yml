@@ -1,5 +1,5 @@
 name: Bug report
-description: A patch fails to apply, ads still play, or playback misbehaves after patching.
+description: A patch fails to apply, ads still play, the app crashes, or playback misbehaves after patching.
 labels: ["bug"]
 body:
   - type: markdown
@@ -24,6 +24,19 @@ body:
         - Tubi
         - ViX
         - Fawesome
+        - ESPN
+        - Twitch
+        - YouTube (Android TV)
+        - YouTube TV
+        - Xumo Play
+        - discovery+
+        - Mediaset Infinity (Italy)
+        - Mediaset Infinity (Spain)
+        - RTÉ Player
+        - RaiPlay
+        - Joyn
+        - BBC iPlayer
+        - F1 TV
         - Other (say which below)
     validations:
       required: true
@@ -38,6 +51,7 @@ body:
         - **App version:** Settings → Apps → the app, or the APK file name.
         - **Patch bundle:** shown in Morphe Manager as "ajstrick81 Patches x.y.z", or the .mpp file name.
         - **Patched with:** Morphe Manager or Morphe CLI, with its version.
+        - **Stock app:** whether the original app is also on the TV, and its version if you can see it.
         - **Country / region:** ad loads and catalogs differ by region.
       value: |
         | Item | Value |
@@ -48,7 +62,7 @@ body:
         | Device |  |
         | Android / Fire OS version |  |
         | Optimize for device architecture | On / Off / Not sure |
-        | Stock app also installed |  |
+        | Stock app also installed, and its version |  |
         | Country / region |  |
     validations:
       required: true
@@ -69,7 +83,9 @@ body:
       options:
         - Patching fails (error in Manager / CLI)
         - Ads still play
-        - Playback problem (seeking, progress bar, resume, freeze, crash)
+        - Patched app won't install
+        - App crashes, closes by itself, or won't open
+        - Playback problem (seeking, progress bar, resume, freeze)
         - Something else
     validations:
       required: true
@@ -82,6 +98,10 @@ body:
         The exact title (movie, or show + season + episode, or live channel) and the
         timestamps where the problem appeared. For ads, also say roughly how long each
         one lasted and what it was (a brand ad, a "You're watching…" bumper, a promo).
+        For a crash, say what you were doing, how long the app had been open, and whether
+        it happens every time.
+        **If the app won't patch, install or open, you don't need a title.** Just write which
+        step fails.
       placeholder: |
         Movie: IF (2024), on demand
         16:10  10-second "You're watching the Kids channel" bumper
@@ -110,9 +130,12 @@ body:
     attributes:
       label: Error text or logs
       description: |
-        For a patching failure, paste the full error from Manager / CLI.
+        For a patching or install failure, paste the full error.
         For a playback problem, an `adb logcat` capture taken while it happens is a big help
         if you are able to get one (optional).
+        For a crash, run `adb logcat -G 16M` first, make it crash, then right away run
+        `adb logcat -b all -d > crash.txt` and attach the file under "Anything else".
+        Please remove anything personal first, such as your email, IP address or Netflix ESN.
       render: text
 
   - type: textarea

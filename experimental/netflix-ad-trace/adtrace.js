@@ -57,7 +57,7 @@
       try{ if(n>0){ f.write(s.add(off).readByteArray(n)); off+=n; setTimeout(part,0); return; } }catch(e){ T('DUMP cut short at '+off+': '+e); }
       try{ f.close(); }catch(e){} T('DUMP '+name+' @'+s+' '+off+' of '+len+' bytes'+since()); })(); }
   function flags(){ return 'top='+(_fg===null?'?':_fg?1:0)+' hh='+(HH_ENABLED?(hhLanded()?'landed':'clcs'+(clcsDone?1:0)+'/route'+(frDone?1:0)+'/gate'+(hhDone?1:0)):'off')
-    +' adKillWaiting='+(adkDefer()?1:0)+' adv='+(v3AdvDone||advDone||advwDone?1:0)+' master='+(masterDone?1:0)+' pauseAd='+(bDone?1:0)+' copies='+_v3CopyN+' rearm='+rearmN+(rearmBusy?'*':'')+' passes='+tries; }
+    +' adKillWaiting='+(adkDefer()?1:0)+' adv='+(v3AdvDone||advDone||advwDone?1:0)+' master='+(masterDone?1:0)+' pauseAd='+(bDone?1:0)+' pausePage='+(bpDone?1:0)+' copies='+_v3CopyN+' rearm='+rearmN+(rearmBusy?'*':'')+' passes='+tries; }
   var last='', lastT=0;
   function state(){ var f=''; try{ f=flags(); }catch(e){ f='ERR '+e; } var k=f.replace(/ passes=\d+/,''), now=Date.now();
     if(k!==last||now-lastT>30000){ T('STATE '+f+since()); last=k; lastT=now; } setTimeout(state,1000); }
