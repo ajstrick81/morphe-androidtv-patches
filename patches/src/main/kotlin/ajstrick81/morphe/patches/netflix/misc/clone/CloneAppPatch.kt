@@ -170,6 +170,8 @@ val cloneAppPatch = resourcePatch(
             val providers = document.getElementsByTagName("provider")
             for (i in 0 until providers.length) {
                 val provider = providers.item(i) as? Element ?: continue
+                // A provider in <queries> names an external app. Preserve that authority.
+                if (provider.parentNode?.nodeName != "application") continue
                 val authorities = provider.getAttribute("android:authorities").split(';')
                 val newAuthorities = authorities.map {
                     when {
